@@ -8,3 +8,6 @@ pub extern "aiol" fn eprint(text: Str) uses io
 
 /// Read one line from standard input (without the newline); `none` at end of input.
 pub extern "aiol" fn read_line() -> Str? uses io
+
+/// All remaining standard input as text (`""` when there is none).
+pub extern "aiol" fn read_all() -> Str uses io

@@ -1,0 +1,82 @@
+{
+ "task": "anagrams",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "Listen silent enlist google tinsel banana inlets",
+     "stdout": "enlist inlets listen silent tinsel\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "none",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "abc def ghi",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "duplicates count once",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "tab bat TAB bat\n",
+     "stdout": "bat tab\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "several groups",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "pots stop tops opts post spot\nevil vile live veil\nab ba\naa a\n",
+     "stdout": "ab ba\nevil live veil vile\nopts post pots spot stop tops\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "whitespace",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "  rat\ttar\n\nart  car arc\n",
+     "stdout": "arc car\nart rat tar\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "multiplicity",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "aab aba abb bab baa",
+     "stdout": "aab aba baa\nabb bab\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+[package]
+name = "aiol_query"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aiol_diag.workspace = true
+aiol_syntax.workspace = true
+aiol_sema.workspace = true
+aiol_driver.workspace = true
+serde_json.workspace = true

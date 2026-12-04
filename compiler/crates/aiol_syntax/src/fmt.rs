@@ -659,7 +659,15 @@ impl<'a> Fmt<'a> {
             }
             StmtKind::While { cond, body } => {
                 self.w("while ");
-                self.expr(cond);
+                match cond {
+                    IfCond::Expr(c) => self.expr(c),
+                    IfCond::Let { pat, value } => {
+                        self.w("let ");
+                        self.pattern(pat);
+                        self.w(" = ");
+                        self.expr(value);
+                    }
+                }
                 self.w(" ");
                 self.block(body);
             }

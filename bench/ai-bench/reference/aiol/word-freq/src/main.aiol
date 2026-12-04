@@ -1,0 +1,52 @@
+use std.io
+use std.env
+
+/// Lowercased words: maximal runs of ASCII letters and digits.
+pub fn words(text: Str) -> List<Str> {
+  var out: List<Str> = []
+  var cur = ""
+  for c in text.chars() {
+    if c.is_ascii_letter() or c.is_ascii_digit() {
+      cur = cur + c.to_lower()
+    } else if not cur.is_empty() {
+      out.push(cur)
+      cur = ""
+    }
+  }
+  if not cur.is_empty() {
+    out.push(cur)
+  }
+  out
+}
+
+pub type Count = {
+  word: Str
+  count: Int
+}
+
+pub fn top(text: Str, n: Int) -> List<Count> {
+  var counts: Map<Str, Int> = [:]
+  for w in words(text) {
+    counts[w] = (counts.get(w) ?? 0) + 1
+  }
+  counts.entries()
+    .map(|e| Count { word: e.0, count: e.1 })
+    .sorted_by(|c| (-c.count, c.word))
+    .take(n)
+}
+
+pub fn main() uses io, env {
+  let arg = env.args().get(1) ?? "10"
+  let n = Int.parse(arg).unwrap_or(0)
+  if n <= 0 or arg.starts_with("+") {
+    io.eprint("error: invalid count")
+    env.exit(2)
+  }
+  for c in top(io.read_all(), n) {
+    io.print("{c.word} {c.count}")
+  }
+}
+
+test "words split on anything but letters and digits" {
+  expect words("Don't stop-me R2D2") == ["don", "t", "stop", "me", "r2d2"]
+}

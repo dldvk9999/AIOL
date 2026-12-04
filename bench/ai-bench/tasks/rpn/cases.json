@@ -1,0 +1,234 @@
+{
+ "task": "rpn",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "3",
+      "4",
+      "+",
+      "2",
+      "*"
+     ],
+     "stdin": "",
+     "stdout": "14\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "single",
+   "steps": [
+    {
+     "args": [
+      "42"
+     ],
+     "stdin": "",
+     "stdout": "42\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "negative literal",
+   "steps": [
+    {
+     "args": [
+      "-5",
+      "3",
+      "-"
+     ],
+     "stdin": "",
+     "stdout": "-8\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "trunc division",
+   "steps": [
+    {
+     "args": [
+      "-7",
+      "2",
+      "/"
+     ],
+     "stdin": "",
+     "stdout": "-3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remainder sign",
+   "steps": [
+    {
+     "args": [
+      "-7",
+      "2",
+      "%"
+     ],
+     "stdin": "",
+     "stdout": "-1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remainder positive",
+   "steps": [
+    {
+     "args": [
+      "7",
+      "-2",
+      "%"
+     ],
+     "stdin": "",
+     "stdout": "1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "division by zero",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "0",
+      "/"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "mod by zero",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "0",
+      "%"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "underflow",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "+"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "leftover",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown",
+   "steps": [
+    {
+     "args": [
+      "2",
+      "3",
+      "^"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown word",
+   "steps": [
+    {
+     "args": [
+      "two",
+      "3",
+      "+"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "big",
+   "steps": [
+    {
+     "args": [
+      "9007199254740991",
+      "1",
+      "-",
+      "2",
+      "/"
+     ],
+     "stdin": "",
+     "stdout": "4503599627370495\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "long chain",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "+",
+      "+",
+      "+",
+      "+",
+      "10",
+      "*"
+     ],
+     "stdin": "",
+     "stdout": "150\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

@@ -73,6 +73,17 @@ static AV rt_std_io_read_line(void) {
   return sb_done(&b);
 }
 
+static AV rt_std_io_read_all(void) {
+  SB b = {0};
+  char buf[65536];
+  size_t n;
+  fflush(stdout);
+  while ((n = fread(buf, 1, sizeof buf, stdin)) > 0) {
+    for (size_t i = 0; i < n; i++) sb_putc(&b, buf[i]);
+  }
+  return sb_done(&b);
+}
+
 /* ---------------------------------------------------------------- env */
 #ifdef _WIN32
 static char* utf16_to_utf8(const wchar_t* w) {
@@ -90,6 +101,12 @@ static wchar_t* utf8_to_utf16(const char* s) {
   return w;
 }
 #endif
+static AV rt_std_env_exit(AV code) {
+  fflush(stdout);
+  fflush(stderr);
+  exit((int)code.u.i);
+  return AV_UNIT;
+}
 static AV rt_std_env_args(void) {
   AV l = aiol_list_new(4);
 #ifdef _WIN32

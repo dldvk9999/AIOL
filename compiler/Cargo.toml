@@ -8,6 +8,7 @@ members = [
   "crates/aiol_codegen_js",
   "crates/aiol_codegen_c",
   "crates/aiol_driver",
+  "crates/aiol_query",
   "crates/aiol_cli",
 ]
 
@@ -26,6 +27,7 @@ aiol_air = { path = "crates/aiol_air" }
 aiol_codegen_js = { path = "crates/aiol_codegen_js" }
 aiol_codegen_c = { path = "crates/aiol_codegen_c" }
 aiol_driver = { path = "crates/aiol_driver" }
+aiol_query = { path = "crates/aiol_query" }
 
 [profile.release]
 opt-level = 3

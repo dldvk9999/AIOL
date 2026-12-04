@@ -645,6 +645,8 @@ impl<'a> Lexer<'a> {
                 }
                 if b == b'"' {
                     in_str = false;
+                } else if b == b'\n' {
+                    break;
                 }
             } else if b == b'"' {
                 in_str = true;
@@ -660,10 +662,16 @@ impl<'a> Lexer<'a> {
             }
             i += 1;
         }
-        if i >= self.end || self.bytes[i] != b'}' {
-            self.error("E0002", open, i.min(self.end), "unterminated `{` in string interpolation (use `\\{` for a literal brace)");
-            self.pos = i.min(self.end);
-            return None;
+        if i >= self.end || self.bytes[i] != b'}' || in_str {
+            // Most likely a literal brace such as "{": report it once, with the fix,
+            // and keep lexing the string as if it had been escaped.
+            let span = self.span(open, open + 1);
+            self.diags.push(
+                Diagnostic::error("E0002", span, "`{` starts an interpolation that is never closed; a literal brace is written `\\{`")
+                    .fix(Fix::new("Escape the brace", vec![Edit { span, replacement: "\\{".into() }])),
+            );
+            self.pos = open + 1;
+            return Some(StrPart::Text("{".into()));
         }
         let mut sub = Lexer::new(self.src, self.file, inner_start, i, true);
         sub.run();

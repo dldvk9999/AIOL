@@ -1,0 +1,93 @@
+{
+ "task": "brackets",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "(a[b]{c})\n(]\n((x)\n",
+     "stdout": "ok\nerror 2\nerror 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty line",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "\nx\n",
+     "stdout": "ok\nok\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unicode columns",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "한글(테스트]\n“{”}\n",
+     "stdout": "error 7\nok\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "closer first",
+   "steps": [
+    {
+     "args": [],
+     "stdin": ")(\n",
+     "stdout": "error 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "earliest unclosed",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "{[(\n(()\n",
+     "stdout": "error 1\nerror 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "()\r\n(\r\n",
+     "stdout": "ok\nerror 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no trailing newline",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[x]",
+     "stdout": "ok\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "deep",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "(((((((((((((((((((((((((((((((((((((((((((((((((())))))))))))))))))))))))))))))))))))))))))))))))))\n([{([{([{([{([{([{([{([{([{([{}])}])}])}])}])}])}])}])}])}]\n",
+     "stdout": "ok\nerror 1\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

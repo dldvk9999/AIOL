@@ -17,6 +17,7 @@ version = "0.1.0"
 dependencies = [
  "aiol_diag",
  "aiol_driver",
+ "aiol_query",
  "aiol_sema",
  "aiol_syntax",
  "serde_json",
@@ -57,6 +58,17 @@ dependencies = [
  "aiol_syntax",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "aiol_query"
+version = "0.1.0"
+dependencies = [
+ "aiol_diag",
+ "aiol_driver",
+ "aiol_sema",
+ "aiol_syntax",
+ "serde_json",
 ]
 
 [[package]]

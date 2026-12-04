@@ -209,6 +209,8 @@ const $rt = (() => {
     Str_byte_len: (s) => utf8len(s),
     Str_char_count: (s) => { let n = 0; for (const _ of s) n++; return n; },
     Str_is_empty: (s) => s.length === 0,
+    Str_is_ascii_digit: (s) => /^[0-9]+$/.test(s),
+    Str_is_ascii_letter: (s) => /^[A-Za-z]+$/.test(s),
     Str_contains: (s, p) => s.includes(p),
     Str_starts_with: (s, p) => s.startsWith(p),
     Str_ends_with: (s, p) => s.endsWith(p),
@@ -241,6 +243,10 @@ const $rt = (() => {
     Float_floor: Math.floor,
     Float_ceil: Math.ceil,
     Float_round: (f) => Math.sign(f) * Math.round(Math.abs(f)),
+    Float_to_fixed: (f, d) => {
+      if (d < 0 || d > 20) panic("to_fixed digits must be from 0 to 20, got " + d);
+      return !Number.isFinite(f) || Math.abs(f) >= 1e21 ? fmtFloat(f) : f.toFixed(d);
+    },
     Float_sqrt: Math.sqrt,
     Float_is_nan: Number.isNaN,
   };
@@ -482,12 +488,26 @@ const $rt = (() => {
     if (s.endsWith("\r")) s = s.slice(0, -1);
     return s;
   }
+  function readAllSync() {
+    const fs = fsMod();
+    const buf = Buffer.alloc(65536);
+    const chunks = [];
+    for (;;) {
+      let n = 0;
+      try { n = fs.readSync(0, buf, 0, buf.length, null); } catch (e) { if (e.code === "EAGAIN") continue; if (e.code === "EOF") break; throw e; }
+      if (n === 0) break;
+      chunks.push(Buffer.from(buf.subarray(0, n)));
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  }
   let progName = "app";
   const E = {
     std_io_print: (s) => { if (IS_NODE) process.stdout.write(s + "\n"); else { console.log(s); webOut(s, false); } },
     std_io_eprint: (s) => { if (IS_NODE) process.stderr.write(s + "\n"); else { console.error(s); webOut(s, true); } },
     std_io_read_line: () => (IS_NODE ? readLineSync() : null),
+    std_io_read_all: () => (IS_NODE ? readAllSync() : ""),
     std_env_args: () => (IS_NODE ? [progName, ...process.argv.slice(2)] : [progName]),
+    std_env_exit: (c) => { exit(c); },
     std_env_get: (k) => (IS_NODE && process.env[k] !== undefined ? process.env[k] : null),
     std_fs_read_text: async (p) => { try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
     std_fs_write_text: async (p, t) => { try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },

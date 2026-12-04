@@ -8,7 +8,7 @@ pub mod codes;
 mod render;
 
 pub use codes::{explain, CodeInfo, ALL_CODES};
-pub use render::{render_json, render_text, to_json};
+pub use render::{diag_id, render_json, render_text, to_json};
 
 use std::path::PathBuf;
 
@@ -321,7 +321,9 @@ pub fn edit_distance(a: &str, b: &str) -> usize {
 
 /// Pick the closest candidate within a reasonable distance.
 pub fn did_you_mean<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<String> {
-    let max = (name.chars().count() / 3).max(1) + 1;
+    // Short names only tolerate one typo: `io` must not turn into `w`.
+    let n = name.chars().count();
+    let max = if n <= 3 { 1 } else { n / 3 + 1 };
     let lname = name.to_lowercase();
     let mut best: Option<(usize, &str)> = None;
     for c in candidates {

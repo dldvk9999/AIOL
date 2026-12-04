@@ -1,0 +1,159 @@
+{
+ "task": "word-freq",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "2"
+     ],
+     "stdin": "The cat and the hat.",
+     "stdout": "the 2\nand 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "default limit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "It was the best of times, it was the worst of times; it was the age of wisdom.\nIt was the best of times, it was the worst of times; it was the age of wisdom.\nIt was the best of times, it was the worst of times; it was the age of wisdom.\n",
+     "stdout": "it 9\nof 9\nthe 9\nwas 9\ntimes 6\nage 3\nbest 3\nwisdom 3\nworst 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "ties alphabetical",
+   "steps": [
+    {
+     "args": [
+      "5"
+     ],
+     "stdin": "b a c b a c d",
+     "stdout": "a 2\nb 2\nc 2\nd 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "digits and case",
+   "steps": [
+    {
+     "args": [
+      "3"
+     ],
+     "stdin": "R2D2 r2d2 C3PO c3po C3PO x",
+     "stdout": "c3po 3\nr2d2 2\nx 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "separators",
+   "steps": [
+    {
+     "args": [
+      "10"
+     ],
+     "stdin": "don't stop-me now!!\tok\r\nok",
+     "stdout": "ok 2\ndon 1\nme 1\nnow 1\nstop 1\nt 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "fewer words than n",
+   "steps": [
+    {
+     "args": [
+      "50"
+     ],
+     "stdin": "one two two",
+     "stdout": "two 2\none 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no words",
+   "steps": [
+    {
+     "args": [
+      "3"
+     ],
+     "stdin": "... --- !!!\n",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "non-ascii separates",
+   "steps": [
+    {
+     "args": [
+      "4"
+     ],
+     "stdin": "café naïve cafe",
+     "stdout": "caf 1\ncafe 1\nna 1\nve 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "zero is invalid",
+   "steps": [
+    {
+     "args": [
+      "0"
+     ],
+     "stdin": "a",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "text is invalid",
+   "steps": [
+    {
+     "args": [
+      "ten"
+     ],
+     "stdin": "a",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "negative is invalid",
+   "steps": [
+    {
+     "args": [
+      "-3"
+     ],
+     "stdin": "a",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

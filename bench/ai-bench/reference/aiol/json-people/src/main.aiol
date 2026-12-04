@@ -1,0 +1,54 @@
+use std.io
+use std.env
+use std.json
+
+@derive(Json)
+pub type Person = {
+  name: Str
+  age: Int
+  city: Str
+  email: Str? = none
+}
+
+pub fn report(people: List<Person>, city: Str) -> List<Str> {
+  let wanted = city.to_lower()
+  let hits = people
+    .filter(|p| p.age >= 18 and p.city.to_lower() == wanted)
+    .sorted_by(|p| (-p.age, p.name))
+  if hits.is_empty() {
+    return ["no matches"]
+  }
+  hits.map(|p| {
+    let note = if p.email.is_none() { " [no email]" } else { "" }
+    "{p.name} ({p.age}){note}"
+  })
+}
+
+pub fn main() uses io, env {
+  let city = env.args().get(1) else {
+    io.eprint("usage: json-people <city>")
+    env.exit(2)
+    return
+  }
+  let decoded: Result<List<Person>, json.DecodeError> = json.decode(io.read_all())
+  match decoded {
+    Ok(people) => {
+      for line in report(people, city) {
+        io.print(line)
+      }
+    }
+    Err(_) => {
+      io.eprint("error: invalid input")
+      env.exit(1)
+    }
+  }
+}
+
+test "adults in the city, oldest first" {
+  let people = [
+    Person { name: "Kim", age: 30, city: "Seoul", email: "k@x" },
+    Person { name: "Lee", age: 17, city: "Seoul" },
+    Person { name: "Park", age: 30, city: "SEOUL" },
+  ]
+  expect report(people, "seoul") == ["Kim (30)", "Park (30) [no email]"]
+}

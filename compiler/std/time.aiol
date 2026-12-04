@@ -3,4 +3,5 @@
 /// Milliseconds since the Unix epoch.
 pub extern "aiol" fn now_ms() -> Int uses time
 
+/// Pause for `ms` milliseconds.
 pub extern "aiol" fn sleep_ms(ms: Int) uses time

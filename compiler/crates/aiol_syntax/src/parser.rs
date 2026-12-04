@@ -1023,7 +1023,14 @@ impl<'c> Parser<'c> {
             }
             Tok::Kw(Kw::While) => {
                 self.bump();
-                let cond = self.parse_expr_ns();
+                let cond = if self.eat_kw(Kw::Let) {
+                    let pat = self.parse_pattern()?;
+                    self.expect(Tok::Eq, "`=`")?;
+                    let value = self.parse_expr_ns();
+                    IfCond::Let { pat, value: Box::new(value) }
+                } else {
+                    IfCond::Expr(Box::new(self.parse_expr_ns()))
+                };
                 let body = self.parse_block()?;
                 StmtKind::While { cond, body }
             }
@@ -1345,8 +1352,11 @@ impl<'c> Parser<'c> {
     fn parse_postfix(&mut self) -> PResult<Expr> {
         let mut e = self.parse_primary()?;
         loop {
-            // Method chains may continue on the next line with a leading `.` / `?.`.
-            if self.is_nl() && matches!(self.peek_past_nl(), Tok::Dot | Tok::QuestionDot) {
+            // Method chains may continue on the next line with a leading `.` / `?.`,
+            // but not after a block-like expression: a line `.Done` after `if ... { }`
+            // is a new statement (an enum variant), not `(if ...).Done`.
+            let block_like = matches!(e.kind, ExprKind::If { .. } | ExprKind::Match { .. } | ExprKind::Block(_) | ExprKind::Scope(_));
+            if !block_like && self.is_nl() && matches!(self.peek_past_nl(), Tok::Dot | Tok::QuestionDot) {
                 self.skip_nl();
             }
             match self.peek().clone() {

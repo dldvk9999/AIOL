@@ -100,6 +100,9 @@ pub fn module_name(src_dir: &Path, file: &Path) -> String {
 pub struct FrontOptions {
     /// Targets to check against; empty = the manifest's `[targets] build`.
     pub targets: Vec<String>,
+    /// Unsaved editor buffers: these texts replace the files on disk
+    /// (by canonical path). New files under `src/` are picked up too.
+    pub overlays: std::collections::HashMap<PathBuf, String>,
 }
 
 /// Parse and analyze a package.
@@ -120,12 +123,21 @@ pub fn frontend(root: &Path, opts: &FrontOptions) -> Result<Compilation, String>
     let src_dir = root.join("src");
     let mut files = Vec::new();
     collect_sources(&src_dir, &mut files);
+    for p in opts.overlays.keys() {
+        if p.starts_with(&src_dir) && p.extension().map_or(false, |e| e == "aiol") && !files.contains(p) {
+            files.push(p.clone());
+        }
+    }
+    files.sort();
     if files.is_empty() {
         return Err(format!("no .aiol files in {}", src_dir.display()));
     }
     let mut app_files = Vec::new();
     for path in files {
-        let text = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let text = match opts.overlays.get(&path) {
+            Some(t) => t.clone(),
+            None => std::fs::read_to_string(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?,
+        };
         let display = path.strip_prefix(root).unwrap_or(&path).display().to_string();
         let fid = sources.add(path.clone(), display, text.clone());
         let pr = aiol_syntax::parse_file(&text, fid, next_id);

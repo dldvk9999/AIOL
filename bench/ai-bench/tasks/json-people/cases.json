@@ -1,0 +1,159 @@
+{
+ "task": "json-people",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "[{\"name\": \"Kim\", \"age\": 30, \"city\": \"Seoul\", \"email\": \"kim@example.com\"},\n {\"name\": \"Lee\", \"age\": 17, \"city\": \"Seoul\", \"email\": null},\n {\"name\": \"Park\", \"age\": 30, \"city\": \"SEOUL\"}]",
+     "stdout": "Kim (30)\nPark (30) [no email]\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no matches",
+   "steps": [
+    {
+     "args": [
+      "busan"
+     ],
+     "stdin": "[{\"name\": \"Kim\", \"age\": 30, \"city\": \"Seoul\", \"email\": \"k@x\"}]",
+     "stdout": "no matches\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty array",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "[]",
+     "stdout": "no matches\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "adult boundary and sort",
+   "steps": [
+    {
+     "args": [
+      "Paris"
+     ],
+     "stdin": "[{\"name\": \"Zoe\", \"age\": 18, \"city\": \"paris\", \"email\": \"e\"}, {\"name\": \"Al\", \"age\": 18, \"city\": \"paris\", \"email\": \"e\"}, {\"name\": \"Bo\", \"age\": 17, \"city\": \"paris\", \"email\": \"e\"}, {\"name\": \"Cy\", \"age\": 64, \"city\": \"paris\", \"email\": \"e\"}, {\"name\": \"Di\", \"age\": 64, \"city\": \"paris\", \"email\": \"e\"}]",
+     "stdout": "Cy (64)\nDi (64)\nAl (18)\nZoe (18)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "extra fields",
+   "steps": [
+    {
+     "args": [
+      "oslo"
+     ],
+     "stdin": "[{\"name\": \"Ola\", \"age\": 40, \"city\": \"Oslo\", \"email\": \"o@x\", \"tags\": [\"a\"], \"id\": 7}]",
+     "stdout": "Ola (40)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unicode names",
+   "steps": [
+    {
+     "args": [
+      "Seoul"
+     ],
+     "stdin": "[{\"name\": \"김철수\", \"age\": 25, \"city\": \"seoul\", \"email\": null}, {\"name\": \"Émile\", \"age\": 25, \"city\": \"Seoul\", \"email\": \"e@x\"}]",
+     "stdout": "Émile (25)\n김철수 (25) [no email]\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "missing age",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "[{\"name\": \"Kim\", \"city\": \"Seoul\"}]",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "age not integer",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "[{\"name\": \"Kim\", \"age\": \"30\", \"city\": \"Seoul\"}]",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "age float",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "[{\"name\": \"Kim\", \"age\": 30.5, \"city\": \"Seoul\"}]",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "not json",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "name,age\nKim,30\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "not an array",
+   "steps": [
+    {
+     "args": [
+      "seoul"
+     ],
+     "stdin": "{\"name\": \"Kim\", \"age\": 30, \"city\": \"Seoul\"}",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "missing city arg",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[]",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

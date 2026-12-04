@@ -1,0 +1,83 @@
+use std.io
+use std.env
+
+const VALUES: List<(Int, Str)> = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+
+pub fn to_roman(n: Int) -> Str {
+  var rest = n
+  var out = ""
+  for (value, symbol) in VALUES {
+    while rest >= value {
+      out = out + symbol
+      rest = rest - value
+    }
+  }
+  out
+}
+
+fn digit_value(c: Str) -> Int? {
+  match c {
+    "I" => 1
+    "V" => 5
+    "X" => 10
+    "L" => 50
+    "C" => 100
+    "D" => 500
+    "M" => 1000
+    _ => none
+  }
+}
+
+/// The value of a canonical numeral; `none` for anything else.
+pub fn from_roman(s: Str) -> Int? {
+  var values: List<Int> = []
+  for c in s.chars() {
+    values.push(digit_value(c)?)
+  }
+  var total = 0
+  for (i, v) in values.enumerate() {
+    let next = values.get(i + 1) ?? 0
+    total = if next > v { total - v } else { total + v }
+  }
+  if total < 1 or total > 3999 or to_roman(total) != s {
+    return none
+  }
+  total
+}
+
+pub fn convert(arg: Str) -> Str? {
+  if arg.is_ascii_digit() {
+    let n = Int.parse(arg).ok()?
+    if n < 1 or n > 3999 {
+      return none
+    }
+    return to_roman(n)
+  }
+  from_roman(arg).map(|v| "{v}")
+}
+
+pub fn main() uses io, env {
+  let args = env.args()
+  if args.len() != 2 {
+    io.eprint("usage: roman <number|numeral>")
+    env.exit(2)
+  }
+  match convert(args[1]) {
+    Some(out) => io.print(out)
+    none => {
+      io.eprint("error: invalid input")
+      env.exit(1)
+    }
+  }
+}
+
+test "round trip" for (n: Int) {
+  let k = n.abs() % 3999 + 1
+  expect from_roman(to_roman(k)) == k
+}
+
+test "non-canonical numerals are rejected" {
+  expect from_roman("IIII") == none
+  expect from_roman("IC") == none
+  expect convert("1994") == "MCMXCIV"
+}

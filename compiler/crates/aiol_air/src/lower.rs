@@ -433,12 +433,24 @@ impl<'a> L<'a> {
                 });
                 self.emit(Stmt::ForEach { var: ev, list, body: b });
             }
-            StmtKind::While { cond, body } => {
+            StmtKind::While { cond: IfCond::Expr(cond), body } => {
                 let b = self.sub(|s| {
                     let c = s.expr(cond);
                     let n = s.not(c);
                     s.emit(Stmt::If(n, vec![Stmt::Break], vec![]));
                     s.block(body);
+                });
+                self.emit(Stmt::Loop(b));
+            }
+            // loop { if let pat = value { body; continue }; break }
+            StmtKind::While { cond: IfCond::Let { pat, value }, body } => {
+                let b = self.sub(|s| {
+                    let v = s.expr(value);
+                    s.pat_then(v, pat, &mut |s: &mut Self| {
+                        s.block(body);
+                        s.emit(Stmt::Continue);
+                    });
+                    s.emit(Stmt::Break);
                 });
                 self.emit(Stmt::Loop(b));
             }

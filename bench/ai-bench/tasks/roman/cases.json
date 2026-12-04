@@ -1,0 +1,251 @@
+{
+ "task": "roman",
+ "cases": [
+  {
+   "name": "1994",
+   "steps": [
+    {
+     "args": [
+      "1994"
+     ],
+     "stdin": "",
+     "stdout": "MCMXCIV\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "MCMXCIV",
+   "steps": [
+    {
+     "args": [
+      "MCMXCIV"
+     ],
+     "stdin": "",
+     "stdout": "1994\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "1",
+   "steps": [
+    {
+     "args": [
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "I\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "3999",
+   "steps": [
+    {
+     "args": [
+      "3999"
+     ],
+     "stdin": "",
+     "stdout": "MMMCMXCIX\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "MMMCMXCIX",
+   "steps": [
+    {
+     "args": [
+      "MMMCMXCIX"
+     ],
+     "stdin": "",
+     "stdout": "3999\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "444",
+   "steps": [
+    {
+     "args": [
+      "444"
+     ],
+     "stdin": "",
+     "stdout": "CDXLIV\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "XLIV",
+   "steps": [
+    {
+     "args": [
+      "XLIV"
+     ],
+     "stdin": "",
+     "stdout": "44\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "IIII",
+   "steps": [
+    {
+     "args": [
+      "IIII"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "VX",
+   "steps": [
+    {
+     "args": [
+      "VX"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "IC",
+   "steps": [
+    {
+     "args": [
+      "IC"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "lowercase",
+   "steps": [
+    {
+     "args": [
+      "xiv"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "zero",
+   "steps": [
+    {
+     "args": [
+      "0"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "4000",
+   "steps": [
+    {
+     "args": [
+      "4000"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "MMMM",
+   "steps": [
+    {
+     "args": [
+      "MMMM"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "signed",
+   "steps": [
+    {
+     "args": [
+      "+5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "mixed",
+   "steps": [
+    {
+     "args": [
+      "12a"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no args",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "two args",
+   "steps": [
+    {
+     "args": [
+      "1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "steps": [
+    {
+     "args": [
+      ""
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  }
+ ]
+}

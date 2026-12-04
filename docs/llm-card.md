@@ -40,8 +40,8 @@ const MAX: Int = 10          // module-level constant
 // Str has no len(): use byte_len() or char_count()
 "Hello {name}"               // interpolation; "\{" for a literal brace; r"raw {no interp}"
 [1, 2, 3]                    // List<Int>
-["a": 1]   [:]               // Map<Str, Int>, empty map (insertion ordered)
-0..10   0..=10               // ranges
+["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
+0..10                        // range without 10; `0..=10` includes it
 x.to_float()                 // explicit conversion; T -> T? is the only implicit lift
 ```
 
@@ -101,7 +101,7 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
 }
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
 let n = maybe_num else { return Err(.Missing) }
-panic("bug")   assert(cond)            // programmer bugs only
+panic("bug")                          // programmer bugs only; also assert(cond)
 ```
 
 ## Effects
@@ -189,33 +189,142 @@ fn open_link(url: Url) uses ui { browser.open(url) }
 fn open_link(url: Url) uses proc { system.open(url) }
 ```
 
-## Standard library (implemented)
+## Standard library
+<!-- std:begin (generated from std/*.aiol by `aiol spec std`; `AIOL_BLESS=1 cargo test` updates it) -->
 ```
-Int:    Int.parse(s) -> Result<Int, ParseError>  to_float to_str abs min max clamp pow
-Float:  Float.parse(s)  to_int to_str abs min max floor ceil round sqrt is_nan
-Str:    byte_len char_count is_empty contains starts_with ends_with index_of -> Int?
-        trim trim_start trim_end to_upper to_lower split lines replace repeat chars slice(start, end)
-List:   len is_empty get(i) -> T?  first last contains index_of  push pop insert remove_at clear sort
-        map filter find any all count fold flat_map sorted sorted_by reversed slice take skip
-        enumerate zip join(sep) max min sum      xs[i] panics when out of range
-Map:    len is_empty get(k) -> V?  contains_key insert remove keys values entries   m[k] = v
-Set:    Set.from(list) len is_empty contains insert remove to_list
-T?:     is_some is_none map and_then ok_or     `if let x = opt`, `Some(x)` pattern, `opt ?? default`
-Result: is_ok is_err ok err map map_err and_then unwrap_or
-std.io: print eprint read_line    std.env: args get    std.fs: read_text write_text exists
-std.json: decode<T>(text) encode(value)    std.http: get(url) post(url, body) -> Result<Response, http.Error>
-std.time: now_ms sleep_ms    std.rand: int(lo, hi) float()    std.storage: load<T>(key) save(key, value)
+Int:      Int.parse(text: Str) -> Result<Int, ParseError> · to_float() -> Float · to_str() -> Str
+          abs() -> Int · min(other: Int) -> Int · max(other: Int) -> Int
+          clamp(lo: Int, hi: Int) -> Int · pow(exp: Int) -> Int
+Float:    Float.parse(text: Str) -> Result<Float, ParseError> · to_int() -> Int · to_str() -> Str
+          abs() -> Float · min(other: Float) -> Float · max(other: Float) -> Float
+          floor() -> Float · ceil() -> Float · round() -> Float · to_fixed(digits: Int) -> Str
+          sqrt() -> Float · is_nan() -> Bool
+Str:      byte_len() -> Int · char_count() -> Int · is_empty() -> Bool · is_ascii_digit() -> Bool
+          is_ascii_letter() -> Bool · contains(part: Str) -> Bool
+          starts_with(prefix: Str) -> Bool · ends_with(suffix: Str) -> Bool
+          index_of(part: Str) -> Int? · trim() -> Str · trim_start() -> Str · trim_end() -> Str
+          to_upper() -> Str · to_lower() -> Str · split(sep: Str) -> List<Str>
+          lines() -> List<Str> · replace(from: Str, to: Str) -> Str · repeat(count: Int) -> Str
+          chars() -> List<Str> · slice(start: Int, end: Int) -> Str
+List:     len() -> Int · is_empty() -> Bool · get(index: Int) -> T? · first() -> T?
+          last() -> T? · contains(item: T) -> Bool · index_of(item: T) -> Int? · mut push(item: T)
+          mut pop() -> T? · mut insert(index: Int, item: T) · mut remove_at(index: Int) -> T
+          mut clear() · mut sort() · map<U>(f: fn(T) -> U) -> List<U>
+          filter(keep: fn(T) -> Bool) -> List<T> · find(pred: fn(T) -> Bool) -> T?
+          any(pred: fn(T) -> Bool) -> Bool · all(pred: fn(T) -> Bool) -> Bool
+          count(pred: fn(T) -> Bool) -> Int · fold<A>(init: A, f: fn(A, T) -> A) -> A
+          flat_map<U>(f: fn(T) -> List<U>) -> List<U> · sorted() -> List<T>
+          sorted_by<K>(key: fn(T) -> K) -> List<T> · reversed() -> List<T>
+          slice(start: Int, end: Int) -> List<T> · take(count: Int) -> List<T>
+          skip(count: Int) -> List<T> · enumerate() -> List<(Int, T)>
+          zip<U>(other: List<U>) -> List<(T, U)> · join(sep: Str) -> Str · max() -> T?
+          min() -> T? · sum() -> T
+Map:      len() -> Int · is_empty() -> Bool · get(key: K) -> V? · contains_key(key: K) -> Bool
+          mut insert(key: K, value: V) · mut remove(key: K) · keys() -> List<K>
+          values() -> List<V> · entries() -> List<(K, V)>
+Set:      Set.from(items: List<T>) -> Set<T> · len() -> Int · is_empty() -> Bool
+          contains(item: T) -> Bool · mut insert(item: T) · mut remove(item: T)
+          to_list() -> List<T>
+T?:       is_some() -> Bool · is_none() -> Bool · map<U>(f: fn(T) -> U) -> U?
+          and_then<U>(f: fn(T) -> U?) -> U? · ok_or<E>(err: E) -> Result<T, E>
+Result:   is_ok() -> Bool · is_err() -> Bool · ok() -> T? · err() -> E?
+          map<U>(f: fn(T) -> U) -> Result<U, E> · map_err<F>(f: fn(E) -> F) -> Result<T, F>
+          and_then<U>(f: fn(T) -> Result<U, E>) -> Result<U, E> · unwrap_or(default: T) -> T
+FakeNet:  FakeNet.respond(status: Int, body: Str) -> NetProvider
+Url:      Url.parse(text: Str) -> Result<Url, ParseError> · to_str() -> Str
+types:    type ValidationError = { message: Str } · type ParseError = { message: Str }
+use std.io  (uses io)
+    io.print(text: Str) · io.eprint(text: Str) · io.read_line() -> Str? · io.read_all() -> Str
+use std.env  (uses env)
+    env.args() -> List<Str> · env.get(name: Str) -> Str? · env.exit(code: Int)
+use std.fs  (uses fs)
+    fs.read_text(path: Str) -> Result<Str, Error>
+    fs.write_text(path: Str, text: Str) -> Result<(), Error> · fs.exists(path: Str) -> Bool
+    enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
+use std.json
+    json.decode<T>(text: Str) -> Result<T, DecodeError> · json.encode<T>(value: T) -> Str
+    type json.DecodeError = { message: Str }
+use std.http  (uses net)
+    http.get(url: Url) -> Result<Response, Error>
+    http.post(url: Url, body: Str) -> Result<Response, Error>
+    type http.Response = { status: Int, body: Str }
+    enum http.Error { Network(message: Str), Timeout }
+use std.time  (uses time)
+    time.now_ms() -> Int · time.sleep_ms(ms: Int)
+use std.rand  (uses rand)
+    rand.int(lo: Int, hi: Int) -> Int · rand.float() -> Float
+use std.storage  (uses storage)
+    storage.load<T>(key: Str) -> T? · storage.save<T>(key: Str, value: T)
+`mut` = changes the receiver (call it on a `var`). More: `aiol std search "<need>"`, `aiol query <Type.method>`.
+```
+<!-- std:end -->
+Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`.
+
+## A complete program
+```aiol check
+use std.io
+use std.env
+use std.fs
+
+pub type WordCount = {
+  word: Str
+  count: Int
+}
+
+/// The `limit` most frequent words, most frequent first.
+pub fn top_words(text: Str, limit: Int) -> List<WordCount> {
+  var counts: Map<Str, Int> = [:]
+  for line in text.lines() {
+    for raw in line.split(" ") {
+      let word = raw.trim().to_lower()
+      if word.is_empty() {
+        continue
+      }
+      counts[word] = (counts.get(word) ?? 0) + 1
+    }
+  }
+  counts.entries()
+    .map(|e| WordCount { word: e.0, count: e.1 })
+    .sorted_by(|w| -w.count)
+    .take(limit)
+}
+
+/// Usage: wordcount <file> [limit]
+pub fn main() -> Result<(), fs.Error> uses io, env, fs {
+  let args = env.args()
+  let path = args.get(1) ?? "notes.txt"
+  let limit = Int.parse(args.get(2) ?? "3").unwrap_or(3)
+  let text = fs.read_text(path)?
+  for wc in top_words(text, limit) {
+    io.print("{wc.word}: {wc.count}")
+  }
+  Ok(())
+}
+
+test "most frequent first" {
+  let top = top_words("b a b\nc B a", 2)
+  expect top == [WordCount { word: "b", count: 3 }, WordCount { word: "a", count: 2 }]
+}
+
+test "never more than limit" for (text: Str, limit: Int) {
+  expect top_words(text, limit.clamp(0, 5)).len() <= 5
+}
 ```
 
 ## Toolchain
 ```
-aiol check --json [--target web|windows|linux|android|ios|all]
+aiol check --json [--target web|windows|linux|android|ios|all]   # diagnostics with ids and fixes
 aiol fix                      # apply auto-applicable fixes
-aiol test [--json] [--target web]
+aiol test [--json] [--target web] [--filter F]
 aiol run [-- args]            # build and run on this machine
 aiol build --target <t>
 aiol explain E3001
-aiol std search "parse csv"   # (planned) look up real std APIs instead of guessing
-aiol context <symbol>         # (planned) minimal context for editing a symbol
+aiol std search "parse csv"   # look up real std APIs instead of guessing
+aiol query <symbol>           # signature, effects, doc, location
+aiol context <symbol>         # minimal context for editing a symbol (source, uses, callers, tests)
+aiol refs <symbol>            # every reference;  aiol callers <fn>
+aiol edit <symbol> --replace-with <file|->   # replace one declaration and re-check
+aiol mcp                      # all of the above as MCP tools;  aiol lsp for editors
 aiol ui tree <view>           # (planned) text dump of the laid-out UI
 ```

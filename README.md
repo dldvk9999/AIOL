@@ -3,7 +3,7 @@
 **AI-Optimized, All-In-One Language**
 AI가 바이브 코딩으로 개발하기에 최적화된 언어, 그리고 하나의 코드로 Windows · Linux · Web · Android · iOS를 만드는 컴파일러.
 
-> 상태: **Phase 1 완료 — 코어 컴파일러 동작.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, 언어 적합성 테스트가 두 백엔드에서 똑같이 통과한다. UI(`view`)와 Android·iOS는 다음 단계. 자세한 범위는 [로드맵](docs/05-roadmap.md).
+> 상태: **Phase 2 툴체인 완료, AI-bench 측정 대기.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, AI 에이전트용 MCP 서버(`aiol mcp`), 질의·편집 CLI, LSP, 컴파일러로 검증되는 LLM 카드, AI-bench v0 하네스가 있다. UI(`view`)와 Android·iOS는 다음 단계. 자세한 범위는 [로드맵](docs/05-roadmap.md).
 
 ## 빠른 시작
 
@@ -18,6 +18,9 @@ aiol test                                  # 네이티브(C)로 테스트, --tar
 aiol build --target web                    # dist/web/index.html + app.js
 aiol build --target windows                # dist/windows/hello.exe (Linux에선 zig 필요)
 aiol check --json                          # AI용 진단 + 자동 수정안
+aiol std search "read a file"              # 표준 라이브러리를 말로 검색
+aiol context weather.fetch                 # 편집에 필요한 최소 컨텍스트
+aiol mcp                                   # 위 기능 전부를 AI 에이전트용 MCP 도구로
 ```
 
 필요한 것: C 컴파일러(gcc/clang) 또는 zig. 웹 빌드를 터미널에서 실행·테스트하려면 Node.js. `aiol doctor`가 툴체인을 점검한다.
@@ -122,6 +125,10 @@ pub view Counter() {
 | [examples/hello](examples/hello) | 가장 작은 프로그램 |
 | [examples/weather-cli](examples/weather-cli) | CLI · 네트워크 · 에러 처리 · 효과 목킹 테스트 |
 | [examples/todo](examples/todo) | 5개 플랫폼 대상 GUI 앱 · 상태 · 저장소 · 속성 기반 테스트 (UI는 Phase 3 설계 예제) |
+
+## AI-bench
+
+[bench/ai-bench](bench/ai-bench) — 같은 과제·같은 프롬프트로 AIOL과 Python·TypeScript에서 AI 에이전트의 성공률, 첫 시도 성공률, 툴 호출 수, 토큰을 비교하는 벤치마크. [도그푸딩 기록](bench/ai-bench/DOGFOOD.md).
 
 ## 컴파일러
 

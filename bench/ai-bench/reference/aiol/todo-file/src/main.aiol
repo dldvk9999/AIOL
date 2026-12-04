@@ -1,0 +1,106 @@
+use std.io
+use std.env
+use std.fs
+use std.json
+
+const FILE: Str = "todo.json"
+const USAGE: Str = "usage: todo add <text> | done <id> | remove <id> | list"
+
+@derive(Json)
+pub type Task = {
+  id: Int
+  text: Str
+  done: Bool
+}
+
+@derive(Json)
+pub type Db = {
+  next: Int
+  tasks: List<Task>
+}
+
+pub enum Outcome {
+  Print(lines: List<Str>, changed: Bool)
+  Usage
+  NoTask(arg: Str)
+}
+
+/// Apply one command to the list.
+pub fn apply(mut db: Db, args: List<Str>) -> Outcome {
+  let cmd = args.get(0) ?? ""
+  if cmd == "add" {
+    let text = args.skip(1).join(" ")
+    if text.is_empty() {
+      return .Usage
+    }
+    let id = db.next
+    db.tasks.push(Task { id, text, done: false })
+    db.next = id + 1
+    return .Print(lines: ["added {id}"], changed: true)
+  }
+  if cmd == "done" or cmd == "remove" {
+    let arg = args.get(1) else {
+      return .Usage
+    }
+    let index = db.tasks.enumerate().find(|p| "{p.1.id}" == arg)?.0 else {
+      return .NoTask(arg)
+    }
+    let id = db.tasks[index].id
+    if cmd == "done" {
+      db.tasks[index].done = true
+      return .Print(lines: ["done {id}"], changed: true)
+    }
+    db.tasks.remove_at(index)
+    return .Print(lines: ["removed {id}"], changed: true)
+  }
+  if cmd == "list" {
+    if db.tasks.is_empty() {
+      return .Print(lines: ["no tasks"], changed: false)
+    }
+    let lines = db.tasks.map(|t| {
+      let mark = if t.done { "x" } else { " " }
+      "{t.id} [{mark}] {t.text}"
+    })
+    return .Print(lines: lines, changed: false)
+  }
+  .Usage
+}
+
+fn load() -> Result<Db, Str> uses fs {
+  if not fs.exists(FILE) {
+    return Ok(Db { next: 1, tasks: [] })
+  }
+  let text = fs.read_text(FILE).map_err(|e| "cannot read {FILE}: {e}")?
+  json.decode(text).map_err(|e| "{FILE} is corrupt: {e.message}")
+}
+
+pub fn main() -> Result<(), Str> uses io, env, fs {
+  var db = load()?
+  match apply(mut db, env.args().skip(1)) {
+    Print(lines, changed) => {
+      if changed {
+        fs.write_text(FILE, json.encode(db)).map_err(|e| "cannot write {FILE}: {e}")?
+      }
+      for l in lines {
+        io.print(l)
+      }
+    }
+    Usage => {
+      io.eprint(USAGE)
+      env.exit(2)
+    }
+    NoTask(arg) => {
+      io.eprint("error: no task {arg}")
+      env.exit(1)
+    }
+  }
+  Ok(())
+}
+
+test "ids are never reused" {
+  var db = Db { next: 1, tasks: [] }
+  apply(mut db, ["add", "a"])
+  apply(mut db, ["add", "b"])
+  apply(mut db, ["remove", "2"])
+  expect apply(mut db, ["add", "c"]) == Outcome.Print(lines: ["added 3"], changed: true)
+}

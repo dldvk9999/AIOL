@@ -1,0 +1,27 @@
+use std.io
+
+pub fn groups(text: Str) -> List<Str> {
+  let words = Set.from(text.replace("\t", " ").replace("\r", " ").replace("\n", " ").split(" ").filter(|w| not w.is_empty()).map(|w| w.to_lower()))
+  var by_key: Map<Str, List<Str>> = [:]
+  for w in words.to_list() {
+    let key = w.chars().sorted().join("")
+    var group = by_key.get(key) ?? []
+    group.push(w)
+    by_key[key] = group
+  }
+  by_key.values()
+    .filter(|g| g.len() >= 2)
+    .map(|g| g.sorted())
+    .sorted_by(|g| g[0])
+    .map(|g| g.join(" "))
+}
+
+pub fn main() uses io {
+  for line in groups(io.read_all()) {
+    io.print(line)
+  }
+}
+
+test "example" {
+  expect groups("Listen silent enlist google tinsel banana inlets") == ["enlist inlets listen silent tinsel"]
+}

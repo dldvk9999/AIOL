@@ -737,10 +737,12 @@ impl Sema {
                 false
             }
             StmtKind::While { cond, body } => {
-                self.check_expr(cond, &Ty::Bool);
+                self.cx.scopes.push(Vec::new());
+                self.if_cond(cond);
                 self.cx.loops.push(false);
                 self.block(body, None, true);
                 self.cx.loops.pop();
+                self.cx.scopes.pop();
                 false
             }
             StmtKind::Loop(body) => {
@@ -1056,7 +1058,14 @@ impl Sema {
     fn interp_segs(&mut self, segs: &[ast::StrSeg]) {
         for s in segs {
             if let ast::StrSeg::Expr(x) = s {
+                let before = self.diags.items.len();
                 let t = self.expr(x, None);
+                // `"{c}"` meant literally is a common slip: say so on unknown names.
+                if let ExprKind::Name(id) = &x.kind {
+                    for d in self.diags.items[before..].iter_mut().filter(|d| d.code == "E1001" && d.span == x.span) {
+                        d.help = Some(format!("inside a string, `{{{}}}` inserts the value of `{}`; write `\\{{` for a literal brace", id.name, id.name));
+                    }
+                }
                 if let Ty::Fn(..) = self.shallow(&t) {
                     self.err("E2018", x.span, "functions cannot be shown as text");
                 }
@@ -1125,6 +1134,12 @@ impl Sema {
             );
             return Ty::Error;
         }
+        // A module that is not imported (`io.print(...)` without `use std.io`).
+        if let Some(full) = self.unimported_module(&id.name) {
+            let d = Diagnostic::error("E1002", e.span, format!("module `{}` is not imported", id.name)).fix(self.add_use_fix(&full));
+            self.diags.push(d);
+            return Ty::Error;
+        }
         // Unknown name.
         let mut cands: Vec<String> = Vec::new();
         for s in &self.cx.scopes {
@@ -1141,6 +1156,24 @@ impl Sema {
         }
         self.diags.push(d);
         Ty::Error
+    }
+
+    /// `std.<name>` or `app.<name>` when such a module exists.
+    fn unimported_module(&self, name: &str) -> Option<String> {
+        let std_name = format!("std.{name}");
+        let app_name = format!("app.{name}");
+        self.prog.modules.iter().map(|m| &m.name).find(|n| **n == std_name || **n == app_name).filter(|n| n.as_str() != "std.core").cloned()
+    }
+
+    /// A fix inserting `use <module>` after the file's last `use` (or at its top).
+    fn add_use_fix(&self, module: &str) -> Fix {
+        let file = &self.prog.modules[self.cx.module as usize].file;
+        let last_use = file.items.iter().filter(|i| matches!(i.kind, aiol_syntax::ast::ItemKind::Use(_))).map(|i| i.span).last();
+        let (at, text) = match last_use {
+            Some(sp) => (Span::new(sp.file, sp.end, sp.end), format!("\nuse {module}")),
+            None => (Span::new(file.file, 0, 0), format!("use {module}\n\n")),
+        };
+        Fix::new(format!("Add `use {module}`"), vec![Edit { span: at, replacement: text }])
     }
 
     fn find_fn_in_other_modules(&self, name: &str) -> Option<(String, FnId)> {

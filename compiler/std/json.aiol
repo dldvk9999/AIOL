@@ -1,5 +1,6 @@
 // std.json — JSON encoding and decoding driven by the static type.
 
+/// Why JSON text did not match the expected type (with a path such as `items[2].qty`).
 pub type DecodeError = {
   message: Str
 }

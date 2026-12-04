@@ -13,3 +13,4 @@ aiol_syntax.workspace = true
 aiol_driver.workspace = true
 aiol_sema.workspace = true
 serde_json.workspace = true
+aiol_query.workspace = true

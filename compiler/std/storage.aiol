@@ -4,5 +4,6 @@
 @reflect
 pub extern "aiol" fn load<T>(key: Str) -> T? uses storage
 
+/// Store `value` under `key` (browser localStorage on web, files on native).
 @reflect
 pub extern "aiol" fn save<T>(key: Str, value: T) uses storage

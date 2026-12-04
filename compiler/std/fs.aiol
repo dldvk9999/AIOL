@@ -1,13 +1,17 @@
 // std.fs — files.
 
+/// Why a file operation failed.
 pub enum Error {
   NotFound(path: Str)
   Denied(path: Str)
   Other(message: Str)
 }
 
+/// The whole file as UTF-8 text.
 pub extern "aiol" fn read_text(path: Str) -> Result<Str, Error> uses fs
 
+/// Create or overwrite a file with `text`.
 pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses fs
 
+/// True if a file or directory exists at `path`.
 pub extern "aiol" fn exists(path: Str) -> Bool uses fs

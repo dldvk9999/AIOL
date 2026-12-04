@@ -1,0 +1,108 @@
+// Inventory: stock counts kept in inventory.json.
+use std.io
+use std.env
+use std.fs
+use std.json
+
+const FILE: Str = "inventory.json"
+const USAGE: Str = "usage: inventory add <sku> <qty> | remove <sku> <qty> | show"
+
+pub enum Failure {
+  Usage
+  Message(text: Str)
+}
+
+/// Prints the command's output; errors go to stderr as `error: ...` (exit 1),
+/// usage problems print the usage line (exit 2).
+pub fn main() -> Result<(), Str> uses io, env, fs {
+  match run(env.args()) {
+    Ok(lines) => {
+      for line in lines {
+        io.print(line)
+      }
+      Ok(())
+    }
+    Err(.Usage) => {
+      io.eprint(USAGE)
+      env.exit(2)
+      Ok(())
+    }
+    Err(.Message(text)) => Err(text)
+  }
+}
+
+/// Runs one command and returns the lines to print.
+pub fn run(args: List<Str>) -> Result<List<Str>, Failure> uses fs {
+  let cmd = args.get(1) ?? ""
+  var stock = load()?
+  if cmd == "add" or cmd == "remove" {
+    if args.len() != 4 {
+      return Err(.Usage)
+    }
+    let sku = args[2]
+    let qty = parse_qty(args[3])?
+    if cmd == "remove" and (stock.get(sku) ?? 0) < qty {
+      return Err(.Message("not enough {sku}"))
+    }
+    let delta = if cmd == "add" { qty } else { -qty }
+    let updated = change(mut stock, sku, delta)
+    save(stock)?
+    return Ok(["{sku} {updated}"])
+  }
+  if cmd == "low" and args.len() == 3 {
+    let threshold = parse_threshold(args[2]) else {
+      return Err(.Usage)
+    }
+    let low = stock.entries().filter(|e| e.1 < threshold).sorted_by(|e| (e.1, e.0))
+    if low.is_empty() {
+      return Ok(["all stocked"])
+    }
+    return Ok(low.map(|e| "{e.0} {e.1}"))
+  }
+  if cmd == "show" {
+    if stock.is_empty() {
+      return Ok(["empty"])
+    }
+    return Ok(stock.keys().sorted().map(|sku| "{sku} {stock[sku]}"))
+  }
+  Err(.Usage)
+}
+
+fn load() -> Result<Map<Str, Int>, Failure> uses fs {
+  if not fs.exists(FILE) {
+    return Ok([:])
+  }
+  let text = fs.read_text(FILE).map_err(|e| Failure.Message("cannot read {FILE}: {e}"))?
+  json.decode(text).map_err(|e| Failure.Message("{FILE} is corrupt: {e.message}"))
+}
+
+fn save(stock: Map<Str, Int>) -> Result<(), Failure> uses fs {
+  fs.write_text(FILE, json.encode(stock)).map_err(|e| Failure.Message("cannot write {FILE}: {e}"))
+}
+
+fn parse_qty(text: Str) -> Result<Int, Failure> {
+  let n = Int.parse(text).map_err(|_| Failure.Message("invalid quantity"))?
+  if n <= 0 or text.starts_with("+") or text.starts_with("-") {
+    return Err(.Message("invalid quantity"))
+  }
+  Ok(n)
+}
+
+fn parse_threshold(text: Str) -> Int? {
+  if not text.is_ascii_digit() {
+    return none
+  }
+  Int.parse(text).ok()
+}
+
+fn change(mut stock: Map<Str, Int>, sku: Str, delta: Int) -> Int {
+  let updated = (stock.get(sku) ?? 0) + delta
+  stock[sku] = updated
+  updated
+}
+
+test "add then remove" {
+  var stock: Map<Str, Int> = [:]
+  expect change(mut stock, "a1", 5) == 5
+  expect change(mut stock, "a1", -2) == 3
+}

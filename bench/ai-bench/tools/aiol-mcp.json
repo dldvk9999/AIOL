@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "aiol": { "command": "aiol", "args": ["mcp"] }
+  }
+}

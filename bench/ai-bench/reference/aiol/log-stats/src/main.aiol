@@ -1,0 +1,74 @@
+use std.io
+
+pub type Entry = {
+  path: Str
+  status: Int
+  ms: Int
+}
+
+pub fn parse(line: Str) -> Entry? {
+  let f = line.split(" ")
+  if f.len() != 4 {
+    return none
+  }
+  let method_ok = f[0].is_ascii_letter() and f[0] == f[0].to_upper()
+  if not method_ok or not f[1].starts_with("/") or not f[2].is_ascii_digit() or not f[3].is_ascii_digit() {
+    return none
+  }
+  let status = Int.parse(f[2]).ok()?
+  if status < 100 or status > 599 {
+    return none
+  }
+  Entry { path: f[1], status, ms: Int.parse(f[3]).ok()? }
+}
+
+/// Nearest-rank percentile of sorted values.
+fn percentile(sorted: List<Int>, p: Int) -> Int {
+  let rank = (p * sorted.len() + 99) / 100
+  sorted[rank - 1]
+}
+
+pub fn summary(input: Str) -> List<Str> {
+  var entries: List<Entry> = []
+  var skipped = 0
+  for line in input.lines() {
+    match parse(line) {
+      Some(e) => entries.push(e)
+      none => skipped += 1
+    }
+  }
+  var out = ["requests {entries.len()}", "skipped {skipped}"]
+  if entries.is_empty() {
+    return out
+  }
+  var counts: Map<Int, Int> = [:]
+  for e in entries {
+    counts[e.status] = (counts[e.status] ?? 0) + 1
+  }
+  for status in counts.keys().sorted() {
+    out.push("status {status} {counts[status] ?? 0}")
+  }
+  let lat = entries.map(|e| e.ms).sorted()
+  out.push("p50 {percentile(lat, 50)}")
+  out.push("p95 {percentile(lat, 95)}")
+  out.push("max {lat[lat.len() - 1]}")
+  var slowest = entries[0]
+  for e in entries {
+    if e.ms > slowest.ms {
+      slowest = e
+    }
+  }
+  out.push("slowest {slowest.path}")
+  out
+}
+
+pub fn main() uses io {
+  for line in summary(io.read_all()) {
+    io.print(line)
+  }
+}
+
+test "nearest rank" {
+  expect percentile([5, 10, 20, 30], 50) == 10
+  expect percentile([5, 10, 20, 30], 95) == 30
+}

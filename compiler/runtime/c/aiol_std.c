@@ -65,6 +65,42 @@ static AV rt_Float_max(AV a, AV b) { return AV_FLOAT(isnan(a.u.f) || isnan(b.u.f
 static AV rt_Float_floor(AV f) { return AV_FLOAT(floor(f.u.f)); }
 static AV rt_Float_ceil(AV f) { return AV_FLOAT(ceil(f.u.f)); }
 static AV rt_Float_round(AV f) { return AV_FLOAT(round(f.u.f)); }
+/* Like JavaScript's toFixed: the exact binary value rounded half up to `digits` decimals. */
+static AV rt_Float_to_fixed(AV f, AV dg) {
+  int64_t d = dg.u.i;
+  if (d < 0 || d > 20) {
+    char m[96];
+    snprintf(m, sizeof m, "to_fixed digits must be from 0 to 20, got %lld", (long long)d);
+    aiol_panic(m);
+  }
+  double x = f.u.f;
+  if (!isfinite(x) || fabs(x) >= 1e21) return aiol_show(f, -1);
+  int neg = x < 0;
+  char buf[160];
+  snprintf(buf, sizeof buf, "%.*f", (int)d + 40, fabs(x));
+  char* dot = strchr(buf, '.');
+  size_t ip = (size_t)(dot - buf);
+  char digits[64];
+  size_t n = 0;
+  for (size_t i = 0; i < ip; i++) digits[n++] = buf[i];
+  for (int64_t i = 0; i < d; i++) digits[n++] = dot[1 + i];
+  if (dot[1 + d] >= '5') {
+    size_t i = n;
+    while (i > 0 && digits[i - 1] == '9') digits[--i] = '0';
+    if (i > 0) digits[i - 1]++;
+    else { memmove(digits + 1, digits, n); digits[0] = '1'; n++; ip++; }
+  }
+  char out[80];
+  size_t o = 0;
+  if (neg) out[o++] = '-';
+  for (size_t i = 0; i < ip; i++) out[o++] = digits[i];
+  if (d > 0) {
+    out[o++] = '.';
+    for (int64_t i = 0; i < d; i++) out[o++] = digits[ip + i];
+  }
+  out[o] = 0;
+  return aiol_cstr(out);
+}
 static AV rt_Float_sqrt(AV f) { return AV_FLOAT(sqrt(f.u.f)); }
 static AV rt_Float_is_nan(AV f) { return AV_BOOL(isnan(f.u.f)); }
 
@@ -78,6 +114,21 @@ static const char* find_sub(const char* h, int64_t hn, const char* n, int64_t nn
 static AV rt_Str_byte_len(AV s) { return AV_INT(STR(s)->len); }
 static AV rt_Str_char_count(AV s) { return AV_INT(utf8_count(STR(s)->d, STR(s)->len)); }
 static AV rt_Str_is_empty(AV s) { return AV_BOOL(STR(s)->len == 0); }
+static AV rt_Str_is_ascii_digit(AV s) {
+  AStr* t = STR(s);
+  if (!t->len) return AV_BOOL(0);
+  for (int64_t i = 0; i < t->len; i++) if (t->d[i] < '0' || t->d[i] > '9') return AV_BOOL(0);
+  return AV_BOOL(1);
+}
+static AV rt_Str_is_ascii_letter(AV s) {
+  AStr* t = STR(s);
+  if (!t->len) return AV_BOOL(0);
+  for (int64_t i = 0; i < t->len; i++) {
+    char c = t->d[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return AV_BOOL(0);
+  }
+  return AV_BOOL(1);
+}
 static AV rt_Str_contains(AV s, AV p) { return AV_BOOL(find_sub(STR(s)->d, STR(s)->len, STR(p)->d, STR(p)->len) != NULL); }
 static AV rt_Str_starts_with(AV s, AV p) { return AV_BOOL(STR(p)->len <= STR(s)->len && memcmp(STR(s)->d, STR(p)->d, (size_t)STR(p)->len) == 0); }
 static AV rt_Str_ends_with(AV s, AV p) { return AV_BOOL(STR(p)->len <= STR(s)->len && memcmp(STR(s)->d + STR(s)->len - STR(p)->len, STR(p)->d, (size_t)STR(p)->len) == 0); }

@@ -173,3 +173,21 @@ pub fn build_native_tests(comp: &Compilation) -> Result<PathBuf, String> {
     compile_c(&src, target, &dir.join("tests.c"), &exe, false)?;
     Ok(exe)
 }
+
+/// A command that runs the package's tests on `target` (`native` or `web`;
+/// `native` falls back to node when there is no C compiler).
+pub fn test_command(comp: &Compilation, target: &str) -> Result<std::process::Command, String> {
+    let node_ok = || std::process::Command::new("node").arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+    let target = if target == "native" && c_compiler(host_target()).is_err() && node_ok() { "web" } else { target };
+    match target {
+        "web" | "node" => {
+            let script = comp.root.join(".aiol").join("test").join("tests.cjs");
+            build_node(comp, &Entry::Tests, &script)?;
+            let mut c = std::process::Command::new("node");
+            c.arg(script);
+            Ok(c)
+        }
+        "native" => Ok(std::process::Command::new(build_native_tests(comp)?)),
+        t => Err(format!("tests run on `native` or `web`, not `{t}`")),
+    }
+}

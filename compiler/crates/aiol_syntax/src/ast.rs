@@ -284,7 +284,8 @@ pub enum StmtKind {
     Break,
     Continue,
     For { pat: LetPat, iter: Expr, key: Option<Expr>, body: Block },
-    While { cond: Expr, body: Block },
+    /// `while cond { }` or `while let pat = value { }`.
+    While { cond: IfCond, body: Block },
     Loop(Block),
     With { effect: Ident, provider: Expr, body: Block },
     Expect(Expr),

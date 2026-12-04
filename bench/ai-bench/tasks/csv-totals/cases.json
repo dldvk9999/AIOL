@@ -1,0 +1,137 @@
+{
+ "task": "csv-totals",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\napple,3,0.50\npear,1,2.25\napple,2,0.50\n",
+     "stdout": "apple 5 2.50\npear 1 2.25\nTOTAL 4.75\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "header only",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\n",
+     "stdout": "TOTAL 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "TOTAL 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "spaces and blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\n  kiwi , 4 , 0.3 \n\n   \nfig,1,12\n",
+     "stdout": "fig 1 12.00\nkiwi 4 1.20\nTOTAL 13.20\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "sorting by bytes",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\nbanana,1,1\nApple,1,1\napple,1,1\n",
+     "stdout": "Apple 1 1.00\napple 1 1.00\nbanana 1 1.00\nTOTAL 3.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "decimals",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\nnut,7,0.07\nnut,3,0.13\nbolt,1000,0.01\n",
+     "stdout": "bolt 1000 10.00\nnut 10 0.88\nTOTAL 10.88\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad qty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\napple,3,0.50\npear,x,2.25\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "negative qty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\napple,-3,0.50\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "too many fields",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\napple,3,0.50\npear,1,2.25,9\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty item",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\n,1,1\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad price",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\napple,1,1.2.3\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item,qty,price\r\nfig,2,1.25\r\n",
+     "stdout": "fig 2 2.50\nTOTAL 2.50\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

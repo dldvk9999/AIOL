@@ -1,5 +1,8 @@
 //! `aiol` — the AIOL command line.
 
+mod lsp;
+mod mcp;
+
 use aiol_driver::build;
 use aiol_driver::{Compilation, FrontOptions};
 use std::path::{Path, PathBuf};
@@ -21,7 +24,18 @@ commands:
   fmt [--check]                     format source files
   fix                               apply auto-applicable fixes
   explain <code>                    explain a diagnostic code
-  spec --llm                        print the language card for AI agents
+
+queries (for agents; all take --json and -C <package dir>):
+  query <symbol>                    signature, effects, doc and location
+  refs <symbol>                     every reference to a symbol
+  callers <fn>                      call sites of a function
+  context <symbol> [--budget N]     minimal edit context (default 4000 tokens)
+  edit <symbol> --replace-with F    replace a declaration (F = file or -), re-check
+  std search \"<words>\"              find standard library functions
+  mcp                               serve the tools above over MCP (stdio)
+  lsp                               language server (stdio)
+  spec [--llm]                      print the language card for AI agents
+  spec std                          print the standard library reference
   doctor                            show available toolchains
   version";
 
@@ -37,6 +51,10 @@ struct Args {
     filter: Option<String>,
     template: Option<String>,
     rest: Vec<String>,
+    dir: Option<String>,
+    budget: Option<usize>,
+    replace_with: Option<String>,
+    limit: Option<usize>,
 }
 
 fn parse_args() -> Args {
@@ -66,6 +84,26 @@ fn parse_args() -> Args {
             }
             "--template" => {
                 a.template = Some(need(i, s));
+                i += 1;
+            }
+            "-C" | "--path" => {
+                a.dir = Some(need(i, s));
+                i += 1;
+            }
+            "--replace-with" => {
+                a.replace_with = Some(need(i, s));
+                i += 1;
+            }
+            "--budget" | "--limit" => {
+                let v = need(i, s).parse::<usize>().unwrap_or_else(|_| {
+                    eprintln!("error: {s} needs a number");
+                    exit(2)
+                });
+                if s == "--budget" {
+                    a.budget = Some(v);
+                } else {
+                    a.limit = Some(v);
+                }
                 i += 1;
             }
             "--json" => a.json = true,
@@ -108,23 +146,36 @@ fn main() {
         "fmt" => cmd_fmt(&a),
         "fix" => cmd_fix(&a),
         "explain" => cmd_explain(&a),
+        "spec" if a.positional.first().map(String::as_str) == Some("std") => cmd_spec_std(),
         "spec" => println!("{}", llm_card()),
         "doctor" => cmd_doctor(),
+        "query" | "refs" | "callers" | "context" | "edit" => cmd_query(&a),
+        "std" => cmd_std(&a),
+        "mcp" => mcp::serve(mcp::root_for(a.dir.as_deref())),
+        "lsp" => lsp::serve(),
         other => fail(format!("unknown command `{other}`\n\n{USAGE}")),
     }
 }
 
-fn llm_card() -> &'static str {
-    match LLM_CARD.find("\n---\n") {
+/// The card without its Korean preamble and generator markers.
+fn llm_card() -> String {
+    let body = match LLM_CARD.find("\n---\n") {
         Some(i) => LLM_CARD[i + 5..].trim_start(),
         None => LLM_CARD,
-    }
+    };
+    body.lines().filter(|l| !l.starts_with("<!--")).collect::<Vec<_>>().join("\n")
+}
+
+/// `aiol spec std`: the generated standard library reference.
+fn cmd_spec_std() {
+    let comp = aiol_query::ops::load(&std_only_package()).unwrap_or_else(|e| fail(e));
+    print!("{}", aiol_query::std_reference(&aiol_query::Index::build(&comp)));
 }
 
 // ------------------------------------------------------------------ helpers
 
 fn package_root(a: &Args) -> PathBuf {
-    let start = a.positional.first().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let start = a.dir.clone().or_else(|| a.positional.first().cloned()).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     aiol_driver::find_root(&start).unwrap_or_else(|| fail(format!("no aiol.toml found at or above {}", start.display())))
 }
 
@@ -139,7 +190,7 @@ fn expand_targets(t: &str) -> Vec<String> {
 /// Run the front end; print diagnostics; exit on errors.
 fn front(a: &Args, targets: Vec<String>, quiet_warnings: bool) -> Compilation {
     let root = package_root(a);
-    let comp = aiol_driver::frontend(&root, &FrontOptions { targets }).unwrap_or_else(|e| fail(e));
+    let comp = aiol_driver::frontend(&root, &FrontOptions { targets, ..Default::default() }).unwrap_or_else(|e| fail(e));
     if !quiet_warnings || comp.has_errors() {
         print_diags(&comp);
     }
@@ -160,7 +211,8 @@ fn sema_target(t: &str) -> Vec<String> {
     match t {
         "native" => vec![build::host_target().to_string()],
         "macos" => vec![],
-        "node" => vec!["web".into()],
+        // node is a development runner with files, env and processes: no target limits.
+        "node" => vec![],
         other => vec![other.to_string()],
     }
 }
@@ -181,7 +233,7 @@ fn node_available() -> bool {
 fn cmd_check(a: &Args) {
     let targets = a.target.as_deref().map(expand_targets).unwrap_or_default();
     let root = package_root(a);
-    let comp = aiol_driver::frontend(&root, &FrontOptions { targets }).unwrap_or_else(|e| fail(e));
+    let comp = aiol_driver::frontend(&root, &FrontOptions { targets, ..Default::default() }).unwrap_or_else(|e| fail(e));
     if a.json {
         println!("{}", aiol_diag::render_json(&comp.diags.items, &comp.sources));
     } else {
@@ -266,17 +318,7 @@ fn cmd_test(a: &Args) {
     };
     // Tests run on this machine (natively or under node), so no target checks.
     let comp = front(a, Vec::new(), true);
-    let mut cmd = match target.as_str() {
-        "web" | "node" => {
-            let script = comp.root.join(".aiol").join("test").join("tests.cjs");
-            build::build_node(&comp, &build::Entry::Tests, &script).unwrap_or_else(|e| fail(e));
-            let mut c = Command::new("node");
-            c.arg(script);
-            c
-        }
-        "native" => Command::new(build::build_native_tests(&comp).unwrap_or_else(|e| fail(e))),
-        t => fail(format!("tests run on `native` or `web`, not `{t}`")),
-    };
+    let mut cmd = build::test_command(&comp, &target).unwrap_or_else(|e| fail(e));
     if a.json {
         cmd.env("AIOL_TEST_JSON", "1");
     }
@@ -403,6 +445,79 @@ fn cmd_doctor() {
     show("node", node, if node { "runs `aiol test --target web` and `aiol run --target node`" } else { "optional: install Node.js to run web builds from the terminal" });
     show("android", false, "planned (Phase 4)");
     show("ios", false, "planned (Phase 4, needs macOS + Xcode)");
+}
+
+// ------------------------------------------------------------------ queries
+
+/// Package root for commands whose positional argument is not a path.
+fn query_root(a: &Args) -> PathBuf {
+    let start = PathBuf::from(a.dir.as_deref().unwrap_or("."));
+    aiol_driver::find_root(&start).unwrap_or_else(|| fail(format!("no aiol.toml found at or above {}", start.display())))
+}
+
+fn emit(a: &Args, out: aiol_query::ops::Out) -> ! {
+    if a.json {
+        println!("{}", serde_json::to_string_pretty(&out.json).unwrap_or_default());
+    } else if out.is_error {
+        eprintln!("{}", out.text);
+    } else {
+        println!("{}", out.text);
+    }
+    exit(if out.is_error { 1 } else { 0 })
+}
+
+fn cmd_query(a: &Args) {
+    use aiol_query::ops;
+    let q = a.positional.first().unwrap_or_else(|| fail(format!("usage: aiol {} <symbol>", a.cmd)));
+    let root = query_root(a);
+    let comp = ops::load(&root).unwrap_or_else(|e| fail(e));
+    let idx = aiol_query::Index::build(&comp);
+    let out = match a.cmd.as_str() {
+        "query" => ops::query(&comp, &idx, q),
+        "refs" => ops::refs(&comp, &idx, q),
+        "callers" => ops::callers_of(&comp, &idx, q),
+        "context" => ops::context(&comp, &idx, q, a.budget.unwrap_or(4000)),
+        _ => {
+            let from = a.replace_with.as_deref().unwrap_or_else(|| fail("usage: aiol edit <symbol> --replace-with <file|->"));
+            let new_src = if from == "-" {
+                let mut s = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut s).unwrap_or_else(|e| fail(e));
+                s
+            } else {
+                std::fs::read_to_string(from).unwrap_or_else(|e| fail(format!("{from}: {e}")))
+            };
+            ops::edit_symbol(&comp, &idx, q, &new_src)
+        }
+    };
+    emit(a, out)
+}
+
+fn cmd_std(a: &Args) {
+    if a.positional.first().map(String::as_str) != Some("search") || a.positional.len() < 2 {
+        fail("usage: aiol std search \"<words>\" [--limit N]");
+    }
+    let q = a.positional[1..].join(" ");
+    // The standard library is embedded; any package (or none) will do.
+    let comp = match a.dir.as_deref().map(PathBuf::from).or_else(|| aiol_driver::find_root(Path::new("."))) {
+        Some(root) => aiol_query::ops::load(&root).ok(),
+        None => None,
+    }
+    .or_else(|| aiol_query::ops::load(&std_only_package()).ok())
+    .unwrap_or_else(|| fail("cannot load the standard library"));
+    let idx = aiol_query::Index::build(&comp);
+    emit(a, aiol_query::ops::std_search_out(&idx, &q, a.limit.unwrap_or(8)))
+}
+
+/// A throwaway package so the standard library can be indexed outside a package.
+fn std_only_package() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("aiol-std-{VERSION}"));
+    let src = dir.join("src");
+    if !src.join("main.aiol").is_file() {
+        let _ = std::fs::create_dir_all(&src);
+        let _ = std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"std_index\"\n");
+        let _ = std::fs::write(src.join("main.aiol"), "pub fn main() {}\n");
+    }
+    dir
 }
 
 // ------------------------------------------------------------------ new

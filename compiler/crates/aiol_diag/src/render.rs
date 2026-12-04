@@ -17,6 +17,7 @@ fn range_json(map: &SourceMap, span: Span) -> Value {
 pub fn to_json(d: &Diagnostic, map: &SourceMap) -> Value {
     let (file, ..) = pos(map, d.span);
     let mut obj = json!({
+        "id": diag_id(d, map),
         "code": d.code,
         "severity": d.severity.as_str(),
         "message": d.message,
@@ -82,6 +83,13 @@ pub fn to_json(d: &Diagnostic, map: &SourceMap) -> Value {
         o.insert("fixes".into(), Value::Array(fixes));
     }
     obj
+}
+
+/// Stable identifier of a diagnostic: `CODE@file:line:col`.
+pub fn diag_id(d: &Diagnostic, map: &SourceMap) -> String {
+    let f = map.get(d.span.file);
+    let (line, col) = f.line_col(d.span.start);
+    format!("{}@{}:{line}:{col}", d.code, f.display)
 }
 
 /// JSON report for a whole run.

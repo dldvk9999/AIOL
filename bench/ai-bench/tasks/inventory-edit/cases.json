@@ -1,0 +1,300 @@
+{
+ "task": "inventory-edit",
+ "cases": [
+  {
+   "name": "existing behavior",
+   "steps": [
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "empty\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "a1",
+      "5"
+     ],
+     "stdin": "",
+     "stdout": "a1 5\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "b2",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "b2 3\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "remove",
+      "a1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "a1 3\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "a1 3\nb2 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "existing errors",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a1",
+      "0"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "add",
+      "a1",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "bogus"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "add",
+      "a1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "empty\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remove too many",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "a1 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "remove",
+      "a1",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "a1 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remove unknown",
+   "steps": [
+    {
+     "args": [
+      "remove",
+      "zz",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "empty\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remove to zero",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "a1 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "remove",
+      "a1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "a1 0\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show"
+     ],
+     "stdin": "",
+     "stdout": "a1 0\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "low",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "a1 0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "low",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "c",
+      "5"
+     ],
+     "stdin": "",
+     "stdout": "c 5\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "a",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "a 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "b",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "b 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "d",
+      "9"
+     ],
+     "stdin": "",
+     "stdout": "d 9\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "low",
+      "5"
+     ],
+     "stdin": "",
+     "stdout": "a 2\nb 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "low",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "all stocked\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "low",
+      "100"
+     ],
+     "stdin": "",
+     "stdout": "a 2\nb 2\nc 5\nd 9\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "all stocked",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a",
+      "10"
+     ],
+     "stdin": "",
+     "stdout": "a 10\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "low",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "all stocked\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

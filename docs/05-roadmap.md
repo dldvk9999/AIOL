@@ -110,6 +110,21 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 > 이 단계에서 문법이 바뀔 수 있다. 그래서 UI·모바일보다 먼저 한다. 사용자가 많아진 뒤에 문법을 바꾸면 비싸다.
 
+### Phase 2 진행 결과 (툴체인 완료, 측정 대기)
+
+| 영역 | 상태 |
+|---|---|
+| 심볼 인덱스 | 완료: 새 크레이트 `aiol_query`. 함수·타입·variant·상수·interface의 정의와 참조(호출, 값, 타입 표기, 생성, 패턴)를 전부 찾는다. 경로 일부(`fetch`, `Stack.push`)로 조회 |
+| 질의·편집 CLI | 완료: `aiol query/refs/callers/context/edit`, `aiol std search "<자연어>"`. 모두 `--json`. `context`는 토큰 예산 안에서 소스, 쓰는 심볼의 시그니처, 호출자, 관련 테스트를 묶는다. `edit`은 선언 하나를 교체한 뒤 포맷하고 재검사 |
+| MCP 서버 | 완료: `aiol mcp`(stdio, 프로토콜 2024-11-05~2025-06-18). 도구 12개: `aiol_check`, `aiol_apply_fix`(진단 id로), `aiol_query`, `aiol_refs`, `aiol_callers`, `aiol_context`, `aiol_edit`, `aiol_test`, `aiol_build`, `aiol_std_search`, `aiol_explain`, `aiol_spec`. 매 호출마다 디스크에서 다시 읽음 |
+| LSP | 완료: `aiol lsp`. 진단(편집 중 오버레이), hover, 정의 이동, 참조(지역 변수 포함), 문서 심볼, 포맷, 코드 액션(자동 수정안 → WorkspaceEdit) |
+| LLM 카드 | 완료: 표준 라이브러리 절은 `std/*.aiol`에서 자동 생성(`aiol spec std`). `cargo test`가 카드의 모든 코드 블록 파싱, 완전한 프로그램 블록의 타입 검사, 나열된 명령의 존재, 8K 토큰 이하를 검사 |
+| 진단 | 진단마다 안정된 id(`CODE@파일:줄:열`). MCP·LSP가 id로 수정안 적용 |
+| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 10개(편집 과제 1개 포함), 숨은 케이스 108개. Python·AIOL 레퍼런스가 전부 통과. 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, 리포트 생성 |
+| 도그푸딩 수정 | AIOL 레퍼런스를 직접 짜며 걸린 마찰 13건을 언어·표준 라이브러리·진단·카드에서 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md)). `while let`, `env.exit`, `io.read_all`, `Float.to_fixed`, `Str.is_ascii_digit/letter`, 미-import 모듈 자동 수정, `{` 오류 폭포 제거 등 |
+
+**아직 안 한 것**: 실제 AI 에이전트로 AI-bench를 돌린 결과. 하네스는 가짜 에이전트로 검증만 했고, 모델 실행은 비용이 들어 측정 명령만 문서화했다([README](../bench/ai-bench/README.md#running-an-agent)). 이 결과가 나와야 Phase 2 완료 조건(리포트 발행)이 충족된다. 과제는 계획한 30개 중 10개이고, 보안 스캐너 지표와 Rust 비교는 v1에서 한다.
+
 ---
 
 ## Phase 3 — UI: Web · Windows · Linux
@@ -176,10 +191,10 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 ---
 
-## 바로 다음 할 일 (Phase 2 착수 시)
+## 바로 다음 할 일
 
-1. **MCP 서버** (`aiol mcp`): `check`, `apply_fix`, `run_tests`, `query_symbol`부터.
-2. **LLM 카드 자동 생성**: 카드 안의 예제를 CI에서 컴파일·실행해 카드와 컴파일러가 어긋나지 않게.
-3. **`aiol std search`**: 표준 라이브러리 시그니처 검색 (API 환각 방지).
-4. **AI-bench v0**: 과제 10개로 시작해 TypeScript·Python과 비교.
-5. 진단 품질 개선: AI-bench 실패 로그에서 자주 나오는 실수를 진단·자동 수정안으로 흡수.
+1. **AI-bench 실측**: Claude Code로 AIOL(카드만 / 카드 + MCP), Python, TypeScript를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행.
+2. 결과에 따라 **언어·툴 수정 후 재측정**: 첫 시도 빌드 실패의 상위 원인을 진단·자동 수정안·카드로 흡수.
+3. 알려진 마찰: 옵셔널을 문자열 보간에 넣으면 조용히 `none`이 찍힘(경고 + `?? default` 수정안 후보), `Decimal` 연산 미구현.
+4. AI-bench 확장: 과제 30개, 보안 지표, Rust 비교.
+5. 그다음 Phase 3(UI).

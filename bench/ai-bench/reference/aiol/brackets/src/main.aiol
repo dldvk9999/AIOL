@@ -1,0 +1,38 @@
+use std.io
+
+/// `ok`, or `error <col>` (1-based, in characters).
+pub fn check(line: Str) -> Str {
+  var stack: List<(Str, Int)> = []
+  for (i, c) in line.chars().enumerate() {
+    let col = i + 1
+    if c == "(" or c == "[" or c == "\{" {
+      stack.push((c, col))
+    } else if c == ")" or c == "]" or c == "}" {
+      let want = if c == ")" { "(" } else if c == "]" { "[" } else { "\{" }
+      let top = stack.last() else {
+        return "error {col}"
+      }
+      if top.0 != want {
+        return "error {col}"
+      }
+      stack.pop()
+    }
+  }
+  match stack.first() {
+    Some(open) => "error {open.1}"
+    none => "ok"
+  }
+}
+
+pub fn main() uses io {
+  while let line = io.read_line() {
+    io.print(check(line))
+  }
+}
+
+test "examples" {
+  expect check("(a[b]\{c})") == "ok"
+  expect check("(]") == "error 2"
+  expect check("((x)") == "error 1"
+  expect check("한글(테스트]") == "error 7"
+}

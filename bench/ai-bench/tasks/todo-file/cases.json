@@ -1,0 +1,306 @@
+{
+ "task": "todo-file",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "buy",
+      "milk"
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "call",
+      "mom"
+     ],
+     "stdin": "",
+     "stdout": "added 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "done",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "done 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "1 [x] buy milk\n2 [ ] call mom\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty list",
+   "steps": [
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "no tasks\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "ids not reused",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "b"
+     ],
+     "stdin": "",
+     "stdout": "added 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "remove",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "removed 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "c"
+     ],
+     "stdin": "",
+     "stdout": "added 3\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "1 [ ] a\n3 [ ] c\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "remove then list",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "remove",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "removed 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "no tasks\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unknown id",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "done",
+      "7"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "remove",
+      "9"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "done",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "1 [ ] a\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "fly"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "add"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "done"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "remove"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "text joins",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "  spaced",
+      "out  "
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "add",
+      "unicode",
+      "✓",
+      "완료"
+     ],
+     "stdin": "",
+     "stdout": "added 2\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "1 [ ]   spaced out  \n2 [ ] unicode ✓ 완료\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "done twice",
+   "steps": [
+    {
+     "args": [
+      "add",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "added 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "done",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "done 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "done",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "done 1\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "list"
+     ],
+     "stdin": "",
+     "stdout": "1 [x] a\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}
