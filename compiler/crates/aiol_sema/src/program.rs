@@ -83,6 +83,7 @@ pub enum DeclRef {
 pub enum Owner {
     Int,
     Float,
+    Decimal,
     Bool,
     Str,
     List,
@@ -119,6 +120,8 @@ pub struct FnDef {
     pub direct_effects: Vec<(String, Span)>,
     pub calls: Vec<(FnId, Span)>,
     pub indirect_calls: bool,
+    /// The body had errors, so its effects may be under-reported.
+    pub body_has_errors: bool,
     pub effects: BTreeSet<String>,
     pub may_suspend: bool,
     pub checked: bool,

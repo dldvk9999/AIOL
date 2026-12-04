@@ -128,7 +128,7 @@ pub view Counter() {
 
 ## AI-bench
 
-[bench/ai-bench](bench/ai-bench) — 같은 과제·같은 프롬프트로 AIOL과 Python·TypeScript에서 AI 에이전트의 성공률, 첫 시도 성공률, 툴 호출 수, 토큰을 비교하는 벤치마크. [도그푸딩 기록](bench/ai-bench/DOGFOOD.md).
+[bench/ai-bench](bench/ai-bench) — 같은 과제·같은 프롬프트로 AIOL과 Python·TypeScript·Rust에서 AI 에이전트의 성공률, 첫 시도 성공률, 보안 케이스 통과율, 툴 호출 수, 토큰을 비교하는 벤치마크(과제 16개, 숨은 케이스 184개). [도그푸딩 기록](bench/ai-bench/DOGFOOD.md).
 
 ## 컴파일러
 

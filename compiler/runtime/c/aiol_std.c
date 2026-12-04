@@ -104,6 +104,141 @@ static AV rt_Float_to_fixed(AV f, AV dg) {
 static AV rt_Float_sqrt(AV f) { return AV_FLOAT(sqrt(f.u.f)); }
 static AV rt_Float_is_nan(AV f) { return AV_BOOL(isnan(f.u.f)); }
 
+/* ---------------------------------------------------------------- Decimal */
+static AV rt_Decimal_lit(AV s) { return dec_lit(STR(s)->d); }
+static AV rt_Decimal_parse(AV s) {
+  AV v;
+  if (!dec_parse(STR(s)->d, STR(s)->len, &v)) return parse_err("invalid decimal: ", s);
+  return ok_owned(v);
+}
+static AV dec_addsub(AV av, AV bv, int sub) {
+  ADec *a = DEC(av), *b = DEC(bv);
+  int s = a->scale > b->scale ? a->scale : b->scale, an, bn, n, neg, bneg = b->neg ^ sub;
+  uint32_t *x = dec_aligned(a, s, &an), *y = dec_aligned(b, s, &bn);
+  uint32_t* o = limbs((an > bn ? an : bn) + 1);
+  if (a->neg == bneg) { n = mag_add(x, an, y, bn, o); neg = a->neg; }
+  else if (mag_cmp(x, an, y, bn) >= 0) { n = mag_sub(x, an, y, bn, o); neg = a->neg; }
+  else { n = mag_sub(y, bn, x, an, o); neg = bneg; }
+  AV r = dec_new(neg, s, o, n);
+  free(x); free(y); free(o);
+  return r;
+}
+static AV rt_Decimal_add(AV a, AV b) { return dec_addsub(a, b, 0); }
+static AV rt_Decimal_sub(AV a, AV b) { return dec_addsub(a, b, 1); }
+static AV rt_Decimal_mul(AV av, AV bv) {
+  ADec *a = DEC(av), *b = DEC(bv);
+  uint32_t* o = limbs(a->n + b->n + 1);
+  int n = mag_mul(a->d, a->n, b->d, b->n, o), s = a->scale + b->scale;
+  if (s > DEC_MAX_SCALE) {
+    uint32_t* r = limbs(n + 1);
+    n = mag_round10(o, n, s - DEC_MAX_SCALE, r);
+    free(o);
+    o = r;
+    s = DEC_MAX_SCALE;
+  }
+  AV res = dec_new(a->neg ^ b->neg, s, o, n);
+  free(o);
+  return res;
+}
+/* Rounded half away from zero to 20 decimals (more if an operand has more),
+ * then trailing zeros are dropped down to the operands' scale. */
+static AV rt_Decimal_div(AV av, AV bv) {
+  ADec *a = DEC(av), *b = DEC(bv);
+  if (b->n == 0) aiol_panic("division by zero");
+  int lo = a->scale > b->scale ? a->scale : b->scale;
+  int t = lo > DEC_DIV_SCALE ? lo : DEC_DIV_SCALE;
+  int e = t - a->scale + b->scale + 1, nn, qn;
+  uint32_t* num = limbs(a->n + e / 9 + 2);
+  nn = mag_shift10(a->d, a->n, e, num);
+  uint32_t *q = limbs(nn + 1), *r = limbs(b->n + 2);
+  mag_divmod(num, nn, b->d, b->n, q, &qn, r);
+  uint32_t last = qn ? q[0] % 10 : 0;
+  qn = mag_unshift10(q, qn, 1, q);
+  if (last >= 5) qn = mag_muladd_small(q, qn, 1, 1);
+  int s = t;
+  while (s > lo && (qn == 0 || q[0] % 10 == 0)) { qn = mag_unshift10(q, qn, 1, q); s--; }
+  AV res = dec_new(a->neg ^ b->neg, s, q, qn);
+  free(num); free(q); free(r);
+  return res;
+}
+/* The sign follows the dividend, as for Int. */
+static AV rt_Decimal_rem(AV av, AV bv) {
+  ADec *a = DEC(av), *b = DEC(bv);
+  if (b->n == 0) aiol_panic("division by zero");
+  int s = a->scale > b->scale ? a->scale : b->scale, an, bn, qn;
+  uint32_t *x = dec_aligned(a, s, &an), *y = dec_aligned(b, s, &bn);
+  uint32_t *q = limbs(an + 1), *r = limbs(bn + 2);
+  int rn = mag_divmod(x, an, y, bn, q, &qn, r);
+  AV res = dec_new(a->neg, s, r, rn);
+  free(x); free(y); free(q); free(r);
+  return res;
+}
+static AV rt_Decimal_neg(AV v) { ADec* x = DEC(v); return dec_new(!x->neg, x->scale, x->d, x->n); }
+static AV rt_Decimal_abs(AV v) { ADec* x = DEC(v); return dec_new(0, x->scale, x->d, x->n); }
+static AV rt_Decimal_min(AV a, AV b) { return aiol_rt(dec_cmp(DEC(b), DEC(a)) < 0 ? b : a); }
+static AV rt_Decimal_max(AV a, AV b) { return aiol_rt(dec_cmp(DEC(b), DEC(a)) > 0 ? b : a); }
+static AV rt_Decimal_round(AV v, AV places) {
+  ADec* x = DEC(v);
+  int64_t p = places.u.i;
+  if (p < 0 || p > DEC_MAX_SCALE) {
+    char m[96];
+    snprintf(m, sizeof m, "round places must be from 0 to %d, got %lld", DEC_MAX_SCALE, (long long)p);
+    aiol_panic(m);
+  }
+  int n;
+  uint32_t* o;
+  if (p >= x->scale) o = dec_aligned(x, (int)p, &n);
+  else { o = limbs(x->n + 1); n = mag_round10(x->d, x->n, x->scale - (int)p, o); }
+  AV r = dec_new(x->neg, (int)p, o, n);
+  free(o);
+  return r;
+}
+static AV rt_Decimal_to_str(AV v) { return aiol_show(v, -1); }
+static AV rt_Decimal_to_fixed(AV v, AV digits) {
+  AV r = rt_Decimal_round(v, digits), s = aiol_show(r, -1);
+  aiol_release(r);
+  return s;
+}
+static AV rt_Decimal_to_float(AV v) {
+  AV s = aiol_show(v, -1);
+  double f = strtod(STR(s)->d, NULL);
+  aiol_release(s);
+  return AV_FLOAT(f);
+}
+/* Truncates toward zero. */
+static AV rt_Decimal_to_int(AV v) {
+  ADec* x = DEC(v);
+  uint32_t* o = limbs(x->n);
+  int n = mag_unshift10(x->d, x->n, x->scale, o);
+  uint64_t u = 0;
+  int ok = n <= 3;
+  for (int i = n - 1; ok && i >= 0; i--) {
+    if (u > (UINT64_MAX - o[i]) / DEC_BASE) ok = 0;
+    else u = u * DEC_BASE + o[i];
+  }
+  free(o);
+  if (!ok || u > (x->neg ? (uint64_t)1 << 63 : ((uint64_t)1 << 63) - 1)) {
+    SB b = {0};
+    sb_puts(&b, "cannot convert ");
+    dec_into(&b, x);
+    sb_puts(&b, " to Int");
+    AV m = sb_done(&b);
+    aiol_panic(STR(m)->d);
+  }
+  return AV_INT(x->neg ? (int64_t)(0 - u) : (int64_t)u);
+}
+static AV rt_Int_to_decimal(AV i) { return dec_of_int(i.u.i); }
+/* JSON numbers become decimals through the same text JavaScript's String(n) gives. */
+static int dec_from_json(AV x, AV* out) {
+  if (x.k == K_STR) return dec_parse(STR(x)->d, STR(x)->len, out);
+  if (x.k == K_INT) { *out = dec_of_int(x.u.i); return 1; }
+  if (x.k != K_FLOAT || !isfinite(x.u.f)) return 0;
+  char t[400];
+  if (x.u.f == floor(x.u.f) && fabs(x.u.f) < 1e21) snprintf(t, sizeof t, "%.0f", x.u.f);
+  else fmt_float(x.u.f, t, sizeof t);
+  return dec_parse(t, (int64_t)strlen(t), out);
+}
+
 /* ---------------------------------------------------------------- Str */
 static int is_ws(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'; }
 static const char* find_sub(const char* h, int64_t hn, const char* n, int64_t nn) {
@@ -132,6 +267,12 @@ static AV rt_Str_is_ascii_letter(AV s) {
 static AV rt_Str_contains(AV s, AV p) { return AV_BOOL(find_sub(STR(s)->d, STR(s)->len, STR(p)->d, STR(p)->len) != NULL); }
 static AV rt_Str_starts_with(AV s, AV p) { return AV_BOOL(STR(p)->len <= STR(s)->len && memcmp(STR(s)->d, STR(p)->d, (size_t)STR(p)->len) == 0); }
 static AV rt_Str_ends_with(AV s, AV p) { return AV_BOOL(STR(p)->len <= STR(s)->len && memcmp(STR(s)->d + STR(s)->len - STR(p)->len, STR(p)->d, (size_t)STR(p)->len) == 0); }
+static AV rt_Str_strip_prefix(AV s, AV p) {
+  return rt_Str_starts_with(s, p).u.i ? aiol_str_new(STR(s)->d + STR(p)->len, STR(s)->len - STR(p)->len) : AV_NONE;
+}
+static AV rt_Str_strip_suffix(AV s, AV p) {
+  return rt_Str_ends_with(s, p).u.i ? aiol_str_new(STR(s)->d, STR(s)->len - STR(p)->len) : AV_NONE;
+}
 static AV rt_Str_index_of(AV s, AV p) {
   const char* f = find_sub(STR(s)->d, STR(s)->len, STR(p)->d, STR(p)->len);
   return f ? AV_INT(utf8_count(STR(s)->d, f - STR(s)->d)) : AV_NONE;
@@ -202,6 +343,19 @@ static AV rt_Str_split(AV s, AV sep) {
   }
   return l;
 }
+static AV rt_Str_words(AV s) {
+  AV l = aiol_list_new(4);
+  const char* d = STR(s)->d;
+  int64_t i = 0, n = STR(s)->len;
+  for (;;) {
+    while (i < n && is_ws(d[i])) i++;
+    if (i == n) break;
+    int64_t st = i;
+    while (i < n && !is_ws(d[i])) i++;
+    list_push_owned(l, aiol_str_new(d + st, i - st));
+  }
+  return l;
+}
 static AV rt_Str_lines(AV s) {
   AV l = aiol_list_new(4);
   const char* d = STR(s)->d;
@@ -239,6 +393,18 @@ static AV rt_Str_repeat(AV s, AV n) {
   for (int64_t i = 0; i < n.u.i; i++) sb_add(&b, STR(s)->d, STR(s)->len);
   return sb_done(&b);
 }
+static AV pad_impl(AV s, AV w, AV fill, int start) {
+  if (utf8_count(STR(fill)->d, STR(fill)->len) != 1) aiol_panic("pad fill must be one character");
+  int64_t n = utf8_count(STR(s)->d, STR(s)->len);
+  if (n >= w.u.i) return aiol_rt(s);
+  SB b = {0};
+  if (!start) sb_add(&b, STR(s)->d, STR(s)->len);
+  for (int64_t i = n; i < w.u.i; i++) sb_add(&b, STR(fill)->d, STR(fill)->len);
+  if (start) sb_add(&b, STR(s)->d, STR(s)->len);
+  return sb_done(&b);
+}
+static AV rt_Str_pad_start(AV s, AV w, AV fill) { return pad_impl(s, w, fill, 1); }
+static AV rt_Str_pad_end(AV s, AV w, AV fill) { return pad_impl(s, w, fill, 0); }
 static AV rt_Str_slice(AV s, AV a, AV b) {
   int64_t n = utf8_count(STR(s)->d, STR(s)->len);
   int64_t x = a.u.i < 0 ? 0 : a.u.i > n ? n : a.u.i;
@@ -431,6 +597,11 @@ static AV rt_List_min(AV xs) {
   return aiol_rt(m);
 }
 static AV rt_List_sum(int td, AV xs) {
+  if (g_tds[td].k == TD_DECIMAL) {
+    AV s = dec_of_int(0);
+    for (int64_t i = 0; i < LEN(xs); i++) { AV t = rt_Decimal_add(s, AT(xs, i)); aiol_release(s); s = t; }
+    return s;
+  }
   int is_float = g_tds[td].k == TD_FLOAT;
   AV s = is_float ? AV_FLOAT(0) : AV_INT(0);
   for (int64_t i = 0; i < LEN(xs); i++) s = is_float ? AV_FLOAT(s.u.f + AT(xs, i).u.f) : aiol_iadd(s, AT(xs, i));
@@ -532,6 +703,7 @@ static void json_enc(SB* b, AV v, int td) {
     case K_FLOAT: if (!isfinite(v.u.f)) sb_puts(b, "null"); else { fmt_float(v.u.f, t, sizeof t); sb_puts(b, t); } return;
     case K_STR: json_str_into(b, STR(v)->d, STR(v)->len); return;
     case K_CLO: sb_puts(b, "null"); return;
+    case K_DEC: dec_into(b, DEC(v)); return;
     default: break;
   }
   while (d && d->k == TD_OPT) d = &g_tds[d->a];
@@ -765,7 +937,8 @@ static int jconv(AV x, int td, const char* path, AV* out) {
       if (x.k == K_INT) { *out = AV_FLOAT((double)x.u.i); return 1; }
       return jfail(path, "expected a number");
     case TD_BOOL: if (x.k != K_BOOL) return jfail(path, "expected true or false"); *out = x; return 1;
-    case TD_STR: case TD_OPAQUE: case TD_DECIMAL: if (x.k != K_STR) return jfail(path, "expected a string"); *out = aiol_rt(x); return 1;
+    case TD_STR: case TD_OPAQUE: if (x.k != K_STR) return jfail(path, "expected a string"); *out = aiol_rt(x); return 1;
+    case TD_DECIMAL: if (!dec_from_json(x, out)) return jfail(path, "expected a decimal number"); return 1;
     case TD_UNIT: *out = AV_UNIT; return 1;
     case TD_OPT: if (x.k == K_NONE) { *out = AV_NONE; return 1; } return jconv(x, d->a, path, out);
     case TD_LIST: case TD_SET: {

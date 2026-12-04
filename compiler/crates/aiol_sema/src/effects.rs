@@ -97,7 +97,9 @@ impl Sema {
                     }
                     self.diags.push(d_);
                 }
-                if !def.indirect_calls {
+                // A body with errors (say an unimported `io`) under-reports its effects:
+                // "declared but never used" would then suggest deleting a needed effect.
+                if !def.indirect_calls && !def.body_has_errors {
                     if let Some(es) = &def.declared_effects {
                         for (e, span) in es {
                             if !actual[f].contains(e) && BUILTIN_EFFECTS.contains(&e.as_str()) {

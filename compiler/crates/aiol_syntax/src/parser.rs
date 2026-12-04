@@ -694,6 +694,8 @@ impl<'c> Parser<'c> {
             (None, first)
         };
         self.expect(Tok::LBrace, "`{`")?;
+        // The impl's own doc comment is not the first method's.
+        self.last_item_end = self.prev_span().end;
         self.skip_nl();
         let mut items = Vec::new();
         while !self.at(&Tok::RBrace) && !self.at(&Tok::Eof) {

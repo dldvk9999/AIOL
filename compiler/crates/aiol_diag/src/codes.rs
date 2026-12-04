@@ -190,6 +190,9 @@ codes! {
     "W2002" => "Float used for money.",
         "Prices and amounts should be `Decimal` to avoid rounding errors.",
         "price: Float", "price: Decimal";
+    "W2003" => "Optional value shown as text.",
+        "A `T?` inside a string interpolation prints `none` when it is missing. Give a default with `??` or unwrap it first.",
+        "\"total: {totals[name]}\"", "\"total: {totals[name] ?? 0}\"";
     "W3001" => "Declared effect is not used.",
         "Remove effects from `uses` that the function does not need.",
         "pub fn f() uses io { 1 }", "pub fn f() { 1 }";

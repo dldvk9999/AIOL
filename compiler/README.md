@@ -56,4 +56,6 @@ AIOL_BLESS=1 cargo test -p aiol_cli --test card   # std를 바꾼 뒤 docs/llm-c
 - 웹 타깃의 `Int`는 ±2^53 범위(벗어나면 panic). 네이티브는 64비트.
 - 웹 타깃의 `Map`/`Set` 키는 기본 타입(Int, Float, Str, Bool)만 값으로 비교된다.
 - `to_upper`/`to_lower`는 네이티브에서 라틴·그리스·키릴 문자까지만 변환.
-- 미구현: `view`/UI, `scope`/`spawn`/`actor`, `Decimal` 연산, `Bytes`, `ensures`, `@target`, `sql`/`RelPath`/`Secret`.
+- 웹 타깃의 `Map`/`Set` 키로 쓴 `Decimal`은 값이 아니라 참조로 비교된다(레코드 키와 같은 제한).
+- `std.fs`는 파일 읽기·쓰기·존재 확인만 있다(디렉터리 목록·생성·삭제 없음).
+- 미구현: `view`/UI, `scope`/`spawn`/`actor`, `Bytes`, `ensures`, `@target`, `sql"..."`/`Secret`/`Html`, `aiol audit`.

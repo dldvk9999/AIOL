@@ -4,17 +4,17 @@ use std.env
 pub type Line = {
   item: Str
   qty: Int
-  price: Float
+  price: Decimal
 }
 
 /// `3`, `3.5`, `3.50`; no sign, no exponent.
-fn parse_price(s: Str) -> Float? {
+fn parse_price(s: Str) -> Decimal? {
   let parts = s.split(".")
   let ok = parts.len() <= 2 and parts.all(|p| p.is_ascii_digit())
   if not ok {
     return none
   }
-  Float.parse(s).ok()
+  Decimal.parse(s).ok()
 }
 
 pub fn parse_line(text: Str) -> Line? {
@@ -30,7 +30,7 @@ pub fn parse_line(text: Str) -> Line? {
 /// Output lines, or the 1-based number of the first invalid line.
 pub fn totals(input: Str) -> Result<List<Str>, Int> {
   var qty: Map<Str, Int> = [:]
-  var amount: Map<Str, Float> = [:]
+  var amount: Map<Str, Decimal> = [:]
   for (i, raw) in input.lines().enumerate() {
     if i == 0 or raw.trim().is_empty() {
       continue
@@ -39,12 +39,12 @@ pub fn totals(input: Str) -> Result<List<Str>, Int> {
       return Err(i + 1)
     }
     qty[line.item] = (qty.get(line.item) ?? 0) + line.qty
-    amount[line.item] = (amount.get(line.item) ?? 0.0) + line.qty.to_float() * line.price
+    amount[line.item] = (amount.get(line.item) ?? 0) + line.qty.to_decimal() * line.price
   }
   var out: List<Str> = []
-  var total = 0.0
+  var total: Decimal = 0
   for item in qty.keys().sorted() {
-    let a = amount[item] ?? 0.0
+    let a = amount[item] ?? 0
     total = total + a
     out.push("{item} {qty[item] ?? 0} {a.to_fixed(2)}")
   }

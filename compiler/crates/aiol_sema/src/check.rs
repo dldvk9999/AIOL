@@ -78,6 +78,16 @@ fn is_simple_expr(e: &Expr) -> bool {
     )
 }
 
+/// A Float where a Decimal is needed: a literal gets the `d` suffix as a fix.
+fn decimal_literal_error(e: &Expr, msg: &str) -> Diagnostic {
+    let d = Diagnostic::error("E2013", e.span, msg).help("a Float is binary and inexact: write a Decimal literal such as `1.5d`, or parse text with `Decimal.parse`");
+    if matches!(e.kind, ExprKind::Float(..)) {
+        d.fix(Fix::new("Write it as a Decimal literal", vec![Edit { span: e.span.empty_at_end(), replacement: "d".into() }]))
+    } else {
+        d
+    }
+}
+
 fn append_call_fix(e: &Expr, title: &str, suffix: &str) -> Fix {
     if is_simple_expr(e) {
         Fix::new(title.to_string(), vec![Edit { span: e.span.empty_at_end(), replacement: suffix.to_string() }])
@@ -180,7 +190,20 @@ impl Sema {
                 }
                 false
             }
+            // A refined value reads as its base type (`Email` where a `Str` is wanted).
+            (Ty::Adt(id, _), _) if !matches!(&e, Ty::Adt(j, _) if j == id) && self.refined_base(*id).is_some() => {
+                let base = self.refined_base(*id).unwrap_or(Ty::Error);
+                self.coerce(&base, &e)
+            }
             _ => self.unify(&a, &e),
+        }
+    }
+
+    /// The base type of a refined type (`Str` for `type Email = Str where ...`).
+    pub(crate) fn refined_base(&self, id: AdtId) -> Option<Ty> {
+        match &self.prog.adts[id as usize].kind {
+            AdtKind::Refined { base, .. } => Some(base.clone()),
+            _ => None,
         }
     }
 
@@ -402,7 +425,11 @@ impl Sema {
         }
         let cx = self.end(saved);
         self.in_progress.pop();
+        let body_has_errors = body.as_ref().is_some_and(|b| {
+            self.diags.items.iter().any(|d| d.is_error() && d.span.file == b.span.file && d.span.start >= b.span.start && d.span.end <= b.span.end)
+        });
         let fd = &mut self.prog.fns[f as usize];
+        fd.body_has_errors = body_has_errors;
         fd.calls = cx.calls;
         fd.indirect_calls = cx.indirect;
         fd.checked = true;
@@ -619,6 +646,15 @@ impl Sema {
                             let i = self.fresh();
                             self.unify(&vt, &Ty::opt(i.clone()));
                             i
+                        }
+                        Ty::Result(ok, _) => {
+                            let ts = self.ty_str(&vt);
+                            self.diags.push(
+                                Diagnostic::error("E2001", value.span, format!("`let ... else` needs an optional value, found `{ts}`"))
+                                    .help("`.ok()` turns a `Result` into an optional (the error is dropped); use `match` to keep the error")
+                                    .fix(append_call_fix(value, "Convert with `.ok()`", ".ok()")),
+                            );
+                            (*ok).clone()
                         }
                         _ => {
                             let ts = self.ty_str(&vt);
@@ -842,16 +878,33 @@ impl Sema {
     fn expr_inner(&mut self, e: &Expr, exp: Option<&Ty>) -> Ty {
         match &e.kind {
             ExprKind::Int(_) => {
+                // An Int literal is also a Float or a Decimal where one is expected.
                 if let Some(x) = exp {
                     match self.shallow(x) {
                         Ty::Float => return Ty::Float,
-                        Ty::Opt(i) if matches!(self.shallow(&i), Ty::Float) => return Ty::Float,
+                        Ty::Decimal => return Ty::Decimal,
+                        Ty::Opt(i) => match self.shallow(&i) {
+                            Ty::Float => return Ty::Float,
+                            Ty::Decimal => return Ty::Decimal,
+                            _ => {}
+                        },
                         _ => {}
                     }
                 }
                 Ty::Int
             }
-            ExprKind::Float(..) => Ty::Float,
+            ExprKind::Float(..) => {
+                let wants_decimal = exp.is_some_and(|x| match self.shallow(x) {
+                    Ty::Decimal => true,
+                    Ty::Opt(i) => matches!(self.shallow(&i), Ty::Decimal),
+                    _ => false,
+                });
+                if wants_decimal {
+                    self.diags.push(decimal_literal_error(e, "a Float literal where a `Decimal` is expected"));
+                    return Ty::Decimal;
+                }
+                Ty::Float
+            }
             ExprKind::Decimal(_) => Ty::Decimal,
             ExprKind::Bool(_) => Ty::Bool,
             ExprKind::NoneLit => match exp.map(|x| self.shallow(x)) {
@@ -940,7 +993,7 @@ impl Sema {
                 UnOp::Neg => {
                     let t = self.expr(expr, exp);
                     match self.shallow(&t) {
-                        Ty::Int | Ty::Float | Ty::Error => t,
+                        Ty::Int | Ty::Float | Ty::Decimal | Ty::Error => t,
                         other => {
                             let ts = self.ty_str(&other);
                             self.err("E2018", e.span, format!("cannot negate `{ts}`"));
@@ -1066,8 +1119,27 @@ impl Sema {
                         d.help = Some(format!("inside a string, `{{{}}}` inserts the value of `{}`; write `\\{{` for a literal brace", id.name, id.name));
                     }
                 }
-                if let Ty::Fn(..) = self.shallow(&t) {
-                    self.err("E2018", x.span, "functions cannot be shown as text");
+                match self.shallow(&t) {
+                    Ty::Fn(..) => self.err("E2018", x.span, "functions cannot be shown as text"),
+                    Ty::Opt(inner) if !self.prog.modules[self.cx.module as usize].is_std => {
+                        // `"{m[k]}"` prints `none` for a missing key: almost never what was meant.
+                        let shown = self.ty_str(&t);
+                        let default = match self.shallow(&inner) {
+                            Ty::Int => "0",
+                            Ty::Float => "0.0",
+                            Ty::Bool => "false",
+                            Ty::Str => "\"\"",
+                            _ => "...",
+                        };
+                        let at = Span::new(x.span.file, x.span.end, x.span.end);
+                        let fix = Fix::manual(format!("Show `{default}` when missing"), vec![Edit { span: at, replacement: format!(" ?? {default}") }]);
+                        self.diags.push(
+                            Diagnostic::warning("W2003", x.span, format!("this value is `{shown}`: it is shown as `none` when missing"))
+                                .help("give a default with `??`, or unwrap it first with `if let`")
+                                .fix(fix),
+                        );
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1123,7 +1195,7 @@ impl Sema {
             self.err("E2001", e.span, format!("`{}` is a module, not a value", id.name));
             return Ty::Error;
         }
-        if is_pascal(&id.name) && (self.lookup_type_name(m, &id.name).is_some() || ["Int", "Float", "Str", "Bool"].contains(&id.name.as_str())) {
+        if is_pascal(&id.name) && (self.lookup_type_name(m, &id.name).is_some() || ["Int", "Float", "Decimal", "Str", "Bool"].contains(&id.name.as_str())) {
             self.diags.push(Diagnostic::error("E2001", e.span, format!("`{}` is a type, not a value", id.name)).help(format!("to build a record write `{} {{ field: value }}`", id.name)));
             return Ty::Error;
         }
@@ -1528,6 +1600,7 @@ impl Sema {
         Some(match self.shallow(t) {
             Ty::Int => Owner::Int,
             Ty::Float => Owner::Float,
+            Ty::Decimal => Owner::Decimal,
             Ty::Bool => Owner::Bool,
             Ty::Str => Owner::Str,
             Ty::List(_) => Owner::List,
@@ -2011,6 +2084,19 @@ impl Sema {
         let (recv, chain) = if optional {
             match &bt {
                 Ty::Opt(inner) => (self.shallow(inner), true),
+                // Rust's `f()?.g()`: here `?.` is optional chaining, which a `Result` is not.
+                Ty::Result(ok, _) => {
+                    let ts = self.ty_str(&bt);
+                    self.diags.push(
+                        Diagnostic::error("E2001", Span::new(base.span.file, base.span.end, name.span.start), format!("`?.` is optional chaining, but this is a `{ts}`"))
+                            .help("to return the error and call the method on the value, write `(value?).method()`")
+                            .fix(Fix::new(
+                                "Return the error first: `(…?).`",
+                                vec![Edit { span: base.span.empty_at_start(), replacement: "(".into() }, Edit { span: Span::new(base.span.file, base.span.end, name.span.start), replacement: "?).".into() }],
+                            )),
+                    );
+                    (self.shallow(ok), false)
+                }
                 _ => (bt.clone(), false),
             }
         } else {
@@ -2031,6 +2117,11 @@ impl Sema {
             fail_args(self);
             return Ty::Int;
         }
+        // A refined value has the methods of its base type, unless its own `impl` has one.
+        let recv = match &recv {
+            Ty::Adt(id, _) if !self.prog.methods.contains_key(&(Owner::Adt(*id), name.name.clone())) => self.refined_base(*id).unwrap_or(recv),
+            _ => recv,
+        };
         let owner = match self.owner_of_ty(&recv) {
             Some(o) => o,
             None => {
@@ -2268,9 +2359,19 @@ impl Sema {
                         }
                         zl.clone()
                     }
-                    (Ty::Decimal, _) | (_, Ty::Decimal) => {
-                        self.err("E9001", e.span, "Decimal arithmetic is not implemented yet");
-                        Ty::Decimal
+                    (Ty::Decimal, Ty::Decimal) => Ty::Decimal,
+                    (Ty::Int, Ty::Decimal) | (Ty::Decimal, Ty::Int) => {
+                        let side = if zl == Ty::Int { lhs } else { rhs };
+                        self.diags.push(
+                            Diagnostic::error("E2013", side.span, format!("cannot mix `Int` and `Decimal` in `{}`: convert explicitly", op.as_str()))
+                                .fix(append_call_fix(side, "Convert with `.to_decimal()`", ".to_decimal()")),
+                        );
+                        Ty::Error
+                    }
+                    (Ty::Float, Ty::Decimal) | (Ty::Decimal, Ty::Float) => {
+                        let side = if zl == Ty::Float { lhs } else { rhs };
+                        self.diags.push(decimal_literal_error(side, &format!("cannot mix `Float` and `Decimal` in `{}`", op.as_str())));
+                        Ty::Error
                     }
                     (Ty::Error, _) | (_, Ty::Error) => Ty::Error,
                     (Ty::Var(_), _) | (_, Ty::Var(_)) => {
@@ -2343,13 +2444,17 @@ impl Sema {
                 let vt = self.expr(value, Some(&tt));
                 let (a, b) = (self.shallow(&tt), self.shallow(&vt));
                 let ok = match (&a, &b) {
-                    (Ty::Int, Ty::Int) | (Ty::Float, Ty::Float) | (Ty::Error, _) | (_, Ty::Error) => true,
+                    (Ty::Int, Ty::Int) | (Ty::Float, Ty::Float) | (Ty::Decimal, Ty::Decimal) | (Ty::Error, _) | (_, Ty::Error) => true,
                     (Ty::Str, Ty::Str) | (Ty::List(_), Ty::List(_)) if bop == BinOp::Add => self.unify(&a, &b),
                     _ => false,
                 };
                 if !ok {
                     if matches!((&a, &b), (Ty::Float, Ty::Int)) {
                         self.diags.push(Diagnostic::error("E2013", value.span, "cannot mix `Int` and `Float`: convert explicitly").fix(append_call_fix(value, "Convert with `.to_float()`", ".to_float()")));
+                    } else if matches!((&a, &b), (Ty::Decimal, Ty::Int)) {
+                        self.diags.push(Diagnostic::error("E2013", value.span, "cannot mix `Int` and `Decimal`: convert explicitly").fix(append_call_fix(value, "Convert with `.to_decimal()`", ".to_decimal()")));
+                    } else if matches!((&a, &b), (Ty::Decimal, Ty::Float)) {
+                        self.diags.push(decimal_literal_error(value, "cannot mix `Float` and `Decimal`"));
                     } else {
                         let (x, y) = (self.ty_str(&a), self.ty_str(&b));
                         self.err("E2018", e.span, format!("`{}` is not supported for `{x}` and `{y}`", op.as_str()));

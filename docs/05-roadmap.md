@@ -70,7 +70,7 @@ flowchart LR
 - 같은 프로그램의 출력이 C/JS에서 바이트 단위로 동일. C 쪽은 AddressSanitizer·UBSan·LeakSanitizer 클린.
 - `examples/hello`, `examples/weather-cli`: Linux 바이너리, Windows `.exe`(크로스), 웹 빌드 모두 생성·실행.
 
-Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal` 연산, `Bytes`, `ensures`, `@target`, `sql`/`RelPath`/`Secret`, 웹 개발 서버 핫 리로드, Android·iOS(Phase 4).
+Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal` 연산(→ Phase 2에서 완료), `Bytes`, `ensures`, `@target`, `sql`/`RelPath`/`Secret`(→ `RelPath`만 Phase 2에서 완료), 웹 개발 서버 핫 리로드, Android·iOS(Phase 4).
 
 **완료 조건**
 - [`examples/weather-cli`](../examples/weather-cli)가 Linux·Windows 바이너리로 빌드되어 실행됨.
@@ -120,10 +120,14 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | LSP | 완료: `aiol lsp`. 진단(편집 중 오버레이), hover, 정의 이동, 참조(지역 변수 포함), 문서 심볼, 포맷, 코드 액션(자동 수정안 → WorkspaceEdit) |
 | LLM 카드 | 완료: 표준 라이브러리 절은 `std/*.aiol`에서 자동 생성(`aiol spec std`). `cargo test`가 카드의 모든 코드 블록 파싱, 완전한 프로그램 블록의 타입 검사, 나열된 명령의 존재, 8K 토큰 이하를 검사 |
 | 진단 | 진단마다 안정된 id(`CODE@파일:줄:열`). MCP·LSP가 id로 수정안 적용 |
-| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 10개(편집 과제 1개 포함), 숨은 케이스 108개. Python·AIOL 레퍼런스가 전부 통과. 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, 리포트 생성 |
-| 도그푸딩 수정 | AIOL 레퍼런스를 직접 짜며 걸린 마찰 13건을 언어·표준 라이브러리·진단·카드에서 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md)). `while let`, `env.exit`, `io.read_all`, `Float.to_fixed`, `Str.is_ascii_digit/letter`, 미-import 모듈 자동 수정, `{` 오류 폭포 제거 등 |
+| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 16개(편집 과제 1개 포함), 숨은 케이스 184개(보안 케이스 11개). Python·AIOL 레퍼런스가 전부 통과. 비교 언어: Python, TypeScript, **Rust**(`rustc`, 크레이트 없음). 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, **보안 케이스 통과율**, 리포트 생성. 에이전트 작업 공간은 저장소 밖(`--work-dir`), 중첩 세션용 `--clean-env` |
+| 도그푸딩 수정 | AIOL 레퍼런스를 직접 짜며 걸린 마찰 26건을 언어·표준 라이브러리·진단·카드에서 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md)). 1차: `while let`, `env.exit`, `io.read_all`, `Float.to_fixed`, `Str.is_ascii_digit/letter`, 미-import 모듈 자동 수정, `{` 오류 폭포 제거 등. 2차: 아래 |
+| `Decimal` | 완료: 임의 정밀도 정확 연산(C는 10⁹진 limb, JS는 BigInt). `+ - * / %`, 비교, `round`/`to_fixed`/`parse`, JSON, `List.sum`. `/`는 소수 20자리 반올림. Int 리터럴은 Decimal 자리에 그대로, Float 리터럴은 `1.5d` 자동 수정, Int 섞기는 `.to_decimal()` 자동 수정. Python `decimal`과 무작위 3000건 대조, C/JS 동일. W2002(돈에 Float) 재활성화 |
+| 진단 추가 | W2003(옵셔널 보간 → `?? 기본값` 수정안), `let ... else`에 `Result` → `.ok()` 수정안, Rust식 `f()?.g()` → `(f()?).g()` 수정안, 본문에 에러가 있으면 W3001 생략 |
+| 검증된 타입 | 설계대로 base 타입으로 읽힘(`Email`을 `Str` 자리에, `Str` 메서드 호출). `fs.RelPath`(경로 탈출 차단, `dir.join(name)?`) 구현. 카드는 실제로 있는 보안 타입만 안내 |
+| 표준 라이브러리 | `Str.words`, `pad_start`/`pad_end`, `strip_prefix`/`strip_suffix` |
 
-**아직 안 한 것**: 실제 AI 에이전트로 AI-bench를 돌린 결과. 하네스는 가짜 에이전트로 검증만 했고, 모델 실행은 비용이 들어 측정 명령만 문서화했다([README](../bench/ai-bench/README.md#running-an-agent)). 이 결과가 나와야 Phase 2 완료 조건(리포트 발행)이 충족된다. 과제는 계획한 30개 중 10개이고, 보안 스캐너 지표와 Rust 비교는 v1에서 한다.
+**아직 안 한 것**: 실제 AI 에이전트로 AI-bench를 돌린 결과. 하네스는 가짜 에이전트로 검증만 했다(AIOL·Rust 파이프라인 포함). 모델 실행에는 API 키(또는 사용량 동의)가 필요해 측정 명령만 문서화했다([README](../bench/ai-bench/README.md#running-an-agent)). 이 결과가 나와야 Phase 2 완료 조건(리포트 발행)이 충족된다. 과제는 계획한 30개 중 16개다.
 
 ---
 
@@ -193,8 +197,8 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 ## 바로 다음 할 일
 
-1. **AI-bench 실측**: Claude Code로 AIOL(카드만 / 카드 + MCP), Python, TypeScript를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행.
+1. **AI-bench 실측**: Claude Code로 AIOL(카드만 / 카드 + MCP), Python, TypeScript, Rust를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행. 클라우드 세션에서는 환경 변수 `ANTHROPIC_API_KEY`가 있어야 한다.
 2. 결과에 따라 **언어·툴 수정 후 재측정**: 첫 시도 빌드 실패의 상위 원인을 진단·자동 수정안·카드로 흡수.
-3. 알려진 마찰: 옵셔널을 문자열 보간에 넣으면 조용히 `none`이 찍힘(경고 + `?? default` 수정안 후보), `Decimal` 연산 미구현.
-4. AI-bench 확장: 과제 30개, 보안 지표, Rust 비교.
+3. 알려진 빈틈: `std.fs`에 디렉터리 목록·생성·삭제가 없음, 테스트에서 panic을 기대하는 방법이 없음, `sql"..."`·`Secret<T>` 미구현.
+4. AI-bench 확장: 과제 30개(서버·HTTP 클라이언트 과제는 가짜 네트워크로), 다른 에이전트.
 5. 그다음 Phase 3(UI).

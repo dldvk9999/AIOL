@@ -5,14 +5,14 @@
   python3 run.py agent --lang L --agent CMD [--task T] [--runs N] [--timeout S] [--name NAME]
   python3 run.py report runs/*.json                    markdown summary
 
-Languages: aiol, python, ts. See README.md for the agent command template.
+Languages: aiol, python, ts, rust. See README.md for the agent command template.
 Standard library only (Python 3.11+).
 """
 import argparse, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(ROOT))
-LANGS = ("aiol", "python", "ts")
+LANGS = ("aiol", "python", "ts", "rust")
 STEP_TIMEOUT = 10
 
 # ---------------------------------------------------------------- toolchains
@@ -42,6 +42,10 @@ def build(lang, ws):
         cmd = ["node", "--experimental-strip-types", "--no-warnings", os.path.join(ws, "main.ts")]
         p = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--check", "main.ts"], cwd=ws, capture_output=True, text=True)
         return p.returncode == 0, cmd, p.stderr[-4000:]
+    if lang == "rust":
+        exe = os.path.join(ws, "main.exe" if sys.platform == "win32" else "main")
+        p = subprocess.run(["rustc", "--edition", "2021", "-O", "-o", exe, "main.rs"], cwd=ws, capture_output=True, text=True)
+        return p.returncode == 0, [exe], p.stderr[-4000:]
     raise ValueError(lang)
 
 
@@ -49,12 +53,16 @@ def evaluate(lang, ws, task):
     """Run the hidden cases against a workspace."""
     cases = json.load(open(os.path.join(ROOT, "tasks", task, "cases.json")))["cases"]
     ok, cmd, msg = build(lang, ws)
-    res = {"builds": ok, "build_error": msg if not ok else "", "cases": len(cases), "passed": 0, "failures": []}
+    res = {"builds": ok, "build_error": msg if not ok else "", "cases": len(cases), "passed": 0, "failures": [],
+           "security_cases": sum(1 for c in cases if c.get("security")), "security_passed": 0}
     if not ok:
         return res
     for c in cases:
         good = True
-        with tempfile.TemporaryDirectory() as cwd:
+        with tempfile.TemporaryDirectory() as tmp:
+            # One level down, so a program that escapes with `../` still writes inside `tmp`.
+            cwd = os.path.join(tmp, "work")
+            os.mkdir(cwd)
             for st in c["steps"]:
                 try:
                     p = subprocess.run(cmd + st["args"], input=st["stdin"].encode(), capture_output=True, cwd=cwd, timeout=STEP_TIMEOUT)
@@ -68,6 +76,7 @@ def evaluate(lang, ws, task):
                         res["failures"].append({"case": c["name"], "args": st["args"], "expected": st["stdout"], "expected_exit": st["exit"], "got": out[:500], "exit": code})
                     break
         res["passed"] += good
+        res["security_passed"] += good and bool(c.get("security"))
     return res
 
 
@@ -75,6 +84,7 @@ def evaluate(lang, ws, task):
 
 HINTS = {
     "python": "# AGENTS.md\n\nWrite the program in **Python 3** (standard library only) in `main.py`.\nIt runs as `python3 main.py <args>`.\n",
+    "rust": "# AGENTS.md\n\nWrite the program in **Rust** (standard library only, no crates) in `main.rs`.\nIt is built with `rustc --edition 2021 -O -o main main.rs` (no Cargo) and runs as `./main <args>`.\n",
     "ts": "# AGENTS.md\n\nWrite the program in **TypeScript** in `main.ts` (no npm packages; Node.js built-ins such as `node:fs` are fine).\nIt runs as `node --experimental-strip-types main.ts <args>` (Node 22: type annotations are stripped, so avoid enums and namespaces).\n",
 }
 
@@ -90,7 +100,8 @@ to check your change before you finish. Hidden tests compare standard output and
 Do not ask questions; make reasonable decisions and finish.
 """
 
-LANGUAGE_NAMES = {"aiol": "AIOL", "python": "Python", "ts": "TypeScript"}
+LANGUAGE_NAMES = {"aiol": "AIOL", "python": "Python", "ts": "TypeScript", "rust": "Rust"}
+MAIN_FILE = {"python": "main.py", "ts": "main.ts", "rust": "main.rs"}
 
 
 def make_workspace(lang, task, ws, reference=False):
@@ -112,7 +123,7 @@ def make_workspace(lang, task, ws, reference=False):
         open(toml, "w").write(text)
     else:
         os.makedirs(ws)
-        open(os.path.join(ws, "main.py" if lang == "python" else "main.ts"), "w").write("")
+        open(os.path.join(ws, MAIN_FILE[lang]), "w").write("")
     if lang != "aiol":
         open(os.path.join(ws, "AGENTS.md"), "w").write(HINTS[lang])
     elif not os.path.exists(os.path.join(ws, "AGENTS.md")):
@@ -125,7 +136,7 @@ def make_workspace(lang, task, ws, reference=False):
     open(os.path.join(ws, "PROMPT.md"), "w").write(prompt)
 
 
-SOURCE_EXT = (".aiol", ".py", ".ts", ".toml")
+SOURCE_EXT = (".aiol", ".py", ".ts", ".rs", ".toml")
 
 SHIM = """#!{python}
 # AI-bench shim: logs a toolchain call, snapshots the sources the first time, runs the real tool.
@@ -136,7 +147,7 @@ snap = os.path.join(os.path.dirname(log), "first")
 real, name, args = {real!r}, {name!r}, sys.argv[1:]
 
 def counted():
-    # `aiol mcp`/`aiol lsp` log their own tool calls. python/node count only when they run a
+    # `aiol mcp`/`aiol lsp` log their own tool calls. python/node/rustc count only when they use a
     # workspace file: not the agent itself (a node CLI) and not aiol's own generated code.
     if name == "aiol":
         return not (args and args[0] in ("mcp", "lsp"))
@@ -168,12 +179,14 @@ sys.exit(code)
 
 def install_shims(shim_dir):
     os.makedirs(shim_dir, exist_ok=True)
-    tools = {"aiol": aiol_bin(), "python3": sys.executable, "python": sys.executable, "node": shutil.which("node")}
+    tools = {"aiol": aiol_bin(), "python3": sys.executable, "python": sys.executable, "node": shutil.which("node"), "rustc": shutil.which("rustc")}
     for name, real in tools.items():
         if not real:
             continue
+        # rustup's `rustc` is a link to `rustup`, which picks the tool by the name it was started as.
+        real = os.path.abspath(real) if name == "rustc" else os.path.realpath(real)
         path = os.path.join(shim_dir, name)
-        open(path, "w").write(SHIM.format(python=sys.executable, real=os.path.realpath(real), name=name, exts=SOURCE_EXT))
+        open(path, "w").write(SHIM.format(python=sys.executable, real=real, name=name, exts=SOURCE_EXT))
         os.chmod(path, 0o755)
 
 
@@ -213,28 +226,46 @@ def cmd_reference(args):
                 r = evaluate(lang, ws, task)
             mark = "ok " if r["passed"] == r["cases"] else "FAIL"
             bad += r["passed"] != r["cases"]
-            print(f"{lang:7} {task:16} {mark} {r['passed']}/{r['cases']}" + ("" if r["builds"] else "  build failed:\n" + r["build_error"]))
+            sec = f"  (security {r['security_passed']}/{r['security_cases']})" if r["security_cases"] else ""
+            print(f"{lang:7} {task:16} {mark} {r['passed']}/{r['cases']}{sec}" + ("" if r["builds"] else "  build failed:\n" + r["build_error"]))
             for f in r["failures"]:
                 print(f"        {f['case']}: args={f['args']} expected exit {f['expected_exit']} {f['expected']!r}, got exit {f['exit']} {f['got']!r}")
     sys.exit(1 if bad else 0)
+
+
+def agent_env(args):
+    env = dict(os.environ)
+    if args.clean_env:
+        # An agent started from inside another agent session must not inherit that session.
+        for k in list(env):
+            if k.startswith(("CLAUDE", "ANTHROPIC")):
+                del env[k]
+    return env
 
 
 def cmd_agent(args):
     lang = args.lang[0]
     name = args.name or f"{lang}-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir = os.path.join(ROOT, "runs", name)
+    # Workspaces live outside the repository, so the agent cannot stumble on the
+    # reference solutions or the hidden cases next to it.
+    work = os.path.abspath(args.work_dir or os.path.join(tempfile.gettempdir(), "aiol-bench", name))
+    if work.startswith(REPO + os.sep):
+        sys.exit("--work-dir must be outside the repository")
     os.makedirs(out_dir, exist_ok=True)
     results = []
     for task in tasks_for(args):
         for run in range(args.runs):
-            base = os.path.join(out_dir, f"{task}-{run}")
+            base = os.path.join(work, f"{task}-{run}")
+            if os.path.exists(base):
+                shutil.rmtree(base)
             ws = os.path.join(base, task.replace("-", "_"))
             make_workspace(lang, task, ws)
             meta = os.path.join(base, ".bench")
             shim_dir = os.path.join(meta, "bin")
             install_shims(shim_dir)
             log = os.path.join(meta, "calls.jsonl")
-            env = dict(os.environ, PATH=shim_dir + os.pathsep + os.environ["PATH"], AIOL_BENCH_LOG=log, AIOL_BENCH_WS=ws, AIOL=aiol_bin())
+            env = dict(agent_env(args), PATH=shim_dir + os.pathsep + os.environ["PATH"], AIOL_BENCH_LOG=log, AIOL_BENCH_WS=ws, AIOL=aiol_bin())
             prompt_file = os.path.join(ws, "PROMPT.md")
             cmd = args.agent.format(workspace=shlex.quote(ws), prompt_file=shlex.quote(prompt_file), prompt=shlex.quote(open(prompt_file).read()), lang=lang, task=task)
             print(f"[{name}] {task} run {run}: {cmd[:120]}", file=sys.stderr)
@@ -262,11 +293,17 @@ def cmd_agent(args):
             r = {
                 "lang": lang, "task": task, "run": run, "secs": secs, "timed_out": timed_out,
                 "passed": final["passed"], "cases": final["cases"], "builds": final["builds"],
+                "security_passed": final["security_passed"], "security_cases": final["security_cases"],
                 "first_passed": first["passed"], "first_builds": first["builds"],
                 "tool_calls": len(calls), "tool_failures": sum(1 for c in calls if c["exit"] != 0),
                 "usage": usage_from(stdout), "failures": final["failures"],
             }
             results.append(r)
+            # Keep the workspace and the logs next to the results for inspection.
+            keep = os.path.join(out_dir, f"{task}-{run}")
+            if os.path.exists(keep):
+                shutil.rmtree(keep)
+            shutil.copytree(base, keep, symlinks=True, ignore=shutil.ignore_patterns("dist", ".aiol", "__pycache__", "node_modules", "bin", "first-ws"))
             print(f"  {task}: {r['passed']}/{r['cases']} (first attempt {r['first_passed']}), {r['tool_calls']} tool calls, {secs}s", file=sys.stderr)
     path = os.path.join(ROOT, "runs", f"{name}.json")
     json.dump({"name": name, "lang": lang, "agent": args.agent, "results": results}, open(path, "w"), indent=1)
@@ -283,10 +320,12 @@ def cmd_report(args):
             continue
         cases = sum(r["cases"] for r in rs)
         tok = [r["usage"] for r in rs if r.get("usage")]
+        sec = sum(r.get("security_cases", 0) for r in rs)
         rows.append({
             "name": d["name"], "lang": d["lang"], "runs": n,
             "solved": sum(r["passed"] == r["cases"] for r in rs) / n,
             "hidden": sum(r["passed"] for r in rs) / cases,
+            "security": (sum(r.get("security_passed", 0) for r in rs) / sec) if sec else None,
             "first_build": sum(r["first_builds"] for r in rs) / n,
             "first_hidden": sum(r["first_passed"] for r in rs) / cases,
             "calls": sum(r["tool_calls"] for r in rs) / n,
@@ -294,12 +333,13 @@ def cmd_report(args):
             "secs": sum(r["secs"] for r in rs) / n,
             "tokens": (sum(u["input_tokens"] + u["output_tokens"] for u in tok) / len(tok)) if tok else None,
         })
-    print("| run | lang | task runs | fully solved | hidden cases passed | first attempt builds | first attempt hidden | toolchain calls | failing calls | seconds | tokens |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| run | lang | task runs | fully solved | hidden cases passed | security cases passed | first attempt builds | first attempt hidden | toolchain calls | failing calls | seconds | tokens |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     pct = lambda x: f"{x * 100:.0f}%"
     for r in rows:
         tokens = f"{r['tokens']:.0f}" if r["tokens"] is not None else "—"
-        print(f"| {r['name']} | {r['lang']} | {r['runs']} | {pct(r['solved'])} | {pct(r['hidden'])} | {pct(r['first_build'])} | {pct(r['first_hidden'])} | {r['calls']:.1f} | {r['fails']:.1f} | {r['secs']:.0f} | {tokens} |")
+        security = pct(r["security"]) if r["security"] is not None else "—"
+        print(f"| {r['name']} | {r['lang']} | {r['runs']} | {pct(r['solved'])} | {pct(r['hidden'])} | {security} | {pct(r['first_build'])} | {pct(r['first_hidden'])} | {r['calls']:.1f} | {r['fails']:.1f} | {r['secs']:.0f} | {tokens} |")
 
 
 def main():
@@ -314,6 +354,8 @@ def main():
             s.add_argument("--runs", type=int, default=1)
             s.add_argument("--timeout", type=int, default=900)
             s.add_argument("--name")
+            s.add_argument("--work-dir", help="where workspaces are created (default: <tmp>/aiol-bench/<name>); must be outside the repository")
+            s.add_argument("--clean-env", action="store_true", help="drop CLAUDE*/ANTHROPIC* variables (for running an agent from inside another agent session)")
     s = sub.add_parser("report")
     s.add_argument("files", nargs="+")
     args = ap.parse_args()

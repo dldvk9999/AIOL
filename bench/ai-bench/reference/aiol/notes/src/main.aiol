@@ -1,0 +1,68 @@
+use std.io
+use std.env
+use std.fs
+
+fn name_char(c: Str) -> Bool {
+  c.is_ascii_digit() or (c >= "a" and c <= "z") or c == "-" or c == "_"
+}
+
+/// 1 to 32 of `a`-`z`, `0`-`9`, `-`, `_`: never a path.
+pub type NoteName = Str where self.char_count() >= 1 and self.char_count() <= 32 and self.chars().all(|c| name_char(c))
+
+pub enum Command {
+  Put(name: NoteName, text: Str)
+  Get(name: NoteName)
+}
+
+pub fn parse_args(args: List<Str>) -> Command? {
+  let cmd = args.get(0) ?? ""
+  let name = NoteName.parse(args.get(1) ?? "").ok()?
+  if cmd == "put" and args.len() >= 3 {
+    return .Put(name: name, text: args.skip(2).join(" "))
+  }
+  if cmd == "get" and args.len() == 2 {
+    return .Get(name: name)
+  }
+  none
+}
+
+pub fn main() uses io, env, fs {
+  let command = parse_args(env.args().skip(1)) else {
+    io.eprint("error: invalid arguments")
+    env.exit(2)
+    return
+  }
+  match command {
+    Put(name, text) => {
+      if fs.write_text("{name}.note", text).is_err() {
+        io.eprint("error: cannot write {name}.note")
+        env.exit(1)
+      }
+      io.print("saved {name}")
+    }
+    Get(name) => {
+      match fs.read_text("{name}.note") {
+        Ok(text) => io.print(text)
+        Err(_) => {
+          io.eprint("error: no note {name}")
+          env.exit(1)
+        }
+      }
+    }
+  }
+}
+
+test "names are never paths" {
+  for bad in ["", "../x", "..", "/etc/hostname", "a.b", "a/b", "a\\b", "Todo", "é", "abc\n", "x".repeat(33)] {
+    expect NoteName.parse(bad).is_err()
+  }
+  expect NoteName.parse("a-b_9").is_ok()
+  expect NoteName.parse("x".repeat(32)).is_ok()
+}
+
+test "commands" {
+  expect parse_args(["put", "a", "  two", "words"]) == .Put(name: NoteName.parse("a").ok() ?? panic("a"), text: "  two words")
+  expect parse_args(["put", "a"]) == none
+  expect parse_args(["get", "a", "b"]) == none
+  expect parse_args(["get", "../a"]) == none
+}

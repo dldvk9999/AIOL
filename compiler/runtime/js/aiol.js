@@ -67,6 +67,95 @@ const $rt = (() => {
     }
     return out + '"';
   }
+  // ---------------------------------------------------------------- Decimal
+  // Exact decimals: m × 10^-s with a BigInt m. The C runtime implements the same rules.
+  class Dec { constructor(m, s) { this.m = m; this.s = s; } }
+  const DEC_MAX_SCALE = 30, DEC_DIV_SCALE = 20;
+  const P10 = [];
+  const p10 = (k) => P10[k] || (P10[k] = 10n ** BigInt(k));
+  const babs = (m) => (m < 0n ? -m : m);
+  // m / 10^k (k >= 1), rounded half away from zero.
+  function round10(m, k) {
+    const q = babs(m) / p10(k - 1);
+    const r = q / 10n + (q % 10n >= 5n ? 1n : 0n);
+    return m < 0n ? -r : r;
+  }
+  function decParse(t) {
+    const x = /^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(t);
+    if (!x) return null;
+    const frac = x[3] || "";
+    let exp = 0;
+    if (x[4] !== undefined) { exp = Number(x[4]); if (Math.abs(exp) > 1000) return null; }
+    let m = BigInt(x[2] + frac), s = frac.length - exp;
+    if (s < 0) { m *= p10(-s); s = 0; }
+    if (s > DEC_MAX_SCALE) { m = round10(m, s - DEC_MAX_SCALE); s = DEC_MAX_SCALE; }
+    return new Dec(x[1] === "-" ? -m : m, s);
+  }
+  function decStr(d) {
+    let t = babs(d.m).toString();
+    if (d.s > 0) {
+      t = t.padStart(d.s + 1, "0");
+      t = t.slice(0, t.length - d.s) + "." + t.slice(t.length - d.s);
+    }
+    return (d.m < 0n ? "-" : "") + t;
+  }
+  const align = (d, s) => d.m * p10(s - d.s);
+  function decCmp(a, b) {
+    const s = Math.max(a.s, b.s);
+    const x = align(a, s), y = align(b, s);
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  function decAdd(a, b) { const s = Math.max(a.s, b.s); return new Dec(align(a, s) + align(b, s), s); }
+  function decRound(d, p) {
+    if (p < 0 || p > DEC_MAX_SCALE) panic("round places must be from 0 to " + DEC_MAX_SCALE + ", got " + p);
+    return p >= d.s ? new Dec(align(d, p), p) : new Dec(round10(d.m, d.s - p), p);
+  }
+  function decFromJson(x) {
+    if (typeof x === "string") return decParse(x);
+    if (typeof x === "number" && Number.isFinite(x)) return decParse(String(x));
+    return null;
+  }
+  const D = {
+    Decimal_lit: (t) => decParse(t) || panic("invalid Decimal literal"),
+    Decimal_parse: (t) => { const d = decParse(t); return d ? Ok(d) : parseErr("invalid decimal: " + quote(t)); },
+    Decimal_add: decAdd,
+    Decimal_sub: (a, b) => { const s = Math.max(a.s, b.s); return new Dec(align(a, s) - align(b, s), s); },
+    Decimal_mul: (a, b) => {
+      const s = a.s + b.s;
+      return s > DEC_MAX_SCALE ? new Dec(round10(a.m * b.m, s - DEC_MAX_SCALE), DEC_MAX_SCALE) : new Dec(a.m * b.m, s);
+    },
+    // Rounded half away from zero to 20 decimals (more if an operand has more),
+    // then trailing zeros are dropped down to the operands' scale.
+    Decimal_div: (a, b) => {
+      if (b.m === 0n) panic("division by zero");
+      const lo = Math.max(a.s, b.s), t = Math.max(lo, DEC_DIV_SCALE);
+      const big = (babs(a.m) * p10(t - a.s + b.s + 1)) / babs(b.m);
+      let q = big / 10n + (big % 10n >= 5n ? 1n : 0n), s = t;
+      while (s > lo && q % 10n === 0n) { q /= 10n; s--; }
+      return new Dec((a.m < 0n) !== (b.m < 0n) ? -q : q, s);
+    },
+    // The sign follows the dividend, as for Int.
+    Decimal_rem: (a, b) => {
+      if (b.m === 0n) panic("division by zero");
+      const s = Math.max(a.s, b.s);
+      return new Dec(align(a, s) % align(b, s), s);
+    },
+    Decimal_neg: (d) => new Dec(-d.m, d.s),
+    Decimal_abs: (d) => new Dec(babs(d.m), d.s),
+    Decimal_min: (a, b) => (decCmp(b, a) < 0 ? b : a),
+    Decimal_max: (a, b) => (decCmp(b, a) > 0 ? b : a),
+    Decimal_round: decRound,
+    Decimal_to_str: decStr,
+    Decimal_to_fixed: (d, p) => decStr(decRound(d, p)),
+    Decimal_to_float: (d) => Number(decStr(d)),
+    Decimal_to_int: (d) => {
+      const t = d.m / p10(d.s);
+      if (t > 9007199254740991n || t < -9007199254740991n) panic("cannot convert " + decStr(d) + " to Int");
+      return Number(t);
+    },
+    Int_to_decimal: (i) => new Dec(BigInt(i), 0),
+  };
+
   function show(v, t) { return showT(v, t, false); }
   function showT(v, t, nested) {
     const d = T[t];
@@ -77,7 +166,7 @@ const $rt = (() => {
       case "bool": return v ? "true" : "false";
       case "str": return nested ? quote(v) : v;
       case "bytes": return "<bytes>";
-      case "decimal": return String(v);
+      case "decimal": return decStr(v);
       case "unit": return "()";
       case "opt": return v === null ? "none" : showT(v, d.t, nested);
       case "list": return "[" + v.map((x) => showT(x, d.t, true)).join(", ") + "]";
@@ -103,6 +192,7 @@ const $rt = (() => {
   }
   function showDyn(v, nested) {
     if (v === null) return "none";
+    if (v instanceof Dec) return decStr(v);
     if (v === undefined) return "()";
     switch (typeof v) {
       case "number": return String(v);
@@ -134,6 +224,7 @@ const $rt = (() => {
   function eq(a, b) {
     if (a === b) return true;
     if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+    if (a instanceof Dec) return b instanceof Dec && decCmp(a, b) === 0;
     if (Array.isArray(a)) {
       if (!Array.isArray(b) || a.length !== b.length) return false;
       for (let i = 0; i < a.length; i++) if (!eq(a[i], b[i])) return false;
@@ -163,6 +254,7 @@ const $rt = (() => {
       case "string": return a < b ? -1 : a > b ? 1 : 0;
       case "boolean": return a === b ? 0 : a ? 1 : -1;
     }
+    if (a instanceof Dec) return decCmp(a, b);
     if (Array.isArray(a)) {
       const n = Math.min(a.length, b.length);
       for (let i = 0; i < n; i++) { const c = cmp(a[i], b[i]); if (c !== 0) return c; }
@@ -174,7 +266,7 @@ const $rt = (() => {
     return 0;
   }
   function copy(v) {
-    if (v === null || typeof v !== "object") return v;
+    if (v === null || typeof v !== "object" || v instanceof Dec) return v;
     if (Array.isArray(v)) return v.slice();
     if (v instanceof Map) return new Map(v);
     if (v instanceof Set) return new Set(v);
@@ -205,6 +297,13 @@ const $rt = (() => {
   }
   function rec(qual, fields) { return Object.assign({ $a: KNOWN[qual] }, fields); }
   function parseErr(msg) { return Err(rec("std.core.ParseError", { message: msg })); }
+  function pad(s, w, f, start) {
+    if ([...f].length !== 1) panic("pad fill must be one character");
+    const n = [...s].length;
+    if (n >= w) return s;
+    const p = f.repeat(w - n);
+    return start ? p + s : s + p;
+  }
   const S = {
     Str_byte_len: (s) => utf8len(s),
     Str_char_count: (s) => { let n = 0; for (const _ of s) n++; return n; },
@@ -214,6 +313,8 @@ const $rt = (() => {
     Str_contains: (s, p) => s.includes(p),
     Str_starts_with: (s, p) => s.startsWith(p),
     Str_ends_with: (s, p) => s.endsWith(p),
+    Str_strip_prefix: (s, p) => (s.startsWith(p) ? s.slice(p.length) : null),
+    Str_strip_suffix: (s, p) => (s.endsWith(p) ? s.slice(0, s.length - p.length) : null),
     Str_index_of: (s, p) => { const i = s.indexOf(p); return i < 0 ? null : [...s.slice(0, i)].length; },
     Str_trim: (s) => s.replace(WS, ""),
     Str_trim_start: (s) => s.replace(/^[\t\n\v\f\r ]+/, ""),
@@ -221,9 +322,12 @@ const $rt = (() => {
     Str_to_upper: (s) => s.toUpperCase(),
     Str_to_lower: (s) => s.toLowerCase(),
     Str_split: (s, sep) => (sep === "" ? [...s] : s.split(sep)),
+    Str_words: (s) => s.split(/[\t\n\v\f\r ]+/).filter((w) => w !== ""),
     Str_lines: (s) => { if (s === "") return []; const ls = s.split("\n").map((l) => (l.endsWith("\r") ? l.slice(0, -1) : l)); if (s.endsWith("\n")) ls.pop(); return ls; },
     Str_replace: (s, a, b) => (a === "" ? s : s.split(a).join(b)),
     Str_repeat: (s, n) => { if (n < 0) panic("repeat count is negative"); return s.repeat(n); },
+    Str_pad_start: (s, w, f) => pad(s, w, f, true),
+    Str_pad_end: (s, w, f) => pad(s, w, f, false),
     Str_chars: (s) => [...s],
     Str_slice: (s, a, b) => { const cs = [...s]; const n = cs.length; a = Math.max(0, Math.min(a, n)); b = Math.max(a, Math.min(b, n)); return cs.slice(a, b).join(""); },
     Int_parse: (s) => (/^[+-]?\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Ok(Number(s)) : parseErr("invalid integer: " + quote(s))),
@@ -287,7 +391,7 @@ const $rt = (() => {
     List_join: (t, xs, sep) => xs.map((x) => show(x, t)).join(sep),
     List_max: (xs) => { if (!xs.length) return null; let m = xs[0]; for (const x of xs) if (cmp(x, m) > 0) m = x; return m; },
     List_min: (xs) => { if (!xs.length) return null; let m = xs[0]; for (const x of xs) if (cmp(x, m) < 0) m = x; return m; },
-    List_sum: (t, xs) => { let s = 0; const isInt = T[t] && T[t].k === "int"; for (const x of xs) s = isInt ? iadd(s, x) : s + x; return s; },
+    List_sum: (t, xs) => { if (T[t] && T[t].k === "decimal") return xs.reduce(decAdd, new Dec(0n, 0)); let s = 0; const isInt = T[t] && T[t].k === "int"; for (const x of xs) s = isInt ? iadd(s, x) : s + x; return s; },
     Map_len: (m) => m.size,
     Map_is_empty: (m) => m.size === 0,
     Map_get: mapGet,
@@ -350,7 +454,8 @@ const $rt = (() => {
       case "int": return String(v);
       case "float": return Number.isFinite(v) ? fmtFloat(v) : "null";
       case "bool": return v ? "true" : "false";
-      case "str": case "opaque": case "decimal": return JSON.stringify(String(v));
+      case "str": case "opaque": return JSON.stringify(String(v));
+      case "decimal": return decStr(v);
       case "unit": return "null";
       case "opt": return v === null ? "null" : jsonStr(v, d.t);
       case "list": return "[" + v.map((x) => jsonStr(x, d.t)).join(",") + "]";
@@ -379,7 +484,8 @@ const $rt = (() => {
       case "int": if (kind !== "number" || !Number.isInteger(x)) jfail(path, "expected an integer"); return x;
       case "float": if (kind !== "number") jfail(path, "expected a number"); return x;
       case "bool": if (kind !== "boolean") jfail(path, "expected true or false"); return x;
-      case "str": case "opaque": case "decimal": if (kind !== "string") jfail(path, "expected a string"); return x;
+      case "str": case "opaque": if (kind !== "string") jfail(path, "expected a string"); return x;
+      case "decimal": { const d = decFromJson(x); if (!d) jfail(path, "expected a decimal number"); return d; }
       case "unit": return undefined;
       case "opt": return x === null || x === undefined ? null : jsonVal(x, d.t, path);
       case "list": if (!Array.isArray(x)) jfail(path, "expected an array"); return x.map((y, i) => jsonVal(y, d.t, path + "[" + i + "]"));
@@ -621,5 +727,5 @@ const $rt = (() => {
     exit(failed ? 1 : 0);
   }
 
-  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E);
+  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E, D);
 })();

@@ -548,7 +548,7 @@ fn cmd_new(a: &Args) {
     };
     let manifest = format!("[package]\nname = \"{pkg}\"\nversion = \"0.1.0\"\nedition = \"2026\"\n\n# Effects this package may use. Code using anything else does not compile.\n[capabilities]\nallow = {caps}\n\n# Targets built by a plain `aiol build`.\n[targets]\nbuild = {targets}\n");
     let agents = format!(
-        "# AGENTS.md\n\nThis package is written in **AIOL**. Build and test with the `aiol` CLI:\n\n```\naiol check --json      # diagnostics with machine-applicable fixes\naiol fix               # apply them\naiol test              # run tests (add --target web to run them on the JS backend)\naiol run               # run on this machine\naiol build --target web|linux|windows\n```\n\nImplemented in this compiler version: everything below except `view`/UI, `scope`/`spawn`,\n`actor`, `Decimal` arithmetic, `Bytes`, `ensures`, `@target` and the `sql`/`RelPath`/`Secret`\nsecurity types. `android` and `ios` targets are planned.\n\n{}",
+        "# AGENTS.md\n\nThis package is written in **AIOL**. Build and test with the `aiol` CLI:\n\n```\naiol check --json      # diagnostics with machine-applicable fixes\naiol fix               # apply them\naiol test              # run tests (add --target web to run them on the JS backend)\naiol run               # run on this machine\naiol build --target web|linux|windows\n```\n\nImplemented in this compiler version: everything below except `view`/UI, `scope`/`spawn`,\n`actor`, `Bytes`, `ensures`, `@target` and the `sql`/`RelPath`/`Secret` security types. `android` and `ios` targets are planned.\n\n{}",
         llm_card()
     );
     let w = |p: PathBuf, s: &str| {

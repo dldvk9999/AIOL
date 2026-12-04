@@ -1,0 +1,115 @@
+{
+ "task": "table-format",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n",
+     "stdout": "name  | qty | note\n------+-----+-----\napple |   3 | red\nkiwi  |  12 |\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "numbers",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "item\tprice\tdelta\nnut\t0.07\t-3\nbolt\t12.5\t10\nscrew\t\t-0.5\n",
+     "stdout": "item  | price | delta\n------+-------+------\nnut   |  0.07 |    -3\nbolt  |  12.5 |    10\nscrew |       |  -0.5\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "mixed column is text",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "a\tb\n1\tx\n22\t3\n",
+     "stdout": " a | b\n---+--\n 1 | x\n22 | 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "header only",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "one\ttwo\tthree\n",
+     "stdout": "one | two | three\n----+-----+------\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unicode width",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "word\tlen\ncafé\t4\n김치\t2\n",
+     "stdout": "word | len\n-----+----\ncafé |   4\n김치   |   2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "not numbers",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "v\n1.\n.5\n+1\n1e3\n",
+     "stdout": "v\n---\n1.\n.5\n+1\n1e3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "blank lines skipped",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "h1\th2\n\na\tb\n\n",
+     "stdout": "h1 | h2\n---+---\na  | b\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "x\ty\r\n10\t-\r\n",
+     "stdout": " x | y\n---+--\n10 | -\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "wide header",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "description\tn\nab\t1\n",
+     "stdout": "description | n\n------------+--\nab          | 1\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

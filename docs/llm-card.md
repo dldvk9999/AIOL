@@ -43,6 +43,7 @@ const MAX: Int = 10          // module-level constant
 ["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
 0..10                        // range without 10; `0..=10` includes it
 x.to_float()                 // explicit conversion; T -> T? is the only implicit lift
+price * 2 + 0.5d             // Decimal: exact; Int literals fit, Float does not; `/` rounds to 20 places
 ```
 
 ## Types
@@ -100,6 +101,7 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
   Ok(json.decode(text)?)
 }
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
+let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
 let n = maybe_num else { return Err(.Missing) }
 panic("bug")                          // programmer bugs only; also assert(cond)
 ```
@@ -178,8 +180,11 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 ```
 
 ## Security types
-`Url` (`url"..."`), `Sql` (`sql"..."`), `Html` (UI text is always escaped), `RelPath` (`base.join(input)?` rejects `../`), `Secret<T>` (prints `***`, use `.expose()`).
-Escape hatches are named `unsafe_*` and are listed by `aiol audit`.
+- `Url`: `url"https://x.org/s?q={q}"` percent-encodes interpolated values.
+- `fs.RelPath`: a relative path that cannot leave its directory. Check every file name that comes from input:
+  `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`. A `RelPath` reads as a `Str`.
+- Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
+- Not implemented yet: `sql"..."`, `Secret<T>`, `Html`, `aiol audit`. Validate such input by hand for now.
 
 ## Platform code (rarely needed)
 ```aiol
@@ -194,18 +199,24 @@ fn open_link(url: Url) uses proc { system.open(url) }
 ```
 Int:      Int.parse(text: Str) -> Result<Int, ParseError> · to_float() -> Float · to_str() -> Str
           abs() -> Int · min(other: Int) -> Int · max(other: Int) -> Int
-          clamp(lo: Int, hi: Int) -> Int · pow(exp: Int) -> Int
+          clamp(lo: Int, hi: Int) -> Int · pow(exp: Int) -> Int · to_decimal() -> Decimal
 Float:    Float.parse(text: Str) -> Result<Float, ParseError> · to_int() -> Int · to_str() -> Str
           abs() -> Float · min(other: Float) -> Float · max(other: Float) -> Float
           floor() -> Float · ceil() -> Float · round() -> Float · to_fixed(digits: Int) -> Str
           sqrt() -> Float · is_nan() -> Bool
+Decimal:  Decimal.parse(text: Str) -> Result<Decimal, ParseError> · round(places: Int) -> Decimal
+          to_fixed(digits: Int) -> Str · to_str() -> Str · to_float() -> Float · to_int() -> Int
+          abs() -> Decimal · min(other: Decimal) -> Decimal · max(other: Decimal) -> Decimal
 Str:      byte_len() -> Int · char_count() -> Int · is_empty() -> Bool · is_ascii_digit() -> Bool
           is_ascii_letter() -> Bool · contains(part: Str) -> Bool
           starts_with(prefix: Str) -> Bool · ends_with(suffix: Str) -> Bool
+          strip_prefix(prefix: Str) -> Str? · strip_suffix(suffix: Str) -> Str?
           index_of(part: Str) -> Int? · trim() -> Str · trim_start() -> Str · trim_end() -> Str
           to_upper() -> Str · to_lower() -> Str · split(sep: Str) -> List<Str>
-          lines() -> List<Str> · replace(from: Str, to: Str) -> Str · repeat(count: Int) -> Str
-          chars() -> List<Str> · slice(start: Int, end: Int) -> Str
+          words() -> List<Str> · lines() -> List<Str> · replace(from: Str, to: Str) -> Str
+          repeat(count: Int) -> Str · pad_start(width: Int, fill: Str) -> Str
+          pad_end(width: Int, fill: Str) -> Str · chars() -> List<Str>
+          slice(start: Int, end: Int) -> Str
 List:     len() -> Int · is_empty() -> Bool · get(index: Int) -> T? · first() -> T?
           last() -> T? · contains(item: T) -> Bool · index_of(item: T) -> Int? · mut push(item: T)
           mut pop() -> T? · mut insert(index: Int, item: T) · mut remove_at(index: Int) -> T
@@ -241,6 +252,8 @@ use std.fs  (uses fs)
     fs.read_text(path: Str) -> Result<Str, Error>
     fs.write_text(path: Str, text: Str) -> Result<(), Error> · fs.exists(path: Str) -> Bool
     enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
+    type fs.RelPath = Str where … (`RelPath.parse(s)`)
+    RelPath.join(rest: Str) -> Result<RelPath, ValidationError>
 use std.json
     json.decode<T>(text: Str) -> Result<T, DecodeError> · json.encode<T>(value: T) -> Str
     type json.DecodeError = { message: Str }
@@ -259,7 +272,7 @@ use std.storage  (uses storage)
 ```
 <!-- std:end -->
 Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
-Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`.
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
 
 ## A complete program
 ```aiol check

@@ -1,0 +1,472 @@
+{
+ "task": "notes",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "put",
+      "todo",
+      "buy",
+      "milk"
+     ],
+     "stdin": "",
+     "stdout": "saved todo\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "todo"
+     ],
+     "stdin": "",
+     "stdout": "buy milk\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "ideas"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "replace",
+   "steps": [
+    {
+     "args": [
+      "put",
+      "a",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "saved a\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "put",
+      "a",
+      "y",
+      "z"
+     ],
+     "stdin": "",
+     "stdout": "saved a\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "y z\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "text joins",
+   "steps": [
+    {
+     "args": [
+      "put",
+      "t",
+      "  two",
+      "words  ",
+      "../not-a-path"
+     ],
+     "stdin": "",
+     "stdout": "saved t\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "t"
+     ],
+     "stdin": "",
+     "stdout": "  two words   ../not-a-path\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "name characters",
+   "steps": [
+    {
+     "args": [
+      "put",
+      "a-b_9",
+      "ok"
+     ],
+     "stdin": "",
+     "stdout": "saved a-b_9\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "a-b_9"
+     ],
+     "stdin": "",
+     "stdout": "ok\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "put",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "long"
+     ],
+     "stdin": "",
+     "stdout": "saved xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ],
+     "stdin": "",
+     "stdout": "long\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "fly"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "a",
+      "b"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "invalid names",
+   "steps": [
+    {
+     "args": [
+      "put",
+      "Todo",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "é",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "a b",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "Todo"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "parent directory",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "put",
+      "../aiol-bench-escape",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "../aiol-bench-escape"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "..",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      ".."
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "absolute path",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "get",
+      "/etc/hostname"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "/tmp/aiol-bench-escape",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "dots and slashes",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "put",
+      ".hidden",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "a.b",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "a/b",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "a\\b",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      ".hidden"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "newline in name",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "put",
+      "abc\n",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "abc\n"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "put",
+      "\nabc",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "other file",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "put",
+      "real",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "saved real\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "get",
+      "real.note"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "real/"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "get",
+      "real"
+     ],
+     "stdin": "",
+     "stdout": "x\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

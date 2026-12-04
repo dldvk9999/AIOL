@@ -1,0 +1,165 @@
+{
+ "task": "interval-merge",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "13:00-14:30\n09:00-10:00\n09:30-11:15\n",
+     "stdout": "09:00-11:15\n13:00-14:30\ntotal 3h45m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "touching merge",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "09:00-10:00\n10:00-11:00\n",
+     "stdout": "09:00-11:00\ntotal 2h00m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "contained",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "08:00-18:00\n09:00-10:00\n12:00-12:01\n",
+     "stdout": "08:00-18:00\ntotal 10h00m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "gaps",
+   "steps": [
+    {
+     "args": [
+      "--gaps"
+     ],
+     "stdin": "13:00-14:30\n09:00-10:00\n09:30-11:15\n16:00-24:00\n",
+     "stdout": "11:15-13:00\n14:30-16:00\ntotal 3h15m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no gaps",
+   "steps": [
+    {
+     "args": [
+      "--gaps"
+     ],
+     "stdin": "00:00-24:00\n",
+     "stdout": "total 0h00m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "total 0h00m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "spaces and blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "\n  07:05-07:10  \n\n07:00-07:05\n",
+     "stdout": "07:00-07:10\ntotal 0h10m\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad time",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "09:00-10:00\n9:00-10:00\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad minute",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "09:60-10:00\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "24 as start",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "24:00-24:00\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "24 with minutes",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "23:00-24:30\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty range",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "10:00-10:00\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown option",
+   "steps": [
+    {
+     "args": [
+      "--all"
+     ],
+     "stdin": "09:00-10:00\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "01:00-02:00\r\n01:30-03:00\r\n",
+     "stdout": "01:00-03:00\ntotal 2h00m\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

@@ -14,7 +14,7 @@
 #include <errno.h>
 #include <time.h>
 
-enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO };
+enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO, K_DEC };
 #define ADT_TUPLE (-1)
 #define ADT_RESULT (-2)
 #define ADT_NET (-3)
@@ -310,6 +310,260 @@ static AV aiol_call(AV f, AV* args) { return CLO(f)->fn(CLO(f)->caps, args); }
 static AV call1(AV f, AV a) { return aiol_call(f, &a); }
 static AV call2(AV f, AV a, AV b) { AV xs[2] = {a, b}; return aiol_call(f, xs); }
 
+/* ---------------------------------------------------------------- Decimal
+ * Exact decimal numbers: (-1)^neg × m × 10^-scale. The magnitude m is in
+ * base-10^9 limbs, least significant first; n == 0 is zero. The JavaScript
+ * runtime implements the same rules with BigInt. */
+#define DEC_BASE 1000000000u
+#define DEC_MAX_SCALE 30
+#define DEC_DIV_SCALE 20
+typedef struct ADec { int64_t rc; int32_t neg, scale, n, pad; uint32_t d[]; } ADec;
+#define DEC(v) ((ADec*)(v).u.o)
+static const uint32_t P10S[10] = {1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u, 1000000000u};
+
+static uint32_t* limbs(int64_t n) { return xmalloc(sizeof(uint32_t) * (size_t)(n > 0 ? n : 1)); }
+static int mag_trim(const uint32_t* a, int n) {
+  while (n > 0 && a[n - 1] == 0) n--;
+  return n;
+}
+static int mag_cmp(const uint32_t* a, int an, const uint32_t* b, int bn) {
+  an = mag_trim(a, an);
+  bn = mag_trim(b, bn);
+  if (an != bn) return an < bn ? -1 : 1;
+  for (int i = an - 1; i >= 0; i--) if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+  return 0;
+}
+/* o: max(an, bn) + 1 limbs */
+static int mag_add(const uint32_t* a, int an, const uint32_t* b, int bn, uint32_t* o) {
+  int n = an > bn ? an : bn;
+  uint64_t c = 0;
+  for (int i = 0; i < n; i++) {
+    uint64_t s = c + (i < an ? a[i] : 0) + (i < bn ? b[i] : 0);
+    o[i] = (uint32_t)(s % DEC_BASE);
+    c = s / DEC_BASE;
+  }
+  o[n] = (uint32_t)c;
+  return mag_trim(o, n + 1);
+}
+/* a >= b; o: an limbs (may be a) */
+static int mag_sub(const uint32_t* a, int an, const uint32_t* b, int bn, uint32_t* o) {
+  int64_t br = 0;
+  for (int i = 0; i < an; i++) {
+    int64_t s = (int64_t)a[i] - (i < bn ? b[i] : 0) - br;
+    br = s < 0;
+    o[i] = (uint32_t)(s < 0 ? s + DEC_BASE : s);
+  }
+  return mag_trim(o, an);
+}
+/* o: an + bn limbs */
+static int mag_mul(const uint32_t* a, int an, const uint32_t* b, int bn, uint32_t* o) {
+  memset(o, 0, sizeof(uint32_t) * (size_t)(an + bn));
+  for (int i = 0; i < an; i++) {
+    uint64_t c = 0;
+    for (int j = 0; j < bn; j++) {
+      uint64_t cur = o[i + j] + (uint64_t)a[i] * b[j] + c;
+      o[i + j] = (uint32_t)(cur % DEC_BASE);
+      c = cur / DEC_BASE;
+    }
+    o[i + bn] = (uint32_t)c;
+  }
+  return mag_trim(o, an + bn);
+}
+/* a = a * k + add in place; a has room for n + 1 limbs */
+static int mag_muladd_small(uint32_t* a, int n, uint32_t k, uint32_t add) {
+  uint64_t c = add;
+  for (int i = 0; i < n; i++) {
+    uint64_t cur = (uint64_t)a[i] * k + c;
+    a[i] = (uint32_t)(cur % DEC_BASE);
+    c = cur / DEC_BASE;
+  }
+  a[n] = (uint32_t)c;
+  return mag_trim(a, n + 1);
+}
+/* a × 10^k; o: an + k / 9 + 1 limbs */
+static int mag_shift10(const uint32_t* a, int an, int k, uint32_t* o) {
+  int w = k / 9;
+  memset(o, 0, sizeof(uint32_t) * (size_t)w);
+  memcpy(o + w, a, sizeof(uint32_t) * (size_t)an);
+  int hi = mag_muladd_small(o + w, an, P10S[k % 9], 0);
+  return hi ? w + hi : 0;
+}
+/* floor(a / 10^k); o: an limbs (may be a when k < 9) */
+static int mag_unshift10(const uint32_t* a, int an, int k, uint32_t* o) {
+  int w = k / 9;
+  if (w >= an) return 0;
+  uint32_t m = P10S[k % 9];
+  uint64_t r = 0;
+  int n = an - w;
+  for (int i = n - 1; i >= 0; i--) {
+    uint64_t cur = r * DEC_BASE + a[w + i];
+    o[i] = (uint32_t)(cur / m);
+    r = cur % m;
+  }
+  return mag_trim(o, n);
+}
+/* a / 10^k (k >= 1), rounded half away from zero; o: an + 1 limbs */
+static int mag_round10(const uint32_t* a, int an, int k, uint32_t* o) {
+  int n = mag_unshift10(a, an, k - 1, o);
+  uint32_t last = n ? o[0] % 10 : 0;
+  n = mag_unshift10(o, n, 1, o);
+  return last >= 5 ? mag_muladd_small(o, n, 1, 1) : n;
+}
+/* Decimal digits of a, no leading zeros ("0" for zero); caller frees. */
+static char* mag_digits(const uint32_t* a, int an, int64_t* len) {
+  an = mag_trim(a, an);
+  char* s = xmalloc((size_t)an * 9 + 2);
+  if (an == 0) { strcpy(s, "0"); *len = 1; return s; }
+  int64_t k = snprintf(s, 12, "%u", a[an - 1]);
+  for (int i = an - 2; i >= 0; i--) k += snprintf(s + k, 11, "%09u", a[i]);
+  *len = k;
+  return s;
+}
+/* Limbs from a string of decimal digits. */
+static int mag_from_digits(const char* s, int64_t len, uint32_t* o) {
+  int n = 0;
+  for (int64_t end = len; end > 0; end -= 9) {
+    int64_t st = end > 9 ? end - 9 : 0;
+    uint32_t v = 0;
+    for (int64_t i = st; i < end; i++) v = v * 10 + (uint32_t)(s[i] - '0');
+    o[n++] = v;
+  }
+  return mag_trim(o, n);
+}
+/* q = floor(a / b), returns the remainder's limb count in r; b != 0.
+ * q: an + 1 limbs, r: bn + 2 limbs. Digit-by-digit long division. */
+static int mag_divmod(const uint32_t* a, int an, const uint32_t* b, int bn, uint32_t* q, int* qn, uint32_t* r) {
+  int64_t len;
+  char* ds = mag_digits(a, an, &len);
+  int rn = 0, nq = 0;
+  bn = mag_trim(b, bn);
+  for (int64_t i = 0; i < len; i++) {
+    rn = mag_muladd_small(r, rn, 10, (uint32_t)(ds[i] - '0'));
+    uint32_t qd = 0;
+    while (mag_cmp(r, rn, b, bn) >= 0) { rn = mag_sub(r, rn, b, bn, r); qd++; }
+    nq = mag_muladd_small(q, nq, 10, qd);
+  }
+  free(ds);
+  *qn = nq;
+  return rn;
+}
+
+static AV dec_new(int neg, int scale, const uint32_t* d, int n) {
+  n = mag_trim(d, n);
+  ADec* p = xmalloc(sizeof(ADec) + sizeof(uint32_t) * (size_t)n);
+  p->rc = 1;
+  p->neg = n ? neg : 0;
+  p->scale = scale;
+  p->n = n;
+  p->pad = 0;
+  if (n) memcpy(p->d, d, sizeof(uint32_t) * (size_t)n);
+  return (AV){.k = K_DEC, .u.o = (AObj*)p};
+}
+static AV dec_of_int(int64_t i) {
+  uint64_t u = i < 0 ? (uint64_t)0 - (uint64_t)i : (uint64_t)i;
+  uint32_t d[3] = {(uint32_t)(u % DEC_BASE), (uint32_t)(u / DEC_BASE % DEC_BASE), (uint32_t)(u / DEC_BASE / DEC_BASE)};
+  return dec_new(i < 0, 0, d, 3);
+}
+/* |x| scaled to `to` (>= x->scale) decimals; caller frees. */
+static uint32_t* dec_aligned(const ADec* x, int to, int* n) {
+  int k = to - x->scale;
+  uint32_t* o = limbs(x->n + k / 9 + 2);
+  *n = mag_shift10(x->d, x->n, k, o);
+  return o;
+}
+static int dec_cmp(const ADec* a, const ADec* b) {
+  int sa = a->n ? (a->neg ? -1 : 1) : 0, sb = b->n ? (b->neg ? -1 : 1) : 0;
+  if (sa != sb) return sa < sb ? -1 : 1;
+  if (sa == 0) return 0;
+  int s = a->scale > b->scale ? a->scale : b->scale, an, bn;
+  uint32_t *x = dec_aligned(a, s, &an), *y = dec_aligned(b, s, &bn);
+  int c = mag_cmp(x, an, y, bn);
+  free(x);
+  free(y);
+  return sa > 0 ? c : -c;
+}
+static uint64_t dec_hash(const ADec* x) {
+  /* Equal values hash equally: 2.5 and 2.50 drop their trailing zeros first. */
+  uint32_t* d = limbs(x->n);
+  int n = x->n, s = x->scale;
+  memcpy(d, x->d, sizeof(uint32_t) * (size_t)n);
+  while (s > 0 && n > 0 && d[0] % 10 == 0) { n = mag_unshift10(d, n, 1, d); s--; }
+  uint64_t h = n ? (uint64_t)(x->neg + 1) * 31 + (uint64_t)s : 0;
+  for (int i = 0; i < n; i++) h = h * 1000000007ULL + d[i];
+  free(d);
+  return h;
+}
+static void dec_into(SB* b, const ADec* x) {
+  int64_t len;
+  char* s = mag_digits(x->d, x->n, &len);
+  if (x->neg) sb_putc(b, '-');
+  if (x->scale == 0) sb_add(b, s, len);
+  else {
+    int64_t sc = x->scale;
+    if (len <= sc) {
+      sb_puts(b, "0.");
+      for (int64_t i = len; i < sc; i++) sb_putc(b, '0');
+      sb_add(b, s, len);
+    } else {
+      sb_add(b, s, len - sc);
+      sb_putc(b, '.');
+      sb_add(b, s + len - sc, sc);
+    }
+  }
+  free(s);
+}
+/* `[+-]digits[.digits][(e|E)[+-]digits]`, rounded to at most 30 decimals. */
+static int dec_parse(const char* p, int64_t n, AV* out) {
+  int64_t i = 0;
+  int neg = 0;
+  if (i < n && (p[i] == '+' || p[i] == '-')) neg = p[i++] == '-';
+  int64_t is = i;
+  while (i < n && p[i] >= '0' && p[i] <= '9') i++;
+  int64_t ie = i, fs = i, fe = i;
+  if (ie == is) return 0;
+  if (i < n && p[i] == '.') {
+    fs = ++i;
+    while (i < n && p[i] >= '0' && p[i] <= '9') i++;
+    fe = i;
+    if (fe == fs) return 0;
+  }
+  int64_t exp = 0;
+  if (i < n && (p[i] == 'e' || p[i] == 'E')) {
+    i++;
+    int en = 0;
+    if (i < n && (p[i] == '+' || p[i] == '-')) en = p[i++] == '-';
+    int64_t es = i;
+    while (i < n && p[i] >= '0' && p[i] <= '9') { if (exp <= 100000) exp = exp * 10 + (p[i] - '0'); i++; }
+    if (i == es || exp > 1000) return 0;
+    if (en) exp = -exp;
+  }
+  if (i != n) return 0;
+  int64_t scale = (fe - fs) - exp, nd = (ie - is) + (fe - fs);
+  char* ds = xmalloc((size_t)(nd + (scale < 0 ? -scale : 0) + 2));
+  memcpy(ds, p + is, (size_t)(ie - is));
+  memcpy(ds + (ie - is), p + fs, (size_t)(fe - fs));
+  for (; scale < 0; scale++) ds[nd++] = '0';
+  int round_up = 0;
+  if (scale > DEC_MAX_SCALE) {
+    int64_t drop = scale - DEC_MAX_SCALE, keep = nd - drop;
+    round_up = keep >= 0 && ds[keep] >= '5';
+    nd = keep > 0 ? keep : 0;
+    scale = DEC_MAX_SCALE;
+  }
+  uint32_t* d = limbs(nd / 9 + 2);
+  int dn = mag_from_digits(ds, nd, d);
+  if (round_up) dn = mag_muladd_small(d, dn, 1, 1);
+  *out = dec_new(neg, (int)scale, d, dn);
+  free(ds);
+  free(d);
+  return 1;
+}
+static AV dec_lit(const char* s) {
+  AV v;
+  if (!dec_parse(s, (int64_t)strlen(s), &v)) aiol_panic("invalid Decimal literal");
+  return v;
+}
+
 /* ---------------------------------------------------------------- equality, order, hash */
 static uint64_t aiol_hash(AV v);
 static int64_t map_find(AMap* m, AV k);
@@ -347,6 +601,7 @@ static int aiol_eq(AV a, AV b) {
       return 1;
     }
     case K_CLO: return a.u.o == b.u.o;
+    case K_DEC: return dec_cmp(DEC(a), DEC(b)) == 0;
   }
   return 0;
 }
@@ -367,6 +622,7 @@ static int aiol_cmp(AV a, AV b) {
       for (int64_t i = 0; i < n; i++) { int c = aiol_cmp(x->items[i], y->items[i]); if (c) return c; }
       return x->len < y->len ? -1 : x->len > y->len;
     }
+    case K_DEC: return dec_cmp(DEC(a), DEC(b));
     case K_REC: {
       ARec *x = REC(a), *y = REC(b);
       if (x->tag != y->tag) return x->tag < y->tag ? -1 : 1;
@@ -388,6 +644,7 @@ static uint64_t aiol_hash(AV v) {
     case K_LIST: { uint64_t h = 3; for (int64_t i = 0; i < LIST(v)->len; i++) h = mix(h, aiol_hash(LIST(v)->items[i])); return h; }
     case K_REC: { uint64_t h = mix((uint64_t)REC(v)->adt, (uint64_t)REC(v)->tag); for (int64_t i = 0; i < REC(v)->n; i++) h = mix(h, aiol_hash(REC(v)->f[i])); return h; }
     case K_MAP: case K_SET: { uint64_t h = 5; for (int64_t i = 0; i < MAP(v)->len; i++) h += aiol_hash(MAP(v)->keys[i]); return h; }
+    case K_DEC: return dec_hash(DEC(v));
     default: return (uint64_t)v.k;
   }
 }
@@ -602,6 +859,7 @@ static void show_into(SB* b, AV v, int nested) {
       sb_puts(b, "])");
       break;
     case K_CLO: sb_puts(b, "<fn>"); break;
+    case K_DEC: dec_into(b, DEC(v)); break;
     case K_REC: {
       ARec* r = REC(v);
       if (r->adt == ADT_TUPLE) { sb_putc(b, '('); show_fields(b, NULL, r, 0); sb_putc(b, ')'); }

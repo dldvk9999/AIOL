@@ -1,0 +1,630 @@
+{
+ "task": "bank-ledger",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "alice",
+      "10"
+     ],
+     "stdin": "",
+     "stdout": "alice 10.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "alice",
+      "bob",
+      "2.50"
+     ],
+     "stdin": "",
+     "stdout": "alice 7.50\nbob 2.50\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "bob",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "alice 7.50\nbob 2.50\ntotal 10.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "exact cents",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "acct",
+      "0.30"
+     ],
+     "stdin": "",
+     "stdout": "acct 0.30\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "acct",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "acct 0.20\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "acct",
+      "0.20"
+     ],
+     "stdin": "",
+     "stdout": "acct 0.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "total 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "many small deposits",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.10\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.20\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.30\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.40\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.50\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.60\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.70\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.80\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 0.90\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "p",
+      "0.10"
+     ],
+     "stdin": "",
+     "stdout": "p 1.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "p",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "p 0.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "total 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty balance",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "total 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "zero balance hidden",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "a",
+      "5"
+     ],
+     "stdin": "",
+     "stdout": "a 5.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "b",
+      "1.5"
+     ],
+     "stdin": "",
+     "stdout": "b 1.50\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "a",
+      "5"
+     ],
+     "stdin": "",
+     "stdout": "a 0.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "b 1.50\ntotal 1.50\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "insufficient",
+   "steps": [
+    {
+     "args": [
+      "withdraw",
+      "nobody",
+      "0.01"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "deposit",
+      "x",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "x 1.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "x",
+      "y",
+      "1.01"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "x 1.00\ntotal 1.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invalid",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "Alice",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "a",
+      "-1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "a",
+      "1.234"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "a",
+      "0"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "a",
+      ".5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "transfer",
+      "a",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "fly",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "total 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "long names",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "abcdefghijklmnopqrst",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "abcdefghijklmnopqrst 1.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "deposit",
+      "abcdefghijklmnopqrstu",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "abcdefghijklmnopqrst 1.00\ntotal 1.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "transfer chain",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "a",
+      "100"
+     ],
+     "stdin": "",
+     "stdout": "a 100.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "a",
+      "b",
+      "33.33"
+     ],
+     "stdin": "",
+     "stdout": "a 66.67\nb 33.33\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "b",
+      "c",
+      "33.33"
+     ],
+     "stdin": "",
+     "stdout": "b 0.00\nc 33.33\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "c",
+      "a",
+      "0.33"
+     ],
+     "stdin": "",
+     "stdout": "c 33.00\na 67.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "a 67.00\nc 33.00\ntotal 100.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "balance extra arg",
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "a 1.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance",
+      "a"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "negative amounts",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "a",
+      "10"
+     ],
+     "stdin": "",
+     "stdout": "a 10.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "withdraw",
+      "a",
+      "-5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "transfer",
+      "a",
+      "b",
+      "-5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "b",
+      "-0"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "deposit",
+      "b",
+      "+5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "a 10.00\ntotal 10.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "transfer to self",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "deposit",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "a 1.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "transfer",
+      "a",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    },
+    {
+     "args": [
+      "withdraw",
+      "a",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "a 0.00\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "total 0.00\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

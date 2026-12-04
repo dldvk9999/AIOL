@@ -1,0 +1,119 @@
+use std.io
+use std.env
+
+pub type Span = {
+  start: Int
+  end: Int
+}
+
+/// `HH:MM` as minutes after midnight; `24:00` only when `is_end`.
+pub fn parse_time(s: Str, is_end: Bool) -> Int? {
+  let parts = s.split(":")
+  if parts.len() != 2 or parts.any(|p| p.char_count() != 2 or not p.is_ascii_digit()) {
+    return none
+  }
+  let h = Int.parse(parts[0]).ok()?
+  let m = Int.parse(parts[1]).ok()?
+  if m > 59 or h > 24 or (h == 24 and (m != 0 or not is_end)) {
+    return none
+  }
+  h * 60 + m
+}
+
+pub fn parse_span(line: Str) -> Span? {
+  let parts = line.split("-")
+  if parts.len() != 2 {
+    return none
+  }
+  let start = parse_time(parts[0], is_end: false)?
+  let end = parse_time(parts[1], is_end: true)?
+  if start >= end {
+    return none
+  }
+  Span { start, end }
+}
+
+/// Overlapping or touching spans merged, sorted by start.
+pub fn merge(spans: List<Span>) -> List<Span> {
+  var out: List<Span> = []
+  for s in spans.sorted_by(|s| s.start) {
+    if let last = out.pop() {
+      if s.start <= last.end {
+        out.push(Span { start: last.start, end: last.end.max(s.end) })
+        continue
+      }
+      out.push(last)
+    }
+    out.push(s)
+  }
+  out
+}
+
+fn clock(t: Int) -> Str {
+  "{(t / 60).to_str().pad_start(2, "0")}:{(t % 60).to_str().pad_start(2, "0")}"
+}
+
+/// The output lines, or the 1-based number of the first invalid line.
+pub fn report(input: Str, gaps: Bool) -> Result<List<Str>, Int> {
+  var spans: List<Span> = []
+  for (i, raw) in input.lines().enumerate() {
+    let line = raw.trim()
+    if line.is_empty() {
+      continue
+    }
+    let span = parse_span(line) else {
+      return Err(i + 1)
+    }
+    spans.push(span)
+  }
+  let merged = merge(spans)
+  var shown = merged
+  if gaps {
+    shown = []
+    for i in 1..merged.len() {
+      shown.push(Span { start: merged[i - 1].end, end: merged[i].start })
+    }
+  }
+  var out = shown.map(|s| "{clock(s.start)}-{clock(s.end)}")
+  let total = shown.map(|s| s.end - s.start).sum()
+  out.push("total {total / 60}h{(total % 60).to_str().pad_start(2, "0")}m")
+  Ok(out)
+}
+
+pub fn main() uses io, env {
+  let args = env.args().skip(1)
+  let gaps = args == ["--gaps"]
+  if not gaps and not args.is_empty() {
+    io.eprint("error: unknown option")
+    env.exit(2)
+  }
+  match report(io.read_all(), gaps) {
+    Ok(lines) => {
+      for l in lines {
+        io.print(l)
+      }
+    }
+    Err(n) => {
+      io.eprint("line {n}: invalid")
+      env.exit(1)
+    }
+  }
+}
+
+test "example" {
+  expect report("13:00-14:30\n09:00-10:00\n09:30-11:15\n", gaps: false) == Ok(["09:00-11:15", "13:00-14:30", "total 3h45m"])
+  expect report("13:00-14:30\n09:00-10:00\n09:30-11:15\n", gaps: true) == Ok(["11:15-13:00", "total 1h45m"])
+}
+
+test "touching ranges merge" {
+  expect report("10:00-11:00\n09:00-10:00\n23:55-24:00", gaps: false) == Ok(["09:00-11:00", "23:55-24:00", "total 2h05m"])
+}
+
+test "invalid" {
+  expect report("09:00-10:00\n\n24:00-24:00", gaps: false) == Err(3)
+  expect parse_span("9:00-10:00") == none
+  expect parse_span("10:00-10:00") == none
+  expect parse_span("10:60-11:00") == none
+  expect report("", gaps: false) == Ok(["total 0h00m"])
+  expect report("", gaps: true) == Ok(["total 0h00m"])
+}

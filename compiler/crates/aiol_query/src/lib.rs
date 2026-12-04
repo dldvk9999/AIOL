@@ -743,7 +743,7 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("alphanumeric", &["Str.is_ascii_letter", "Str.is_ascii_digit"]),
     ("character", &["Str.chars", "Str.char_count"]),
     ("char", &["Str.chars", "Str.char_count"]),
-    ("number", &["Int", "Float"]),
+    ("number", &["Int", "Float", "Decimal"]),
     ("integer", &["Int"]),
     ("string", &["Str"]),
     ("text", &["Str"]),
@@ -834,12 +834,39 @@ const SYNONYMS: &[(&str, &[&str])] = &[
     ("largest", &["List.max"]),
     ("smallest", &["List.min"]),
     ("csv", &["Str.split", "Str.lines"]),
-    ("tokenize", &["Str.split"]),
-    ("round", &["Float.round", "Float.to_fixed", "Float.floor", "Float.ceil"]),
-    ("decimals", &["Float.to_fixed"]),
-    ("decimal", &["Float.to_fixed"]),
+    ("tokenize", &["Str.words", "Str.split"]),
+    ("whitespace", &["Str.words", "Str.trim"]),
+    ("spaces", &["Str.words", "Str.trim"]),
+    ("word", &["Str.words"]),
+    ("traversal", &["fs.RelPath"]),
+    ("sanitize", &["fs.RelPath"]),
+    ("untrusted", &["fs.RelPath"]),
+    ("safe", &["fs.RelPath"]),
+    ("filename", &["fs.RelPath", "fs.read_text"]),
+    ("directory", &["fs.RelPath"]),
+    ("folder", &["fs.RelPath"]),
+    ("prefix", &["Str.strip_prefix", "Str.starts_with"]),
+    ("suffix", &["Str.strip_suffix", "Str.ends_with"]),
+    ("strip", &["Str.strip_prefix", "Str.strip_suffix", "Str.trim"]),
+    ("pad", &["Str.pad_start", "Str.pad_end"]),
+    ("padding", &["Str.pad_start", "Str.pad_end"]),
+    ("align", &["Str.pad_start", "Str.pad_end"]),
+    ("justify", &["Str.pad_start", "Str.pad_end"]),
+    ("column", &["Str.pad_start", "Str.pad_end"]),
+    ("width", &["Str.pad_start", "Str.pad_end", "Str.char_count"]),
+    ("leading", &["Str.pad_start", "Str.trim_start"]),
+    ("zeros", &["Str.pad_start"]),
+    ("zero", &["Str.pad_start"]),
+    ("round", &["Float.round", "Float.to_fixed", "Decimal.round", "Float.floor", "Float.ceil"]),
+    ("decimals", &["Float.to_fixed", "Decimal.to_fixed"]),
+    ("decimal", &["Decimal.parse", "Decimal.to_fixed", "Int.to_decimal"]),
+    ("money", &["Decimal.parse", "Decimal.to_fixed", "Decimal.round"]),
+    ("price", &["Decimal.parse", "Decimal.to_fixed"]),
+    ("currency", &["Decimal.parse", "Decimal.to_fixed"]),
+    ("cents", &["Decimal.round", "Decimal.to_fixed"]),
+    ("exact", &["Decimal.parse"]),
     ("fixed", &["Float.to_fixed"]),
-    ("format", &["Float.to_fixed"]),
+    ("format", &["Float.to_fixed", "Str.pad_start"]),
     ("precision", &["Float.to_fixed"]),
     ("exit", &["env.exit"]),
     ("quit", &["env.exit"]),
@@ -1193,7 +1220,7 @@ pub fn std_reference(idx: &Index) -> String {
         }
     }
     // Built-in types first (Int, Float, Str, collections), then library types.
-    let builtin = ["Int", "Float", "Str", "List", "Map", "Set", "Opt", "Result"];
+    let builtin = ["Int", "Float", "Decimal", "Str", "List", "Map", "Set", "Opt", "Result"];
     owners.sort_by_key(|o| builtin.iter().position(|b| b == o).unwrap_or(builtin.len()));
     let head_w = owners.iter().map(|o| o.len()).max().unwrap_or(4).max(8) + 1;
     for o in &owners {
@@ -1215,7 +1242,19 @@ pub fn std_reference(idx: &Index) -> String {
         let effects: BTreeSet<&str> = syms.iter().flat_map(|s| s.effects.iter().map(String::as_str)).collect();
         let short = m.trim_start_matches("std.");
         let mut items: Vec<String> = syms.iter().filter(|s| s.kind == "fn").map(|s| format!("{short}.{}", short_sig(&s.signature, None).split(" uses ").next().unwrap_or(""))).collect();
-        items.extend(syms.iter().filter(|s| matches!(s.kind, "type" | "enum")).map(|s| compact_decl(&s.signature).replacen("type ", &format!("type {short}."), 1).replacen("enum ", &format!("enum {short}."), 1)));
+        items.extend(syms.iter().filter(|s| matches!(s.kind, "type" | "enum")).map(|s| {
+            let d = compact_decl(&s.signature);
+            // A long validation rule costs tokens; its doc comment and `aiol query` explain it.
+            let d = match d.split_once(" where ") {
+                Some((head, rule)) if rule.len() > 40 => format!("{head} where … (`{}.parse(s)`)", s.name),
+                _ => d,
+            };
+            d.replacen("type ", &format!("type {short}."), 1).replacen("enum ", &format!("enum {short}."), 1)
+        }));
+        items.extend(syms.iter().filter(|s| s.kind == "method").map(|s| {
+            let owner = s.path.rsplit('.').nth(1).unwrap_or("");
+            format!("{owner}.{}", short_sig(&s.signature, Some(owner)))
+        }));
         let head = if effects.is_empty() { format!("use {m}") } else { format!("use {m}  (uses {})", effects.into_iter().collect::<Vec<_>>().join(", ")) };
         out.push_str(&head);
         out.push('\n');

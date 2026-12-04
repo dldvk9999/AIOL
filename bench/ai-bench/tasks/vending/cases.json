@@ -1,0 +1,127 @@
+{
+ "task": "vending",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 100\ninsert 100\nselect A1\nselect C9\nrefund\n",
+     "stdout": "credit 100\ncredit 200\nvend cola\nchange 50 25 25\nunknown C9\nchange 0\nstock A1=1 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "exact price",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 25\ninsert 25\ninsert 10\ninsert 5\nselect B1\n",
+     "stdout": "credit 25\ncredit 50\ncredit 60\ncredit 65\nvend gum\nchange 0\nstock A1=2 A2=2 B1=1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "not enough",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 100\nselect A2\ninsert 10\nselect A2\ninsert 10\nselect A2\n",
+     "stdout": "credit 100\nneed 20\ncredit 110\nneed 10\ncredit 120\nvend chips\nchange 0\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "sold out",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 200\nselect B1\ninsert 200\nselect B1\ninsert 200\nselect B1\nrefund\n",
+     "stdout": "credit 200\nvend gum\nchange 135 100 25 10\ncredit 200\nvend gum\nchange 135 100 25 10\ncredit 200\nsold out B1\nchange 200 200\nstock A1=2 A2=2 B1=0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "rejected coins",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 1\ninsert 50\ninsert abc\ninsert 200\nrefund\n",
+     "stdout": "rejected 1\nrejected 50\nrejected abc\ncredit 200\nchange 200 200\nstock A1=2 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad commands",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dance\ninsert\ninsert 5 5\nselect\nrefund now\nINSERT 5\n",
+     "stdout": "error: unknown command\nerror: unknown command\nerror: unknown command\nerror: unknown command\nerror: unknown command\nerror: unknown command\nstock A1=2 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "spaces and blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "   insert   25  \n\n\t\ninsert 200\nselect   A2\n",
+     "stdout": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "change coins",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert 200\ninsert 200\ninsert 5\nselect B1\n",
+     "stdout": "credit 200\ncredit 400\ncredit 405\nvend gum\nchange 340 200 100 25 10 5\nstock A1=2 A2=2 B1=1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "stock A1=2 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "refund nothing",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "refund\nrefund\n",
+     "stdout": "change 0\nchange 0\nstock A1=2 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "coin spelling",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "insert -200\ninsert +200\ninsert 0200\ninsert 200.0\ninsert 2e2\nrefund\n",
+     "stdout": "rejected -200\nrejected +200\nrejected 0200\nrejected 200.0\nrejected 2e2\nchange 0\nstock A1=2 A2=2 B1=2\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

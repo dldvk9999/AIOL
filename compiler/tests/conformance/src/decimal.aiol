@@ -1,0 +1,104 @@
+// Decimal: exact decimal arithmetic, the same on every backend.
+use std.json
+
+@derive(Json)
+type Line = {
+  item: Str
+  price: Decimal
+  qty: Int
+}
+
+test "literals keep their decimals" {
+  expect "{19.99d}" == "19.99"
+  expect "{2.50d}" == "2.50"
+  expect "{-0.05d}" == "-0.05"
+  expect "{1_000.5d}" == "1000.5"
+  let zero: Decimal = 0
+  expect "{zero}" == "0"
+  expect 2.5d == 2.50d
+  expect 0.1d + 0.2d == 0.3d
+}
+
+test "add, subtract and multiply are exact" {
+  expect (0.1d + 0.2d).to_str() == "0.3"
+  expect (1.10d + 2.2d).to_str() == "3.30"
+  expect (5d - 7.25d).to_str() == "-2.25"
+  expect (1.5d * 2.25d).to_str() == "3.375"
+  expect (19.99d * 3).to_str() == "59.97"
+  let big = 123456789012345678901234567890d
+  expect (big * big).to_str() == "15241578753238836750495351562536198787501905199875019052100"
+  expect (big + 1d - big).to_str() == "1"
+  expect (-big).to_str() == "-123456789012345678901234567890"
+}
+
+test "division rounds to 20 decimals" {
+  expect (1d / 3d).to_str() == "0.33333333333333333333"
+  expect (2d / 3d).to_str() == "0.66666666666666666667"
+  expect (-2d / 3d).to_str() == "-0.66666666666666666667"
+  expect (10d / 4d).to_str() == "2.5"
+  expect (10.00d / 4d).to_str() == "2.50"
+  expect (100d / 7d).to_str() == "14.28571428571428571429"
+  expect (1d / 3d * 3d).to_str() == "0.99999999999999999999"
+  expect ((1d / 3d) * (1d / 3d)).to_str() == "0.111111111111111111108888888889"
+  expect (0.00d / 5d).to_str() == "0.00"
+  expect (7.5d % 2d).to_str() == "1.5"
+  expect (-7.5d % 2d).to_str() == "-1.5"
+}
+
+test "rounding and formatting" {
+  expect 2.345d.round(2) == 2.35d
+  expect (-2.345d).round(2).to_str() == "-2.35"
+  expect 2.5d.round(0).to_str() == "3"
+  expect 2.5d.round(3).to_str() == "2.500"
+  expect 1.005d.to_fixed(2) == "1.01"
+  expect 0.004d.to_fixed(2) == "0.00"
+  expect 99.995d.to_fixed(2) == "100.00"
+  expect 12d.to_fixed(2) == "12.00"
+}
+
+test "comparisons, conversions and lists" {
+  expect 2.5d < 2.51d
+  expect -1d < 0d
+  expect 10d > 9.99d
+  expect 3.0d >= 3d
+  expect 7.9d.to_int() == 7
+  expect (-7.9d).to_int() == -7
+  expect 0.1d.to_float() == 0.1
+  expect 42.to_decimal() == 42d
+  expect (-3.5d).abs() == 3.5d
+  expect 1.5d.min(1.25d) == 1.25d
+  expect 1.5d.max(1.25d) == 1.5d
+  let prices = [3.10d, 0.99d, 12.5d]
+  expect prices.sum().to_str() == "16.59"
+  expect prices.sorted() == [0.99d, 3.10d, 12.5d]
+  expect prices.max() == 12.5d
+  let empty: List<Decimal> = []
+  expect empty.sum() == 0d
+}
+
+test "parsing" {
+  expect Decimal.parse("19.99") == Ok(19.99d)
+  expect Decimal.parse("-2").map(|d| d.to_str()) == Ok("-2")
+  expect Decimal.parse("1.5e3").map(|d| d.to_str()) == Ok("1500")
+  expect Decimal.parse("1.25E-2").map(|d| d.to_str()) == Ok("0.0125")
+  expect Decimal.parse("+7.0").map(|d| d.to_str()) == Ok("7.0")
+  expect Decimal.parse("1.").is_err()
+  expect Decimal.parse(".5").is_err()
+  expect Decimal.parse("1,5").is_err()
+  expect Decimal.parse("").is_err()
+  expect Decimal.parse("0.1234567890123456789012345678905").map(|d| d.to_str()) == Ok("0.123456789012345678901234567891")
+}
+
+test "json" {
+  let line = Line { item: "tea", price: 3.50d, qty: 2 }
+  let text = json.encode(line)
+  expect text == r"""{"item":"tea","price":3.50,"qty":2}"""
+  let back: Result<Line, json.DecodeError> = json.decode(text)
+  expect back == Ok(line)
+  let from_str: Result<Line, json.DecodeError> = json.decode(r"""{"item":"x","price":"0.10","qty":1}""")
+  expect from_str.map(|l| l.price.to_str()) == Ok("0.10")
+  let from_int: Result<Line, json.DecodeError> = json.decode(r"""{"item":"x","price":12,"qty":1}""")
+  expect from_int.map(|l| l.price.to_str()) == Ok("12")
+  let bad: Result<Line, json.DecodeError> = json.decode(r"""{"item":"x","price":true,"qty":1}""")
+  expect bad.is_err()
+}

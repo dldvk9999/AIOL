@@ -7,9 +7,6 @@ use aiol_diag::{did_you_mean, Diagnostic, Edit, Fix, Span};
 use aiol_syntax::ast::{self, is_pascal, ItemKind, TypeExprKind};
 use std::collections::HashMap;
 
-/// `Decimal` arithmetic is not implemented yet (see the roadmap).
-const DECIMAL_READY: bool = false;
-
 #[derive(Clone, Debug)]
 pub enum ValueItem {
     Fn(FnId),
@@ -318,6 +315,7 @@ impl Sema {
             direct_effects: Vec::new(),
             calls: Vec::new(),
             indirect_calls: false,
+            body_has_errors: false,
             effects: Default::default(),
             may_suspend: false,
             checked: false,
@@ -624,7 +622,7 @@ impl Sema {
                                     }
                                     let ty = self.resolve_type(&f.ty, m, &generics, None);
                                     // Off until `Decimal` arithmetic exists: the advice would lead to E9001.
-                                    if DECIMAL_READY && matches!(ty, Ty::Float) && ["price", "amount", "cost", "total", "balance", "fee"].iter().any(|k| f.name.name.contains(k)) {
+                                    if matches!(ty, Ty::Float) && ["price", "amount", "cost", "total", "balance", "fee"].iter().any(|k| f.name.name.contains(k)) {
                                         self.diags.push(
                                             Diagnostic::warning("W2002", f.ty.span, format!("money-like field `{}` uses Float", f.name.name))
                                                 .fix(Fix::manual("Use `Decimal`", vec![Edit { span: f.ty.span, replacement: "Decimal".into() }])),
@@ -776,6 +774,7 @@ impl Sema {
         let o = match &t {
             Ty::Int => (Owner::Int, "Int".to_string()),
             Ty::Float => (Owner::Float, "Float".into()),
+            Ty::Decimal => (Owner::Decimal, "Decimal".into()),
             Ty::Bool => (Owner::Bool, "Bool".into()),
             Ty::Str => (Owner::Str, "Str".into()),
             Ty::List(_) => (Owner::List, "List".into()),

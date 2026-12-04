@@ -50,7 +50,7 @@ pub fn run(args: List<Str>) -> Result<List<Str>, Failure> uses fs {
     if stock.is_empty() {
       return Ok(["empty"])
     }
-    return Ok(stock.keys().sorted().map(|sku| "{sku} {stock[sku]}"))
+    return Ok(stock.entries().sorted_by(|e| e.0).map(|e| "{e.0} {e.1}"))
   }
   Err(.Usage)
 }

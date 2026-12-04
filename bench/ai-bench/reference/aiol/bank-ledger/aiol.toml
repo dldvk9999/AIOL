@@ -1,0 +1,9 @@
+[package]
+name = "bank_ledger"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env", "fs"]
+
+[targets]
+build = ["linux", "windows"]

@@ -1,0 +1,101 @@
+use std.io
+
+pub type Product = {
+  code: Str
+  name: Str
+  price: Int
+}
+
+const COINS: List<Int> = [200, 100, 25, 10, 5]
+
+pub fn products() -> List<Product> {
+  [
+    Product { code: "A1", name: "cola", price: 150 },
+    Product { code: "A2", name: "chips", price: 120 },
+    Product { code: "B1", name: "gum", price: 65 },
+  ]
+}
+
+/// `change 40 25 10 5`: the amount, then the coins, largest first.
+pub fn change_line(amount: Int) -> Str {
+  var parts = ["change {amount}"]
+  var left = amount
+  for coin in COINS {
+    while left >= coin {
+      parts.push("{coin}")
+      left -= coin
+    }
+  }
+  parts.join(" ")
+}
+
+/// The responses to every command, then the stock line.
+pub fn run(input: Str) -> List<Str> {
+  let items = products()
+  var stock: Map<Str, Int> = [:]
+  for p in items {
+    stock[p.code] = 2
+  }
+  var credit = 0
+  var out: List<Str> = []
+  for line in input.lines() {
+    let words = line.words()
+    if words.is_empty() {
+      continue
+    }
+    let cmd = words[0]
+    if cmd == "insert" and words.len() == 2 {
+      let coin = Int.parse(words[1]).ok() ?? 0
+      if COINS.contains(coin) and words[1] == "{coin}" {
+        credit += coin
+        out.push("credit {credit}")
+      } else {
+        out.push("rejected {words[1]}")
+      }
+    } else if cmd == "select" and words.len() == 2 {
+      let code = words[1]
+      let left = stock[code] ?? 0
+      let product = items.find(|p| p.code == code) else {
+        out.push("unknown {code}")
+        continue
+      }
+      if left == 0 {
+        out.push("sold out {code}")
+      } else if credit < product.price {
+        out.push("need {product.price - credit}")
+      } else {
+        stock[code] = left - 1
+        out.push("vend {product.name}")
+        out.push(change_line(credit - product.price))
+        credit = 0
+      }
+    } else if cmd == "refund" and words.len() == 1 {
+      out.push(change_line(credit))
+      credit = 0
+    } else {
+      out.push("error: unknown command")
+    }
+  }
+  out.push("stock " + items.map(|p| "{p.code}={stock[p.code] ?? 0}").join(" "))
+  out
+}
+
+pub fn main() uses io {
+  for line in run(io.read_all()) {
+    io.print(line)
+  }
+}
+
+test "example" {
+  let out = run("insert 100\ninsert 100\nselect A1\nselect C9\nrefund\n")
+  expect out == ["credit 100", "credit 200", "vend cola", "change 50 25 25", "unknown C9", "change 0", "stock A1=1 A2=2 B1=2"]
+}
+
+test "rejected coins keep the text" {
+  expect run("insert 05\ninsert 3\n  insert   25  \n") == ["rejected 05", "rejected 3", "credit 25", "stock A1=2 A2=2 B1=2"]
+}
+
+test "sold out and need" {
+  let out = run("insert 200\nselect B1\ninsert 200\nselect B1\nselect B1\nselect A2\n")
+  expect out == ["credit 200", "vend gum", "change 135 100 25 10", "credit 200", "vend gum", "change 135 100 25 10", "sold out B1", "need 120", "stock A1=2 A2=2 B1=0"]
+}

@@ -144,6 +144,30 @@ impl<'a> L<'a> {
         self.new_var("t", ty)
     }
 
+    fn ext_call(&mut self, ty: Ty, name: &str, args: Vec<Operand>) -> Operand {
+        self.set_tmp(ty, Rv::CallExt { name: name.into(), args, tds: vec![], awaits: false, async_variant: false })
+    }
+
+    /// Decimal literals are parsed by the runtime (`Decimal_lit`), so both backends share one parser.
+    fn decimal_lit(&mut self, text: String) -> Operand {
+        self.ext_call(Ty::Decimal, "Decimal_lit", vec![Operand::Str(text)])
+    }
+
+    /// `a op b` for numbers, strings and lists; Decimal arithmetic is a runtime call.
+    fn arith(&mut self, op: BinOp, t: &Ty, ty: Ty, a: Operand, b: Operand) -> Operand {
+        if *t == Ty::Decimal {
+            let name = match op {
+                BinOp::Add => "Decimal_add",
+                BinOp::Sub => "Decimal_sub",
+                BinOp::Mul => "Decimal_mul",
+                BinOp::Div => "Decimal_div",
+                _ => "Decimal_rem",
+            };
+            return self.ext_call(ty, name, vec![a, b]);
+        }
+        self.set_tmp(ty, Rv::Bin(bin_kind(op, t), a, b))
+    }
+
     fn set_tmp(&mut self, ty: Ty, rv: Rv) -> Operand {
         let v = self.tmp(ty);
         self.emit(Stmt::Set(v, rv));
@@ -509,15 +533,13 @@ impl<'a> L<'a> {
     fn expr(&mut self, e: &'a Expr) -> Operand {
         let ty = self.ty(e);
         match &e.kind {
-            ExprKind::Int(n) => {
-                if ty == Ty::Float {
-                    Operand::Float(*n as f64)
-                } else {
-                    Operand::Int(*n)
-                }
-            }
+            ExprKind::Int(n) => match ty {
+                Ty::Float => Operand::Float(*n as f64),
+                Ty::Decimal => self.decimal_lit(n.to_string()),
+                _ => Operand::Int(*n),
+            },
             ExprKind::Float(f, _) => Operand::Float(*f),
-            ExprKind::Decimal(s) => Operand::Str(s.clone()),
+            ExprKind::Decimal(s) => self.decimal_lit(s.replace('_', "")),
             ExprKind::Bool(b) => Operand::Bool(*b),
             ExprKind::NoneLit => Operand::None,
             ExprKind::SelfVal => Operand::Var(self.cx.self_var.expect("self")),
@@ -595,6 +617,7 @@ impl<'a> L<'a> {
                 let v = self.expr(expr);
                 match op {
                     UnOp::Not => self.set_tmp(Ty::Bool, Rv::Not(v)),
+                    UnOp::Neg if ty == Ty::Decimal => self.ext_call(ty.clone(), "Decimal_neg", vec![v]),
                     UnOp::Neg => self.set_tmp(ty.clone(), Rv::Neg(v, ty == Ty::Float)),
                 }
             }
@@ -890,8 +913,7 @@ impl<'a> L<'a> {
                 let lt = self.ty(lhs);
                 let a = self.expr(lhs);
                 let b = self.expr(rhs);
-                let k = bin_kind(op, &lt);
-                self.set_tmp(ty, Rv::Bin(k, a, b))
+                self.arith(op, &lt, ty, a, b)
             }
         }
     }
@@ -1000,8 +1022,7 @@ impl<'a> L<'a> {
             Some(b) => {
                 let cur = self.place_read(&p);
                 let v = self.expr(value);
-                let k = bin_kind(b, &tt);
-                self.set_tmp(tt.clone(), Rv::Bin(k, cur, v))
+                self.arith(b, &tt, tt.clone(), cur, v)
             }
         };
         self.place_write(&p, val);
@@ -1056,8 +1077,9 @@ impl<'a> L<'a> {
                 let ok_branch = vec![Stmt::Set(r, Rv::Ok(v.clone()))];
                 let msg = match &self.prog.adts[*adt as usize].kind {
                     AdtKind::Refined { pred: Some(p), .. } => match self.prog.find_expr(*p) {
-                        Some(pe) => format!("invalid {name}: expected {}", (self.src)(pe.span)),
-                        None => format!("invalid {name}"),
+                        // A long rule reads worse than none; the type's doc comment explains it.
+                        Some(pe) if pe.span.len() <= 100 => format!("invalid {name}: expected {}", (self.src)(pe.span)),
+                        _ => format!("invalid {name}"),
                     },
                     _ => format!("invalid {name}"),
                 };

@@ -1,0 +1,167 @@
+use std.io
+use std.env
+use std.fs
+
+const FILE: Str = "ledger.txt"
+
+pub enum Failure {
+  Invalid
+  Insufficient
+}
+
+pub type Done = {
+  balances: Map<Str, Decimal>
+  lines: List<Str>
+}
+
+/// 1 to 20 lowercase ASCII letters or digits.
+pub fn valid_name(s: Str) -> Bool {
+  let n = s.char_count()
+  n >= 1 and n <= 20 and s.chars().all(|c| c.is_ascii_digit() or (c >= "a" and c <= "z"))
+}
+
+/// Positive, digits with an optional `.` and one or two more digits.
+pub fn parse_amount(s: Str) -> Decimal? {
+  let parts = s.split(".")
+  if parts.len() > 2 or not parts.all(|p| p.is_ascii_digit()) {
+    return none
+  }
+  if parts.len() == 2 and parts[1].char_count() > 2 {
+    return none
+  }
+  let d = Decimal.parse(s).ok()?
+  if d == 0 {
+    return none
+  }
+  d
+}
+
+fn line(name: Str, balance: Decimal) -> Str {
+  "{name} {balance.to_fixed(2)}"
+}
+
+/// Run one command against the balances.
+pub fn apply(balances: Map<Str, Decimal>, args: List<Str>) -> Result<Done, Failure> {
+  var bal = balances
+  let cmd = args.get(0) ?? ""
+  let rest = args.skip(1)
+  if (cmd == "deposit" or cmd == "withdraw") and rest.len() == 2 {
+    let amount = parse_amount(rest[1]) else {
+      return Err(.Invalid)
+    }
+    let who = rest[0]
+    if not valid_name(who) {
+      return Err(.Invalid)
+    }
+    let delta = if cmd == "deposit" { amount } else { -amount }
+    let new = (bal[who] ?? 0) + delta
+    if new < 0 {
+      return Err(.Insufficient)
+    }
+    bal[who] = new
+    return Ok(Done { balances: bal, lines: [line(who, new)] })
+  }
+  if cmd == "transfer" and rest.len() == 3 {
+    let amount = parse_amount(rest[2]) else {
+      return Err(.Invalid)
+    }
+    let src = rest[0]
+    let dst = rest[1]
+    if not valid_name(src) or not valid_name(dst) or src == dst {
+      return Err(.Invalid)
+    }
+    let from = bal[src] ?? 0
+    if from < amount {
+      return Err(.Insufficient)
+    }
+    bal[src] = from - amount
+    bal[dst] = (bal[dst] ?? 0) + amount
+    return Ok(Done { balances: bal, lines: [line(src, from - amount), line(dst, bal[dst] ?? 0)] })
+  }
+  if cmd == "balance" and rest.is_empty() {
+    var out: List<Str> = []
+    var total: Decimal = 0
+    for name in bal.keys().sorted() {
+      let b = bal[name] ?? 0
+      total = total + b
+      if b != 0 {
+        out.push(line(name, b))
+      }
+    }
+    out.push("total {total.to_fixed(2)}")
+    return Ok(Done { balances: bal, lines: out })
+  }
+  Err(.Invalid)
+}
+
+/// The file has one `<account> <balance>` line per account.
+pub fn decode(text: Str) -> Map<Str, Decimal> {
+  var bal: Map<Str, Decimal> = [:]
+  for l in text.lines() {
+    let w = l.words()
+    if w.len() == 2 {
+      if let d = Decimal.parse(w[1]).ok() {
+        bal[w[0]] = d
+      }
+    }
+  }
+  bal
+}
+
+pub fn encode(bal: Map<Str, Decimal>) -> Str {
+  bal.entries().map(|e| "{e.0} {e.1}\n").join("")
+}
+
+pub fn main() uses io, env, fs {
+  let stored = if fs.exists(FILE) { fs.read_text(FILE).unwrap_or("") } else { "" }
+  match apply(decode(stored), env.args().skip(1)) {
+    Ok(done) => {
+      if fs.write_text(FILE, encode(done.balances)).is_err() {
+        io.eprint("error: cannot write {FILE}")
+        env.exit(3)
+      }
+      for l in done.lines {
+        io.print(l)
+      }
+    }
+    Err(Invalid) => {
+      io.eprint("error: invalid arguments")
+      env.exit(2)
+    }
+    Err(Insufficient) => {
+      io.eprint("error: insufficient funds")
+      env.exit(1)
+    }
+  }
+}
+
+fn run(steps: List<List<Str>>) -> List<Str> {
+  var bal: Map<Str, Decimal> = [:]
+  var out: List<Str> = []
+  for args in steps {
+    match apply(decode(encode(bal)), args) {
+      Ok(done) => {
+        bal = done.balances
+        out = out + done.lines
+      }
+      Err(Invalid) => out.push("invalid")
+      Err(Insufficient) => out.push("insufficient")
+    }
+  }
+  out
+}
+
+test "example" {
+  let out = run([["deposit", "alice", "10"], ["transfer", "alice", "bob", "2.50"], ["withdraw", "bob", "3"], ["balance"]])
+  expect out == ["alice 10.00", "alice 7.50", "bob 2.50", "insufficient", "alice 7.50", "bob 2.50", "total 10.00"]
+}
+
+test "money is exact" {
+  let out = run([["deposit", "a", "0.30"], ["withdraw", "a", "0.10"], ["withdraw", "a", "0.20"], ["balance"]])
+  expect out == ["a 0.30", "a 0.20", "a 0.00", "total 0.00"]
+}
+
+test "invalid arguments" {
+  let out = run([["deposit", "Alice", "1"], ["deposit", "a", "0"], ["deposit", "a", "1.234"], ["transfer", "a", "a", "1"], ["balance", "x"], []])
+  expect out == ["invalid", "invalid", "invalid", "invalid", "invalid", "invalid"]
+}

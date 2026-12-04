@@ -1,0 +1,98 @@
+use std.io
+use std.env
+
+pub type Item = {
+  name: Str
+  amount: Decimal
+}
+
+/// Digits with an optional `.` and one to four more digits: `12`, `0.5`, `3.9999`.
+pub fn parse_number(s: Str) -> Decimal? {
+  let parts = s.split(".")
+  if parts.len() > 2 or not parts[0].is_ascii_digit() {
+    return none
+  }
+  if parts.len() == 2 and not (parts[1].is_ascii_digit() and parts[1].char_count() <= 4) {
+    return none
+  }
+  Decimal.parse(s).ok()
+}
+
+fn parse_digits(s: Str) -> Int? {
+  if not s.is_ascii_digit() {
+    return none
+  }
+  Int.parse(s).ok()
+}
+
+pub fn parse_item(line: Str) -> Item? {
+  let f = line.split(";").map(|x| x.trim())
+  if f.len() != 4 or f[0].is_empty() {
+    return none
+  }
+  let price = parse_number(f[1])?
+  let qty = parse_digits(f[2])?
+  let discount = parse_digits(f[3])?
+  if qty == 0 or discount > 100 {
+    return none
+  }
+  let amount = price * qty.to_decimal() * (100 - discount).to_decimal() / 100
+  Item { name: f[0], amount: amount.round(2) }
+}
+
+/// The invoice lines, or the 1-based number of the first invalid line.
+pub fn invoice(input: Str, rate: Decimal) -> Result<List<Str>, Int> {
+  var out: List<Str> = []
+  var subtotal: Decimal = 0
+  for (i, line) in input.lines().enumerate() {
+    if line.trim().is_empty() {
+      continue
+    }
+    let item = parse_item(line) else {
+      return Err(i + 1)
+    }
+    subtotal = subtotal + item.amount
+    out.push("{item.name}: {item.amount.to_fixed(2)}")
+  }
+  let tax = (subtotal * rate / 100).round(2)
+  out.push("subtotal: {subtotal.to_fixed(2)}")
+  out.push("tax: {tax.to_fixed(2)}")
+  out.push("total: {(subtotal + tax).to_fixed(2)}")
+  Ok(out)
+}
+
+pub fn main() uses io, env {
+  let rate = parse_number(env.args().get(1) ?? "0") else {
+    io.eprint("error: invalid tax rate")
+    env.exit(2)
+    return
+  }
+  match invoice(io.read_all(), rate) {
+    Ok(lines) => {
+      for l in lines {
+        io.print(l)
+      }
+    }
+    Err(n) => {
+      io.eprint("line {n}: invalid")
+      env.exit(1)
+    }
+  }
+}
+
+test "example" {
+  expect invoice("Tea; 3.50; 2; 0\nMug ;12;1;25\n", 10) == Ok(["Tea: 7.00", "Mug: 9.00", "subtotal: 16.00", "tax: 1.60", "total: 17.60"])
+}
+
+test "halves round away from zero" {
+  expect parse_item("a;0.125;1;0") == Item { name: "a", amount: 0.13d }
+  expect parse_item("a;1.005;1;0") == Item { name: "a", amount: 1.01d }
+}
+
+test "invalid lines" {
+  expect invoice("a;1;1;0\n\nb;1;0;0", 0) == Err(3)
+  expect parse_item("a;1.23456;1;0") == none
+  expect parse_item("a;-1;1;0") == none
+  expect parse_item("a;1;1;101") == none
+  expect parse_item(" ;1;1;0") == none
+}

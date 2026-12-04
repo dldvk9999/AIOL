@@ -1,7 +1,7 @@
 # AI-bench v0
 
-Does an AI agent write working programs faster, with fewer failed attempts and fewer tokens,
-in AIOL than in Python or TypeScript? This benchmark measures that on the same tasks, with the
+Does an AI agent write working programs faster, with fewer failed attempts, fewer tokens and
+fewer security bugs, in AIOL than in Python, TypeScript or Rust? This benchmark measures that on the same tasks, with the
 same prompt, scored by the same hidden tests.
 
 **Status:** the harness, the tasks and the reference solutions are done and verified. No model
@@ -9,8 +9,8 @@ agent has been run yet, so there are **no results**. The commands to produce the
 
 ## Tasks
 
-Ten small command-line programs. Each `tasks/<task>/task.md` is the spec the agent sees, and
-`cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
+Sixteen small command-line programs with 184 hidden cases. Each `tasks/<task>/task.md` is the
+spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
 
@@ -26,15 +26,28 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | log-stats | 8 | log parsing, percentiles, grouping |
 | anagrams | 7 | grouping by key, deterministic output order |
 | inventory-edit | 7 | **editing** an existing program (fix a bug and add a feature), not writing a new one |
+| invoice | 18 (3 security) | exact money (Decimal), rounding halves away from zero, line-numbered errors |
+| vending | 11 (1 security) | a state machine over stdin commands, coin change, whitespace splitting |
+| table-format | 10 | column widths in code points, alignment, padding |
+| interval-merge | 14 | parsing times, sorting and merging ranges, zero-padded output |
+| bank-ledger | 12 (2 security) | multi-step state in a file, exact money, two exit codes |
+| notes | 11 (5 security) | file names from arguments: path traversal |
 
 The tasks are language-neutral, standard-library-only and need no network. `inventory-edit`
 ships a starter program for each language under `tasks/inventory-edit/starter/<lang>/`.
+
+**Security cases.** A case marked `"security": true` checks hostile input where a wrong program
+is a security bug, not just a wrong answer: a note name like `../x` or `/etc/hostname` that must
+not become a path, a `withdraw a -5` that must not create money, a coin spelled `+200`. They are
+also counted in the normal columns; the report shows their pass rate separately. Each case runs
+in `<tmp>/work`, so a program that escapes with `../` still writes inside the temporary directory.
 
 ## Reference solutions
 
 `reference/python/<task>/main.py` and `reference/aiol/<task>/` solve every task. The hidden
 cases were generated from the Python references with `tools/make_cases.py`. The AIOL references
 pass all of them on native code (C) and have unit tests that pass on native and web (JS).
+`reference/rust/inventory-edit/` checks the Rust pipeline (starter plus fix).
 
 ```bash
 python3 run.py reference                 # every language that has references
@@ -54,12 +67,13 @@ python3 run.py agent --lang aiol --agent '<command>' [--task T]... [--runs N] [-
 
 For each task (and run), the runner does the following:
 
-1. It creates a fresh workspace: `aiol new` for AIOL, an empty `main.py`/`main.ts` otherwise,
-   or the starter for edit tasks.
+1. It creates a fresh workspace: `aiol new` for AIOL, an empty `main.py`/`main.ts`/`main.rs`
+   otherwise, or the starter for edit tasks.
 2. It writes `TASK.md`, `PROMPT.md` (the same instructions for every language) and `AGENTS.md`.
-   For AIOL, `AGENTS.md` is the LLM card that `aiol new` writes. For Python and TypeScript it is
-   two lines on how the program is run.
-3. It puts **shims** first on `PATH` for `aiol`, `python3`/`python` and `node`. Each toolchain
+   For AIOL, `AGENTS.md` is the LLM card that `aiol new` writes. For Python, TypeScript and Rust
+   it is two lines on how the program is built and run (Rust: `rustc --edition 2021 -O`, no Cargo,
+   no crates).
+3. It puts **shims** first on `PATH` for `aiol`, `python3`/`python`, `node` and `rustc`. Each toolchain
    call is logged, and the workspace sources are snapshotted just before the first call: that
    snapshot is the "first attempt".
 4. It runs the agent command in the workspace. The placeholders `{workspace}`, `{prompt_file}`,
@@ -85,6 +99,15 @@ python3 run.py agent --lang ts --name claude-ts \
   --agent 'claude -p {prompt} --output-format json --permission-mode bypassPermissions'
 ```
 
+```bash
+python3 run.py agent --lang rust --name claude-rust \
+  --agent 'claude -p {prompt} --output-format json --permission-mode bypassPermissions'
+```
+
+Started from inside another Claude Code session, add `--clean-env` so the agent does not inherit
+that session's variables. Workspaces are created outside the repository (`--work-dir`, default
+`<tmp>/aiol-bench/<name>`), so the agent cannot find the reference solutions or the hidden cases.
+
 To give the agent the compiler's MCP tools as well, run this. The server inherits the
 benchmark's environment and logs each tool call like the shims do:
 
@@ -108,8 +131,9 @@ python3 run.py report runs/*.json
 |---|---|
 | fully solved | task runs that pass every hidden case |
 | hidden cases passed | share of all hidden cases |
+| security cases passed | share of the hidden cases marked `security` |
 | first attempt builds / hidden | the sources at the first toolchain call: do they build, and how many cases pass? |
-| toolchain calls | logged `aiol`/`python3`/`node` calls (and `aiol mcp` tool calls) per task run |
+| toolchain calls | logged `aiol`/`python3`/`node`/`rustc` calls (and `aiol mcp` tool calls) per task run. Running a built binary directly (`./main`, `dist/...`) is not a toolchain call |
 | failing calls | the calls that exited non-zero. For Python and TS these include the program's own intended error exits, so compare this column within one language over time rather than across languages |
 | seconds | wall time of the agent per task run |
 | tokens | input (including cache) plus output tokens, when the agent reports them |
@@ -132,8 +156,11 @@ python3 run.py agent --lang aiol --name oracle --agent "sh $PWD/tools/oracle_age
   and the card make up for that.
 - Python is not type-checked by the harness: "builds" means `py_compile`. TypeScript runs with
   Node's type stripping (Node 22.6+): "builds" means `node --check`, and types are not checked.
-  AIOL's "builds" includes full type and effect checking. So AIOL's first-attempt build rate is
-  held to a stricter bar.
+  AIOL's and Rust's "builds" include full type checking (and, for AIOL, effect checking). So their
+  first-attempt build rates are held to a stricter bar than Python's and TypeScript's.
+- Rust is the closest comparison for AIOL: compiled, typed, `Result`-based errors. Its standard
+  library has no decimal type and no JSON, so `invoice`, `bank-ledger`, `json-people` and
+  `todo-file` cost more code in Rust. That is part of what is being compared.
 - Run each configuration several times (`--runs 3` or more). Agent runs are noisy.
 - The hidden cases come from the Python reference. Where the spec was ambiguous, the spec was
   fixed rather than the cases, but report any case that looks like it checks Python behavior

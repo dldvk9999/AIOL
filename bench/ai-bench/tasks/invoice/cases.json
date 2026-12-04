@@ -1,0 +1,226 @@
+{
+ "task": "invoice",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "10"
+     ],
+     "stdin": "Tea; 3.50; 2; 0\nMug ;12;1;25\n",
+     "stdout": "Tea: 7.00\nMug: 9.00\nsubtotal: 16.00\ntax: 1.60\ntotal: 17.60\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no tax argument",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "Pen;1.20;3;0\n",
+     "stdout": "Pen: 3.60\nsubtotal: 3.60\ntax: 0.00\ntotal: 3.60\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "half cent rounds up",
+   "steps": [
+    {
+     "args": [
+      "0"
+     ],
+     "stdin": "a;0.125;1;0\nb;1.005;1;0\nc;2.675;1;0\nd;0.0049;1;0\n",
+     "stdout": "a: 0.13\nb: 1.01\nc: 2.68\nd: 0.00\nsubtotal: 3.82\ntax: 0.00\ntotal: 3.82\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "discounts",
+   "steps": [
+    {
+     "args": [
+      "7.25"
+     ],
+     "stdin": "Shirt;19.99;3;15\nHat;25;2;100\nSocks;4.9999;7;33\n",
+     "stdout": "Shirt: 50.97\nHat: 0.00\nSocks: 23.45\nsubtotal: 74.42\ntax: 5.40\ntotal: 79.82\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "tax rounding",
+   "steps": [
+    {
+     "args": [
+      "8.875"
+     ],
+     "stdin": "Book;10.10;1;0\nLamp;33.33;3;10\n",
+     "stdout": "Book: 10.10\nLamp: 89.99\nsubtotal: 100.09\ntax: 8.88\ntotal: 108.97\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "blank lines count",
+   "steps": [
+    {
+     "args": [
+      "5"
+     ],
+     "stdin": "\nA;1;1;0\n   \nB;2;2;50\n",
+     "stdout": "A: 1.00\nB: 2.00\nsubtotal: 3.00\ntax: 0.15\ntotal: 3.15\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [
+      "10"
+     ],
+     "stdin": "",
+     "stdout": "subtotal: 0.00\ntax: 0.00\ntotal: 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "too many decimals",
+   "steps": [
+    {
+     "args": [
+      "10"
+     ],
+     "stdin": "A;1.23456;1;0\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "zero quantity",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;1;0;0\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "discount over 100",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;1;1;101\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "missing field",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;1;1\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty description",
+   "steps": [
+    {
+     "args": [],
+     "stdin": " ;1;1;0\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad tax",
+   "steps": [
+    {
+     "args": [
+      "ten"
+     ],
+     "stdin": "A;1;1;0\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "negative tax",
+   "steps": [
+    {
+     "args": [
+      "-5"
+     ],
+     "stdin": "A;1;1;0\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "negative price",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;2;1;0\nB;-1;1;0\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "negative quantity",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;2;-3;0\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "negative discount",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A;10;1;-50\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "steps": [
+    {
+     "args": [
+      "20"
+     ],
+     "stdin": "A;0.10;3;0\r\nB;0.20;1;0\r\n",
+     "stdout": "A: 0.30\nB: 0.20\nsubtotal: 0.50\ntax: 0.10\ntotal: 0.60\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 // Strings, numbers, formatting and JSON.
 use std.json
+use std.fs.{RelPath}
 
 @derive(Json)
 type Item = {
@@ -163,4 +164,70 @@ test "property: sorted keeps length" for (xs: List<Str>) {
 test "property: json round trip" for (it: Item) {
   let back: Result<Item, json.DecodeError> = json.decode(json.encode(it))
   expect back == Ok(it)
+}
+
+test "fixed decimals and character classes" {
+  expect 12.5.to_fixed(2) == "12.50"
+  expect 2.0.to_fixed(0) == "2"
+  expect (0.1 + 0.2).to_fixed(2) == "0.30"
+  expect 1.005.to_fixed(2) == "1.00"
+  expect (-3.14159).to_fixed(3) == "-3.142"
+  expect 1234567.891.to_fixed(1) == "1234567.9"
+  expect "0123".is_ascii_digit()
+  expect not "12a".is_ascii_digit()
+  expect not "".is_ascii_digit()
+  expect not "١".is_ascii_digit()
+  expect "abcXYZ".is_ascii_letter()
+  expect not "ab1".is_ascii_letter()
+  expect not "é".is_ascii_letter()
+}
+
+test "words and padding" {
+  expect " a  b\tc \n".words() == ["a", "b", "c"]
+  expect "".words() == []
+  expect "   ".words() == []
+  expect "7".pad_start(3, "0") == "007"
+  expect "-5".pad_start(4, " ") == "  -5"
+  expect "long".pad_start(2, "*") == "long"
+  expect "ab".pad_end(4, ".") == "ab.."
+  expect "é".pad_end(3, "-") == "é--"
+  expect "x".pad_start(3, "→") == "→→x"
+  expect "x".pad_start(-1, " ") == "x"
+  expect "-12".strip_prefix("-") == "12"
+  expect "12".strip_prefix("-") == none
+  expect "é-x".strip_prefix("é") == "-x"
+  expect "file.txt".strip_suffix(".txt") == "file"
+  expect "file".strip_suffix(".txt") == none
+  expect "".strip_prefix("") == ""
+}
+
+fn shout(s: Str) -> Str {
+  s.to_upper()
+}
+
+fn under(dir: Str, name: Str) -> Result<RelPath, ValidationError> {
+  (RelPath.parse(dir)?).join(name)
+}
+
+test "validated values read as their base type" {
+  if let e = Email.parse("kim@x.org").ok() {
+    expect e.char_count() == 9
+    expect e.ends_with(".org")
+    expect shout(e) == "KIM@X.ORG"
+  } else {
+    expect false
+  }
+}
+
+test "relative paths stay inside" {
+  expect "{under("notes", "a.txt")}" == "Ok(\"notes/a.txt\")"
+  expect under("notes", "sub/b").is_ok()
+  expect under("notes", "../x").is_err()
+  expect under("notes", "a/../../x").is_err()
+  expect under("notes", "/etc/passwd").is_err()
+  expect under("notes", "").is_err()
+  expect under("notes", "./a").is_err()
+  expect under("notes", "a\\..\\b").is_err()
+  expect under("notes", "c:x").is_err()
+  expect under("..", "a").is_err()
 }

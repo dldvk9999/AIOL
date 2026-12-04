@@ -1,0 +1,62 @@
+use std.io
+
+/// An optional `-`, digits, and optionally `.` followed by digits.
+pub fn is_number(s: Str) -> Bool {
+  let body = s.strip_prefix("-") ?? s
+  let parts = body.split(".")
+  parts.len() <= 2 and parts.all(|p| p.is_ascii_digit())
+}
+
+/// The aligned table, one string per output line.
+pub fn table(input: Str) -> List<Str> {
+  let rows = input.lines().filter(|l| not l.is_empty()).map(|l| l.split("\t"))
+  if rows.is_empty() {
+    return []
+  }
+  let n = rows.map(|r| r.len()).max() ?? 0
+  var width: List<Int> = []
+  var numeric: List<Bool> = []
+  for c in 0..n {
+    let cells = rows.map(|r| r.get(c) ?? "")
+    width.push(cells.map(|x| x.char_count()).max() ?? 0)
+    let body = cells.skip(1).filter(|x| not x.is_empty())
+    numeric.push(not body.is_empty() and body.all(|x| is_number(x)))
+  }
+  let fmt = |r: List<Str>| -> Str {
+    var cells: List<Str> = []
+    for c in 0..n {
+      let cell = r.get(c) ?? ""
+      cells.push(if numeric[c] { cell.pad_start(width[c], " ") } else { cell.pad_end(width[c], " ") })
+    }
+    cells.join(" | ").trim_end()
+  }
+  var out = [fmt(rows[0]), width.map(|w| "-".repeat(w)).join("-+-")]
+  for r in rows.skip(1) {
+    out.push(fmt(r))
+  }
+  out
+}
+
+pub fn main() uses io {
+  for line in table(io.read_all()) {
+    io.print(line)
+  }
+}
+
+test "example" {
+  expect table("name\tqty\tnote\napple\t3\tred\nkiwi\t12\n") == ["name  | qty | note", "------+-----+-----", "apple |   3 | red", "kiwi  |  12 |"]
+}
+
+test "numbers" {
+  expect is_number("-1.5")
+  expect is_number("007")
+  expect not is_number("1.")
+  expect not is_number("-")
+  expect not is_number("+1")
+  expect not is_number("1e3")
+}
+
+test "empty input" {
+  expect table("") == []
+  expect table("\n\r\n") == []
+}

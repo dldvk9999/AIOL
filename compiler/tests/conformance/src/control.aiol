@@ -159,3 +159,33 @@ test "results helpers" {
 fn none_or(x: Int) -> Int? {
   if x > 0 { x } else { none }
 }
+
+test "while let drains a stack" {
+  var stack = [1, 2, 3]
+  var seen: List<Int> = []
+  while let Some(top) = stack.pop() {
+    if top == 2 {
+      continue
+    }
+    seen.push(top)
+  }
+  expect seen == [3, 1]
+  expect stack.is_empty()
+}
+
+enum Turn {
+  Left
+  Right
+}
+
+fn turn_for(n: Int) -> Turn {
+  if n > 0 {
+    return .Right
+  }
+  .Left
+}
+
+test "a leading-dot line after a block is a new expression" {
+  expect turn_for(1) == .Right
+  expect turn_for(0) == .Left
+}

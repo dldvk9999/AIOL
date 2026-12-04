@@ -18,6 +18,11 @@ case $lang in
     python3 main.py
     cp "$bench/reference/python/$task/main.py" main.py
     python3 main.py < /dev/null ;;
+  rust)
+    printf 'fn main() {\n    let x: i64 = "not an int";\n}\n' > main.rs
+    rustc --edition 2021 -o main main.rs
+    cp "$bench/reference/rust/$task/main.rs" main.rs
+    rustc --edition 2021 -O -o main main.rs ;;
   *)
     echo "no oracle for $lang" >&2
     exit 1 ;;

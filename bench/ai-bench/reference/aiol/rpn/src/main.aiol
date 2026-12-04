@@ -2,7 +2,7 @@ use std.io
 use std.env
 
 fn is_int(t: Str) -> Bool {
-  let digits = if t.starts_with("-") { t.slice(1, t.char_count()) } else { t }
+  let digits = t.strip_prefix("-") ?? t
   digits.is_ascii_digit()
 }
 
