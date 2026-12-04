@@ -1,0 +1,10 @@
+// 가장 작은 AIOL 프로그램.
+// aiol build --target linux   → dist/linux/hello
+// aiol build --target windows → dist/windows/hello.exe
+// aiol build --target web     → dist/web/ (브라우저 콘솔에 출력)
+
+use std.io
+
+pub fn main() uses io {
+  io.print("Hello, AIOL!")
+}

@@ -1,0 +1,54 @@
+// 할 일 앱. 같은 코드가 웹·Windows·Linux·Android·iOS에서 돈다.
+// aiol run --target web          → 개발 서버 + 핫 리로드
+// aiol build --target android    → dist/android/todo.apk
+
+use std.ui.{Column, Row, Text, TextField, Button, Checkbox, SegmentedControl, Spacer}
+use app.model
+use app.model.{Todo, Filter}
+
+pub view Main() uses storage {
+  state todos: List<Todo> = model.load_todos()
+  state draft = ""
+  state filter = Filter.All
+
+  let shown = model.visible(todos, filter)
+  let remaining = model.visible(todos, .Active).len()
+
+  Column(gap: 12, padding: 16) {
+    Text("할 일", style: .title)
+
+    Row(gap: 8) {
+      TextField(bind draft, placeholder: "무엇을 할까요?", on_submit: || add())
+      Button("추가", on_click: || add())
+    }
+
+    SegmentedControl(bind filter, options: [
+      (Filter.All, "전체"),
+      (Filter.Active, "진행 중"),
+      (Filter.Done, "완료"),
+    ])
+
+    for todo in shown key todo.id {
+      Row(gap: 8) {
+        Checkbox(checked: todo.done, on_change: |_| toggle(todo.id))
+        Text(todo.title, strike: todo.done)
+      }
+    }
+
+    Spacer()
+    Text("남은 일 {remaining}개", style: .caption)
+  }
+
+  fn add() {
+    let title = draft.trim()
+    if title.is_empty() { return }
+    todos.push(Todo { id: model.next_id(todos), title })
+    draft = ""
+    model.save_todos(todos)
+  }
+
+  fn toggle(id: Int) {
+    todos = model.toggle(todos, id)
+    model.save_todos(todos)
+  }
+}

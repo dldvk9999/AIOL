@@ -1,0 +1,14 @@
+// 사용법: weather [도시]
+// aiol build --target linux   → dist/linux/weather
+// aiol build --target windows → dist/windows/weather.exe
+
+use std.io
+use std.env
+use app.weather
+
+pub fn main() -> Result<(), weather.FetchError> uses io, env, net {
+  let city = env.args().get(1) ?? "Seoul"
+  let w = weather.fetch(city)?
+  io.print(weather.describe(city, w))
+  Ok(())
+}

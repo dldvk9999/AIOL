@@ -1,0 +1,56 @@
+// 모듈 app.model — UI와 무관한 순수 로직 + 저장소 접근
+
+use std.storage
+
+@derive(Json)
+pub type Todo = {
+  id: Int
+  title: Str
+  done: Bool = false
+}
+
+pub enum Filter { All, Active, Done }
+
+const STORAGE_KEY: Str = "todos"
+
+/// 필터에 맞는 항목만 남긴다.
+pub fn visible(items: List<Todo>, filter: Filter) -> List<Todo> {
+  match filter {
+    All => items
+    Active => items.filter(|t| not t.done)
+    Done => items.filter(|t| t.done)
+  }
+}
+
+/// 다음에 쓸 id (가장 큰 id + 1).
+pub fn next_id(items: List<Todo>) -> Int {
+  (items.map(|t| t.id).max() ?? 0) + 1
+}
+
+/// id가 같은 항목의 완료 상태를 뒤집는다.
+pub fn toggle(items: List<Todo>, id: Int) -> List<Todo> {
+  items.map(|t| if t.id == id { Todo { ...t, done: not t.done } } else { t })
+}
+
+pub fn load_todos() -> List<Todo> uses storage {
+  storage.load(STORAGE_KEY) ?? []
+}
+
+pub fn save_todos(items: List<Todo>) uses storage {
+  storage.save(STORAGE_KEY, items)
+}
+
+test "visible은 필터별로 항목을 거른다" {
+  let items = [Todo { id: 1, title: "a" }, Todo { id: 2, title: "b", done: true }]
+  expect visible(items, .All).len() == 2
+  expect visible(items, .Active).len() == 1
+  expect visible(items, .Done).len() == 1
+}
+
+test "next_id는 빈 목록에서 1을 준다" {
+  expect next_id([]) == 1
+}
+
+test "toggle을 두 번 하면 원래대로" for (items: List<Todo>, id: Int) {
+  expect toggle(toggle(items, id), id) == items
+}

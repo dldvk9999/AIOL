@@ -1,0 +1,12 @@
+[package]
+name = "weather"
+version = "0.1.0"
+edition = "2026"
+
+# 이 앱과 의존성이 쓸 수 있는 효과의 상한선.
+# 여기 없는 효과(fs, proc 등)를 코드에서 쓰면 컴파일 에러.
+[capabilities]
+allow = ["io", "env", "net"]
+
+[targets]
+build = ["linux", "windows"]

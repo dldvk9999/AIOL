@@ -1,0 +1,51 @@
+// 모듈 app.weather — 날씨 API 클라이언트 (순수 로직 + net 효과)
+
+use std.http
+use std.json
+
+/// 날씨 API 응답.
+@derive(Json)
+pub type Weather = {
+  temp_c: Float
+  summary: Str
+}
+
+pub enum FetchError {
+  Network(http.Error)
+  Status(code: Int)
+  Decode(json.DecodeError)
+}
+
+/// 도시 이름으로 현재 날씨를 가져온다.
+/// city는 url 리터럴이 자동으로 퍼센트 인코딩하므로 인젝션 걱정이 없다.
+pub fn fetch(city: Str) -> Result<Weather, FetchError> uses net {
+  let res = http.get(url"https://api.example.com/v1/weather?city={city}")
+    .map_err(|e| FetchError.Network(e))?
+  if res.status != 200 {
+    return Err(.Status(code: res.status))
+  }
+  json.decode(res.body).map_err(|e| FetchError.Decode(e))
+}
+
+/// 사람이 읽을 한 줄 요약.
+pub fn describe(city: Str, w: Weather) -> Str {
+  "{city}: {w.temp_c}°C, {w.summary}"
+}
+
+test "describe는 도시·기온·요약을 한 줄로 만든다" {
+  let w = Weather { temp_c: 21.5, summary: "맑음" }
+  expect describe("서울", w) == "서울: 21.5°C, 맑음"
+}
+
+test "fetch는 200 응답을 Weather로 디코딩한다" {
+  with net = FakeNet.respond(200, r"""{"temp_c": 21.5, "summary": "맑음"}""") {
+    let w = fetch("Seoul")?
+    expect w.temp_c == 21.5
+  }
+}
+
+test "fetch는 200이 아닌 응답을 Status 에러로 바꾼다" {
+  with net = FakeNet.respond(503, "") {
+    expect fetch("Seoul") is Err(FetchError.Status(code: 503))
+  }
+}

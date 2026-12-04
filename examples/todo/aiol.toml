@@ -1,0 +1,17 @@
+[package]
+name = "todo"
+version = "0.1.0"
+edition = "2026"
+
+[app]
+id = "dev.aiol.examples.todo"
+display_name = "할 일"
+icon = "assets/icon.png"
+
+# GUI 앱이지만 네트워크·파일시스템은 쓰지 않는다.
+[capabilities]
+allow = ["ui", "storage"]
+
+# 같은 코드를 다섯 플랫폼으로.
+[targets]
+build = ["web", "windows", "linux", "android", "ios"]
