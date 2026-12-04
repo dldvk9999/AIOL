@@ -1,0 +1,9 @@
+[package]
+name = "conformance"
+version = "0.1.0"
+edition = "2026"
+
+# Language conformance tests: `aiol test` (native C backend) and
+# `aiol test --target web` (JavaScript backend) must both pass.
+[capabilities]
+allow = ["io"]

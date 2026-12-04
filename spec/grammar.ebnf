@@ -1,0 +1,247 @@
+(* ============================================================================
+   AIOL grammar — edition 2026 (Phase 1)
+
+   Notation: ISO-style EBNF.
+     { x }   zero or more        [ x ]   optional
+     ( x )   grouping            "x"     terminal
+   NL = newline token (see "Newlines" below).
+   ============================================================================ *)
+
+
+(* ---------------------------------------------------------------------------
+   1. Lexical structure
+   --------------------------------------------------------------------------- *)
+
+(* Hard keywords — never usable as identifiers (except as field names, 1.4) *)
+(*  use pub fn let var const type enum interface impl
+    if else match for in while loop break continue return
+    and or not is as self Self true false none mut
+    expect with view scope spawn actor extern                                 *)
+
+(* Contextual keywords — ordinary identifiers except in the positions below:
+    uses requires ensures   after a function signature
+    where                   after a type alias
+    test                    at item start, followed by a string literal
+    state task              at statement start inside a view body
+    key                     after the iterable of a `for` inside a view body
+    bind                    at the start of a call argument
+    any                     at the start of a type
+    remote                  reserved (Phase 6)                                 *)
+
+IDENT        = ( letter | "_" ) { letter | digit | "_" } ;
+INT          = digit { digit | "_" }
+             | "0x" hexdigit { hexdigit | "_" }
+             | "0b" ( "0" | "1" ) { "0" | "1" | "_" } ;
+FLOAT        = digit { digit | "_" } "." digit { digit | "_" } [ exponent ]
+             | digit { digit | "_" } exponent ;
+exponent     = ( "e" | "E" ) [ "+" | "-" ] digit { digit } ;
+DECIMAL      = ( INT | FLOAT ) "d" ;                  (* 19.99d *)
+
+STRING       = '"' { str_char | escape | interp } '"'
+             | '"""' { any_char | escape | interp } '"""' ;
+RAW_STRING   = "r" '"' { any_char_except_quote } '"'
+             | "r" '"""' { any_char } '"""' ;
+TAGGED       = IDENT STRING ;                          (* url"..." sql"..." — no space between *)
+interp       = "{" expr "}" ;
+escape       = "\" ( "n" | "t" | "r" | "0" | "\" | '"' | "{" | "}" | "u{" hexdigit { hexdigit } "}" ) ;
+
+(* Comments:  "//" to end of line.   "///" doc comment, attaches to the next item.
+   Triple-quoted strings: a newline right after the opening quotes is dropped,
+   the last line is dropped if it holds only whitespace, and the common leading
+   indentation of the remaining lines is removed.                             *)
+
+
+(* ---------------------------------------------------------------------------
+   1.1 Newlines (decision for open question Q1)
+   ---------------------------------------------------------------------------
+   * Newlines are significant only at brace depth: inside "(" ")" and "[" "]"
+     the lexer drops them. Inside "{" "}" (and at top level) it emits NL.
+     Consecutive newlines collapse into one NL.
+   * A statement ends at NL, "}" or EOF.
+   * An expression continues onto the next line when
+       - the line ends with a binary operator, ",", ".", "->", "=", "=>", "|"
+         (the parser skips NL after consuming such a token), or
+       - the next line starts with ".", "?.", "and", "or", "??" or "else".
+   * Signatures may wrap before "->", "uses", "requires", "ensures" and "{".
+   --------------------------------------------------------------------------- *)
+
+
+(* ---------------------------------------------------------------------------
+   2. Files and items
+   --------------------------------------------------------------------------- *)
+
+file          = { NL } { item ( NL | EOF ) { NL } } EOF ;
+
+item          = { doc_comment } { attribute { NL } }
+                ( use_decl
+                | [ "pub" ] fn_decl
+                | [ "pub" ] type_decl
+                | [ "pub" ] enum_decl
+                | [ "pub" ] interface_decl
+                | impl_decl
+                | [ "pub" ] const_decl
+                | [ "pub" ] view_decl
+                | [ "pub" ] actor_decl
+                | [ "pub" ] extern_decl
+                | test_decl ) ;
+
+attribute     = "@" IDENT [ "(" [ attr_arg { "," attr_arg } [ "," ] ] ")" ] ;
+attr_arg      = IDENT | STRING ;
+
+use_decl      = "use" path [ "." "{" IDENT { "," IDENT } [ "," ] "}" ] ;
+path          = IDENT { "." IDENT } ;
+
+const_decl    = "const" IDENT ":" type "=" expr ;
+
+type_decl     = "type" IDENT [ generic_params ] "=" ( record_body | type )
+                [ "where" expr ] ;
+record_body   = "{" { NL } [ field_decl { sep field_decl } [ sep ] ] "}" ;
+field_decl    = name ":" type [ "=" expr ] ;
+sep           = ( "," { NL } ) | ( NL { NL } ) ;
+
+enum_decl     = "enum" IDENT [ generic_params ] "{" { NL }
+                [ variant { sep variant } [ sep ] ] "}" ;
+variant       = IDENT [ "(" [ variant_field { "," variant_field } [ "," ] ] ")" ] ;
+variant_field = [ name ":" ] type ;
+
+interface_decl = "interface" IDENT [ generic_params ] "{" { NL }
+                 { fn_sig [ block ] { NL } } "}" ;
+
+impl_decl     = "impl" [ generic_params ] ( type | path "for" type ) "{" { NL }
+                { { attribute { NL } } [ "pub" ] ( fn_decl | extern_decl ) { NL } } "}" ;
+
+fn_decl       = fn_sig block ;
+fn_sig        = "fn" IDENT [ generic_params ] "(" [ param { "," param } [ "," ] ] ")"
+                [ "->" type ] [ "uses" effect { "," effect } ]
+                { "requires" expr | "ensures" lambda } ;
+param         = [ "mut" ] ( "self" | IDENT ":" type [ "=" expr ] ) ;
+generic_params = "<" generic_param { "," generic_param } [ "," ] ">" ;
+generic_param = IDENT [ ":" path { "+" path } ] ;
+effect        = IDENT { "." IDENT } ;
+
+view_decl     = "view" IDENT "(" [ param { "," param } [ "," ] ] ")"
+                [ "uses" effect { "," effect } ] block ;
+
+actor_decl    = "actor" IDENT "{" { NL }
+                { ( "var" IDENT ":" type "=" expr | [ "pub" ] fn_decl ) { NL } } "}" ;
+
+extern_decl   = "extern" STRING fn_sig ;               (* "c" | "js" | "aiol" (std only) *)
+
+test_decl     = "test" STRING [ "for" "(" param { "," param } [ "," ] ")" ] block ;
+
+
+(* ---------------------------------------------------------------------------
+   3. Types
+   --------------------------------------------------------------------------- *)
+
+type          = opt_type { "|" opt_type } ;            (* union: Phase 1 only as an error type *)
+opt_type      = base_type { "?" } ;
+base_type     = path [ "<" type { "," type } [ "," ] ">" ]
+                | "(" [ type { "," type } [ "," ] ] ")"            (* unit / tuple *)
+                | "fn" "(" [ type { "," type } ] ")" [ "->" type ]
+                | "any" path ;
+
+
+(* ---------------------------------------------------------------------------
+   4. Statements
+   --------------------------------------------------------------------------- *)
+
+block         = "{" { NL } { stmt ( NL | ";" ) { NL } } [ stmt ] "}" ;
+
+stmt          = let_stmt | var_stmt | return_stmt | "break" | "continue"
+                | for_stmt | while_stmt | loop_stmt | with_stmt | expect_stmt
+                | fn_decl                                (* nested fn, views only in Phase 3 *)
+                | state_decl | task_stmt                 (* views only *)
+                | assign_or_expr ;
+
+let_stmt      = "let" let_pattern [ ":" type ] "=" expr [ "else" block ] ;
+let_pattern   = IDENT | "_" | "(" let_pattern { "," let_pattern } [ "," ] ")" ;
+var_stmt      = "var" IDENT [ ":" type ] "=" expr ;
+return_stmt   = "return" [ expr ] ;
+for_stmt      = "for" let_pattern "in" expr_ns [ "key" expr_ns ] block ;
+while_stmt    = "while" expr_ns block ;
+loop_stmt     = "loop" block ;
+with_stmt     = "with" IDENT "=" expr_ns block ;
+expect_stmt   = "expect" expr ;
+state_decl    = "state" IDENT [ ":" type ] "=" expr ;
+task_stmt     = "task" [ "(" [ expr { "," expr } ] ")" ] block ;
+
+assign_or_expr = expr [ assign_op expr ] ;
+assign_op     = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+(* The left side of an assignment must be a place: IDENT { "." name | "[" expr "]" } *)
+
+
+(* ---------------------------------------------------------------------------
+   5. Expressions   (lowest → highest precedence)
+   ---------------------------------------------------------------------------
+   expr_ns ("no struct") is `expr` in a position followed by a block
+   (if / while / for / match / with heads). In expr_ns a record literal
+   `Name { ... }` and a trailing block after a call are not recognised;
+   wrap the expression in parentheses to use them there.                     *)
+
+expr          = or_expr ;
+or_expr       = and_expr { "or" and_expr } ;
+and_expr      = not_expr { "and" not_expr } ;
+not_expr      = "not" not_expr | cmp_expr ;
+cmp_expr      = coalesce [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) coalesce
+                         | "is" pattern ] ;                       (* non-associative *)
+coalesce      = range_expr [ "??" coalesce ] ;                    (* right-associative *)
+range_expr    = add_expr [ ( ".." | "..=" ) add_expr ] ;
+add_expr      = mul_expr { ( "+" | "-" ) mul_expr } ;
+mul_expr      = unary { ( "*" | "/" | "%" ) unary } ;
+unary         = "-" unary | postfix ;
+
+postfix       = primary { "." name [ call_args ]
+                        | "?." name [ call_args ]
+                        | call_args [ trailing ]
+                        | "[" expr "]"
+                        | "?" } ;
+call_args     = "(" [ arg { "," arg } [ "," ] ] ")" ;
+arg           = [ name ":" ] ( "mut" expr | "bind" expr | expr ) ;
+trailing      = block | lambda ;                                  (* view content, Phase 3 *)
+
+primary       = INT | FLOAT | DECIMAL | STRING | RAW_STRING | TAGGED
+                | "true" | "false" | "none" | "self"
+                | IDENT
+                | "." IDENT [ call_args ]                         (* implicit enum member *)
+                | "(" [ expr { "," expr } [ "," ] ] ")"           (* paren / unit / tuple *)
+                | "[" [ expr { "," expr } [ "," ] ] "]"           (* list *)
+                | "[" ":" "]"                                     (* empty map *)
+                | "[" expr ":" expr { "," expr ":" expr } [ "," ] "]"   (* map *)
+                | record_lit
+                | if_expr | match_expr | lambda
+                | "scope" block | "spawn" expr
+                | "loop" block ;
+
+record_lit    = path "{" { NL } [ field_init { sep field_init } [ sep ] ] "}" ;
+                (* only when the last path segment is PascalCase and not in expr_ns *)
+field_init    = name ":" expr | IDENT | "..." expr ;
+
+if_expr       = "if" ( expr_ns | "let" pattern "=" expr_ns ) block
+                [ { NL } "else" ( if_expr | block ) ] ;
+
+match_expr    = "match" expr_ns "{" { NL } { arm sep } [ arm ] "}" ;
+arm           = pattern [ "if" expr ] "=>" ( block | assign_or_expr ) ;
+
+lambda        = "|" [ lparam { "," lparam } ] "|" [ "->" type ]
+                ( block | assign_or_expr )
+              | "||" [ "->" type ] ( block | assign_or_expr ) ;
+lparam        = ( IDENT | "_" ) [ ":" type ] ;
+
+name          = IDENT | keyword ;                               (* field / argument names *)
+
+
+(* ---------------------------------------------------------------------------
+   6. Patterns
+   --------------------------------------------------------------------------- *)
+
+pattern       = single_pat { "|" single_pat } ;
+single_pat    = "_"
+                | literal_pat
+                | "none"
+                | IDENT                                   (* snake_case: binding; PascalCase: variant *)
+                | path [ "(" [ pat_arg { "," pat_arg } [ "," ] ] ")" ]   (* Shape.Circle(r) / Ok(v) *)
+                | "." IDENT [ "(" [ pat_arg { "," pat_arg } [ "," ] ] ")" ]
+                | "(" pattern { "," pattern } [ "," ] ")" ;
+pat_arg       = [ name ":" ] pattern ;
+literal_pat   = [ "-" ] ( INT | FLOAT ) | STRING | "true" | "false" ;

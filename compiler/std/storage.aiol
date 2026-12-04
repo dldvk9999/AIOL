@@ -1,0 +1,8 @@
+// std.storage — small persistent key/value storage (browser localStorage, files on native).
+
+/// The stored value, or `none` if missing or unreadable as this type.
+@reflect
+pub extern "aiol" fn load<T>(key: Str) -> T? uses storage
+
+@reflect
+pub extern "aiol" fn save<T>(key: Str, value: T) uses storage

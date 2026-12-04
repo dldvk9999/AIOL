@@ -1,0 +1,166 @@
+// Strings, numbers, formatting and JSON.
+use std.json
+
+@derive(Json)
+type Item = {
+  name: Str
+  qty: Int
+  weight: Float
+  note: Str? = none
+}
+
+@derive(Json)
+enum Shape {
+  Circle(radius: Float)
+  Square(side: Float)
+  Dot
+}
+
+@derive(Json)
+type Order = {
+  items: List<Item>
+  shape: Shape
+  extra: Map<Str, Int>
+  ok: Result<Int, Str>
+}
+
+type Email = Str where self.contains("@") and self.char_count() > 3
+
+test "string basics" {
+  let s = "  héllo, 세계  "
+  let t = s.trim()
+  expect t == "héllo, 세계"
+  expect t.char_count() == 9
+  expect t.byte_len() == 14
+  expect t.to_upper() == "HÉLLO, 세계"
+  expect "ÀB".to_lower() == "àb"
+  expect t.index_of("세") == 7
+  expect t.slice(0, 5) == "héllo"
+  expect t.chars().len() == 9
+  expect "a-b-c".replace("-", "+") == "a+b+c"
+  expect "ab".repeat(3) == "ababab"
+  expect "x,y,,z".split(",") == ["x", "y", "", "z"]
+  expect "l1\r\nl2\n".lines() == ["l1", "l2"]
+  expect "abc".starts_with("ab") and "abc".ends_with("bc")
+}
+
+test "number formatting" {
+  expect "{0.1 + 0.2}" == "0.30000000000000004"
+  expect "{1.0}" == "1.0"
+  expect "{-0.5}" == "-0.5"
+  expect "{1e21}" == "1e21"
+  expect "{1e-7}" == "1e-7"
+  expect "{0.000001}" == "0.000001"
+  expect "{123.456}" == "123.456"
+  expect "{2.0 / 3.0}" == "0.6666666666666666"
+  expect "{7 / 2} {-7 / 2} {-7 % 3}" == "3 -3 -1"
+  expect (2.5).round() == 3.0
+  expect (-2.5).round() == -3.0
+  expect (3.9).to_int() == 3
+  expect Int.parse("-12") == Ok(-12)
+  expect Int.parse("1.5").is_err()
+  expect Float.parse("1e3") == Ok(1000.0)
+  expect 2.pow(10) == 1024
+  expect 5.clamp(0, 3) == 3
+}
+
+test "show nested values" {
+  let m = ["k": [1, 2]]
+  expect "{m}" == "[\"k\": [1, 2]]"
+  let e: Map<Str, Int> = [:]
+  expect "{e}" == "[:]"
+  expect "{(1, "a", true)}" == "(1, \"a\", true)"
+  expect "{Shape.Circle(radius: 1.0)}" == "Circle(radius: 1.0)"
+  expect "{Shape.Dot}" == "Dot"
+  let it = Item { name: "a", qty: 1, weight: 2.0 }
+  expect "{it}" == "Item \{ name: \"a\", qty: 1, weight: 2.0, note: none }"
+  let r: Result<Int, Str> = Err("bad")
+  expect "{r}" == "Err(\"bad\")"
+  expect "{Set.from([1])}" == "Set([1])"
+}
+
+test "json round trip" {
+  let o = Order {
+    items: [Item { name: "pen", qty: 2, weight: 1.5 }, Item { name: "ink", qty: 1, weight: 3.0, note: "blue" }]
+    shape: .Square(side: 2.0)
+    extra: ["gift": 1]
+    ok: Err("late")
+  }
+  let text = json.encode(o)
+  expect text == r"""{"items":[{"name":"pen","qty":2,"weight":1.5,"note":null},{"name":"ink","qty":1,"weight":3.0,"note":"blue"}],"shape":{"Square":{"side":2.0}},"extra":{"gift":1},"ok":{"err":"late"}}"""
+  let back: Result<Order, json.DecodeError> = json.decode(text)
+  expect back == Ok(o)
+}
+
+test "json errors" {
+  let a: Result<Item, json.DecodeError> = json.decode(r"""{"name": "x", "qty": 1.5, "weight": 1}""")
+  match a {
+    Ok(_) => panic("decoded a bad item")
+    Err(e) => {
+      expect e.message == "qty: expected an integer"
+    }
+  }
+  let b: Result<Item, json.DecodeError> = json.decode(r"""{"name": "x"}""")
+  match b {
+    Ok(_) => panic("decoded a bad item")
+    Err(e) => {
+      expect e.message == "missing field `qty`"
+    }
+  }
+  let c: Result<Shape, json.DecodeError> = json.decode("\"Dot\"")
+  expect c == Ok(Shape.Dot)
+  let d: Result<List<Int>, json.DecodeError> = json.decode("[1, 2")
+  expect d.is_err()
+}
+
+test "refined types" {
+  expect Email.parse("a@b.c").is_ok()
+  expect Email.parse("a@b").is_err()
+  expect Email.parse("abcd").is_err()
+}
+
+test "sorting is stable" {
+  let words = ["bb", "a", "cc", "d", "eee"]
+  expect words.sorted_by(|w| w.char_count()) == ["a", "d", "bb", "cc", "eee"]
+  var xs = [3, 1, 2]
+  xs.sort()
+  expect xs == [1, 2, 3]
+  expect [2.5, -1.0].sorted() == [-1.0, 2.5]
+  expect ["b", "a"].sorted() == ["a", "b"]
+}
+
+test "list helpers" {
+  let xs = [1, 2, 3, 4, 5]
+  expect xs.take(2) == [1, 2]
+  expect xs.skip(3) == [4, 5]
+  expect xs.slice(1, 3) == [2, 3]
+  expect xs.flat_map(|x| [x, x]).len() == 10
+  expect xs.any(|x| x > 4) and xs.all(|x| x > 0)
+  expect xs.count(|x| x % 2 == 1) == 3
+  expect xs.max() == 5 and xs.min() == 1
+  expect xs.sum() == 15
+  expect [0.5, 0.25].sum() == 0.75
+  expect xs.reversed().first() == 5
+  expect xs.index_of(3) == 2
+  expect xs.zip(["a", "b"]) == [(1, "a"), (2, "b")]
+  expect xs.join("-") == "1-2-3-4-5"
+  expect xs + [6] == [1, 2, 3, 4, 5, 6]
+  var ys = [1, 2, 3]
+  ys.insert(1, 9)
+  expect ys.remove_at(0) == 1
+  expect ys.pop() == 3
+  expect ys == [9, 2]
+}
+
+test "property: reverse twice" for (xs: List<Int>) {
+  expect xs.reversed().reversed() == xs
+}
+
+test "property: sorted keeps length" for (xs: List<Str>) {
+  expect xs.sorted().len() == xs.len()
+}
+
+test "property: json round trip" for (it: Item) {
+  let back: Result<Item, json.DecodeError> = json.decode(json.encode(it))
+  expect back == Ok(it)
+}

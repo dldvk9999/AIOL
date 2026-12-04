@@ -1,0 +1,8 @@
+[package]
+name = "aiol_codegen_c"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aiol_air.workspace = true
+aiol_sema.workspace = true

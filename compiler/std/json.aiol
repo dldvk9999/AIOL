@@ -1,0 +1,13 @@
+// std.json — JSON encoding and decoding driven by the static type.
+
+pub type DecodeError = {
+  message: Str
+}
+
+/// Decode JSON text into the type the call site expects.
+@reflect
+pub extern "aiol" fn decode<T>(text: Str) -> Result<T, DecodeError>
+
+/// Encode a value as JSON text.
+@reflect
+pub extern "aiol" fn encode<T>(value: T) -> Str

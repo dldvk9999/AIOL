@@ -3,7 +3,24 @@
 **AI-Optimized, All-In-One Language**
 AI가 바이브 코딩으로 개발하기에 최적화된 언어, 그리고 하나의 코드로 Windows · Linux · Web · Android · iOS를 만드는 컴파일러.
 
-> 상태: **Phase 0 — 설계 단계.** 아직 컴파일러 구현은 없다. 문서와 예제 코드는 설계 초안이다.
+> 상태: **Phase 1 완료 — 코어 컴파일러 동작.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, 언어 적합성 테스트가 두 백엔드에서 똑같이 통과한다. UI(`view`)와 Android·iOS는 다음 단계. 자세한 범위는 [로드맵](docs/05-roadmap.md).
+
+## 빠른 시작
+
+```bash
+cd compiler && cargo build --release      # → compiler/target/release/aiol
+```
+
+```bash
+aiol new hello && cd hello
+aiol run -- 세계                           # 이 기계에서 빌드 + 실행
+aiol test                                  # 네이티브(C)로 테스트, --target web 은 JS로
+aiol build --target web                    # dist/web/index.html + app.js
+aiol build --target windows                # dist/windows/hello.exe (Linux에선 zig 필요)
+aiol check --json                          # AI용 진단 + 자동 수정안
+```
+
+필요한 것: C 컴파일러(gcc/clang) 또는 zig. 웹 빌드를 터미널에서 실행·테스트하려면 Node.js. `aiol doctor`가 툴체인을 점검한다.
 
 ---
 
@@ -104,4 +121,8 @@ pub view Counter() {
 |---|---|
 | [examples/hello](examples/hello) | 가장 작은 프로그램 |
 | [examples/weather-cli](examples/weather-cli) | CLI · 네트워크 · 에러 처리 · 효과 목킹 테스트 |
-| [examples/todo](examples/todo) | 5개 플랫폼 대상 GUI 앱 · 상태 · 저장소 · 속성 기반 테스트 |
+| [examples/todo](examples/todo) | 5개 플랫폼 대상 GUI 앱 · 상태 · 저장소 · 속성 기반 테스트 (UI는 Phase 3 설계 예제) |
+
+## 컴파일러
+
+[compiler/README.md](compiler/README.md) — 크레이트 구조, 런타임, 테스트 방법.

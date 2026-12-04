@@ -1,0 +1,605 @@
+// AIOL JavaScript runtime (web + node). Embedded by the compiler into every JS build.
+// Value model: Int/Float = number, Str = string, Bool = boolean, () = undefined,
+// none = null (some(x) is x), List = Array, Map = Map, Set = Set, tuple = Array,
+// record = {field: value}, enum = {$a: adt, $v: variant, field: value},
+// Result = {ok: bool, v: value}, closure = function.
+const $rt = (() => {
+  "use strict";
+  const IS_NODE = typeof process !== "undefined" && process.versions != null && process.versions.node != null;
+  let T = [];
+  let A = [];
+  const KNOWN = {};
+
+  class AiolPanic extends Error {
+    constructor(msg) { super(msg); this.aiolMessage = msg; }
+  }
+  class ExpectFail extends Error {
+    constructor(msg, parts) { super(msg); this.parts = parts; }
+  }
+
+  function init(tds, adts) {
+    T = tds;
+    A = adts;
+    adts.forEach((a, i) => { KNOWN[a.qual] = i; });
+  }
+  function adt(qual) { return KNOWN[qual]; }
+  function variant(qual, name, fields) {
+    const a = KNOWN[qual];
+    const v = A[a].variants.findIndex((x) => x[0] === name);
+    return Object.assign({ $a: a, $v: v }, fields || {});
+  }
+  function Ok(v) { return { ok: true, v }; }
+  function Err(v) { return { ok: false, v }; }
+
+  function panic(msg) { throw new AiolPanic(msg); }
+
+  // ---------------------------------------------------------------- numbers
+  function ck(r) {
+    if (!Number.isSafeInteger(r)) panic("integer overflow (the web target supports integers up to 2^53)");
+    return r;
+  }
+  const iadd = (a, b) => ck(a + b);
+  const isub = (a, b) => ck(a - b);
+  const imul = (a, b) => ck(a * b);
+  function idiv(a, b) { if (b === 0) panic("division by zero"); return ck(Math.trunc(a / b)); }
+  function irem(a, b) { if (b === 0) panic("division by zero"); return a % b; }
+
+  function fmtFloat(f) {
+    if (Number.isNaN(f)) return "NaN";
+    if (f === Infinity) return "inf";
+    if (f === -Infinity) return "-inf";
+    if (Number.isInteger(f) && Math.abs(f) < 1e21) return (Object.is(f, -0) ? "-0" : String(f)) + ".0";
+    return String(f).replace("e+", "e");
+  }
+
+  // ---------------------------------------------------------------- show
+  function quote(s) {
+    let out = '"';
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (ch === '"') out += '\\"';
+      else if (ch === "\\") out += "\\\\";
+      else if (ch === "\n") out += "\\n";
+      else if (ch === "\t") out += "\\t";
+      else if (ch === "\r") out += "\\r";
+      else if (c < 0x20) out += "\\u{" + c.toString(16) + "}";
+      else out += ch;
+    }
+    return out + '"';
+  }
+  function show(v, t) { return showT(v, t, false); }
+  function showT(v, t, nested) {
+    const d = T[t];
+    if (d === undefined) return showDyn(v, nested);
+    switch (d.k) {
+      case "int": return String(v);
+      case "float": return fmtFloat(v);
+      case "bool": return v ? "true" : "false";
+      case "str": return nested ? quote(v) : v;
+      case "bytes": return "<bytes>";
+      case "decimal": return String(v);
+      case "unit": return "()";
+      case "opt": return v === null ? "none" : showT(v, d.t, nested);
+      case "list": return "[" + v.map((x) => showT(x, d.t, true)).join(", ") + "]";
+      case "set": return "Set([" + [...v].map((x) => showT(x, d.t, true)).join(", ") + "])";
+      case "map": {
+        if (v.size === 0) return "[:]";
+        const parts = [];
+        for (const [k, x] of v) parts.push(showT(k, d.k2, true) + ": " + showT(x, d.v, true));
+        return "[" + parts.join(", ") + "]";
+      }
+      case "tuple": return "(" + v.map((x, i) => showT(x, d.ts[i], true)).join(", ") + ")";
+      case "result": return (v.ok ? "Ok(" + showT(v.v, d.a, true) : "Err(" + showT(v.v, d.b, true)) + ")";
+      case "fn": return "<fn>";
+      case "record": return d.name + " { " + d.fields.map(([n, ft]) => n + ": " + showT(v[n], ft, true)).join(", ") + " }";
+      case "enum": {
+        const [vn, fs] = d.variants[v.$v];
+        if (fs.length === 0) return vn;
+        return vn + "(" + fs.map(([n, ft]) => (n.startsWith("_") ? "" : n + ": ") + showT(v[n], ft, true)).join(", ") + ")";
+      }
+      case "opaque": return nested ? quote(String(v)) : String(v);
+      default: return showDyn(v, nested);
+    }
+  }
+  function showDyn(v, nested) {
+    if (v === null) return "none";
+    if (v === undefined) return "()";
+    switch (typeof v) {
+      case "number": return String(v);
+      case "boolean": return v ? "true" : "false";
+      case "string": return nested ? quote(v) : v;
+      case "function": return "<fn>";
+    }
+    if (Array.isArray(v)) return "[" + v.map((x) => showDyn(x, true)).join(", ") + "]";
+    if (v instanceof Map) {
+      if (v.size === 0) return "[:]";
+      return "[" + [...v].map(([k, x]) => showDyn(k, true) + ": " + showDyn(x, true)).join(", ") + "]";
+    }
+    if (v instanceof Set) return "Set([" + [...v].map((x) => showDyn(x, true)).join(", ") + "])";
+    if ("$a" in v && !A[v.$a].is_enum) {
+      const info = A[v.$a];
+      return info.name + " { " + info.fields.map((n) => n + ": " + showDyn(v[n], true)).join(", ") + " }";
+    }
+    if ("$a" in v) {
+      const info = A[v.$a];
+      const [vn, fs] = info.variants[v.$v];
+      if (fs.length === 0) return vn;
+      return vn + "(" + fs.map((n) => (n.startsWith("_") ? "" : n + ": ") + showDyn(v[n], true)).join(", ") + ")";
+    }
+    if ("ok" in v && "v" in v) return (v.ok ? "Ok(" : "Err(") + showDyn(v.v, true) + ")";
+    return "{ " + Object.keys(v).map((k) => k + ": " + showDyn(v[k], true)).join(", ") + " }";
+  }
+
+  // ---------------------------------------------------------------- equality, order, copy
+  function eq(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+    if (Array.isArray(a)) {
+      if (!Array.isArray(b) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (!eq(a[i], b[i])) return false;
+      return true;
+    }
+    if (a instanceof Map) {
+      if (!(b instanceof Map) || a.size !== b.size) return false;
+      for (const [k, v] of a) { if (!b.has(k) || !eq(v, b.get(k))) return false; }
+      return true;
+    }
+    if (a instanceof Set) {
+      if (!(b instanceof Set) || a.size !== b.size) return false;
+      for (const k of a) if (!b.has(k)) return false;
+      return true;
+    }
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka) if (!eq(a[k], b[k])) return false;
+    return true;
+  }
+  function cmp(a, b) {
+    if (a === b) return 0;
+    if (a === null) return -1;
+    if (b === null) return 1;
+    switch (typeof a) {
+      case "number": return a < b ? -1 : a > b ? 1 : 0;
+      case "string": return a < b ? -1 : a > b ? 1 : 0;
+      case "boolean": return a === b ? 0 : a ? 1 : -1;
+    }
+    if (Array.isArray(a)) {
+      const n = Math.min(a.length, b.length);
+      for (let i = 0; i < n; i++) { const c = cmp(a[i], b[i]); if (c !== 0) return c; }
+      return a.length - b.length < 0 ? -1 : a.length === b.length ? 0 : 1;
+    }
+    if ("$v" in a && a.$v !== b.$v) return a.$v < b.$v ? -1 : 1;
+    if ("ok" in a && a.ok !== b.ok) return a.ok ? -1 : 1;
+    for (const k of Object.keys(a)) { const c = cmp(a[k], b[k]); if (c !== 0) return c; }
+    return 0;
+  }
+  function copy(v) {
+    if (v === null || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.slice();
+    if (v instanceof Map) return new Map(v);
+    if (v instanceof Set) return new Set(v);
+    return Object.assign({}, v);
+  }
+
+  // ---------------------------------------------------------------- indexing
+  function index(c, i) {
+    if (c instanceof Map) {
+      if (!c.has(i)) panic("key not found: " + showDyn(i, true));
+      return c.get(i);
+    }
+    if (i < 0 || i >= c.length) panic("index " + i + " out of range for list of length " + c.length);
+    return c[i];
+  }
+  function setIndex(c, i, v) {
+    if (i < 0 || i >= c.length) panic("index " + i + " out of range for list of length " + c.length);
+    c[i] = v;
+  }
+  function mapGet(m, k) { return m.has(k) ? m.get(k) : null; }
+
+  // ---------------------------------------------------------------- strings
+  const WS = /^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g;
+  function utf8len(s) {
+    let n = 0;
+    for (const ch of s) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
+    return n;
+  }
+  function rec(qual, fields) { return Object.assign({ $a: KNOWN[qual] }, fields); }
+  function parseErr(msg) { return Err(rec("std.core.ParseError", { message: msg })); }
+  const S = {
+    Str_byte_len: (s) => utf8len(s),
+    Str_char_count: (s) => { let n = 0; for (const _ of s) n++; return n; },
+    Str_is_empty: (s) => s.length === 0,
+    Str_contains: (s, p) => s.includes(p),
+    Str_starts_with: (s, p) => s.startsWith(p),
+    Str_ends_with: (s, p) => s.endsWith(p),
+    Str_index_of: (s, p) => { const i = s.indexOf(p); return i < 0 ? null : [...s.slice(0, i)].length; },
+    Str_trim: (s) => s.replace(WS, ""),
+    Str_trim_start: (s) => s.replace(/^[\t\n\v\f\r ]+/, ""),
+    Str_trim_end: (s) => s.replace(/[\t\n\v\f\r ]+$/, ""),
+    Str_to_upper: (s) => s.toUpperCase(),
+    Str_to_lower: (s) => s.toLowerCase(),
+    Str_split: (s, sep) => (sep === "" ? [...s] : s.split(sep)),
+    Str_lines: (s) => { if (s === "") return []; const ls = s.split("\n").map((l) => (l.endsWith("\r") ? l.slice(0, -1) : l)); if (s.endsWith("\n")) ls.pop(); return ls; },
+    Str_replace: (s, a, b) => (a === "" ? s : s.split(a).join(b)),
+    Str_repeat: (s, n) => { if (n < 0) panic("repeat count is negative"); return s.repeat(n); },
+    Str_chars: (s) => [...s],
+    Str_slice: (s, a, b) => { const cs = [...s]; const n = cs.length; a = Math.max(0, Math.min(a, n)); b = Math.max(a, Math.min(b, n)); return cs.slice(a, b).join(""); },
+    Int_parse: (s) => (/^[+-]?\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Ok(Number(s)) : parseErr("invalid integer: " + quote(s))),
+    Int_to_float: (i) => i,
+    Int_to_str: (i) => String(i),
+    Int_abs: (i) => Math.abs(i),
+    Int_min: (a, b) => Math.min(a, b),
+    Int_max: (a, b) => Math.max(a, b),
+    Int_clamp: (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x),
+    Int_pow: (b, e) => { if (e < 0) panic("negative exponent"); let r = 1; for (let i = 0; i < e; i++) r = imul(r, b); return r; },
+    Float_parse: (s) => (/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Ok(Number(s)) : parseErr("invalid float: " + quote(s))),
+    Float_to_int: (f) => { if (!Number.isFinite(f)) panic("cannot convert " + fmtFloat(f) + " to Int"); return ck(Math.trunc(f)); },
+    Float_to_str: (f) => fmtFloat(f),
+    Float_abs: Math.abs,
+    Float_min: Math.min,
+    Float_max: Math.max,
+    Float_floor: Math.floor,
+    Float_ceil: Math.ceil,
+    Float_round: (f) => Math.sign(f) * Math.round(Math.abs(f)),
+    Float_sqrt: Math.sqrt,
+    Float_is_nan: Number.isNaN,
+  };
+
+  // ---------------------------------------------------------------- collections
+  function checkIdx(xs, i, max) { if (i < 0 || i > max) panic("index " + i + " out of range for list of length " + xs.length); }
+  const sortCopy = (xs) => xs.slice().sort(cmp);
+  const C = {
+    List_len: (xs) => xs.length,
+    List_is_empty: (xs) => xs.length === 0,
+    List_get: (xs, i) => (i >= 0 && i < xs.length ? xs[i] : null),
+    List_first: (xs) => (xs.length ? xs[0] : null),
+    List_last: (xs) => (xs.length ? xs[xs.length - 1] : null),
+    List_contains: (xs, x) => xs.some((y) => eq(x, y)),
+    List_index_of: (xs, x) => { const i = xs.findIndex((y) => eq(x, y)); return i < 0 ? null : i; },
+    List_push: (xs, x) => { xs.push(x); },
+    List_pop: (xs) => (xs.length ? xs.pop() : null),
+    List_insert: (xs, i, x) => { checkIdx(xs, i, xs.length); xs.splice(i, 0, x); },
+    List_remove_at: (xs, i) => { checkIdx(xs, i, xs.length - 1); return xs.splice(i, 1)[0]; },
+    List_clear: (xs) => { xs.length = 0; },
+    List_sort: (xs) => { xs.sort(cmp); },
+    List_map: (xs, f) => xs.map((x) => f(x)),
+    List_filter: (xs, f) => xs.filter((x) => f(x)),
+    List_find: (xs, f) => { for (const x of xs) if (f(x)) return x; return null; },
+    List_any: (xs, f) => xs.some((x) => f(x)),
+    List_all: (xs, f) => xs.every((x) => f(x)),
+    List_count: (xs, f) => { let n = 0; for (const x of xs) if (f(x)) n++; return n; },
+    List_fold: (xs, init, f) => { let a = init; for (const x of xs) a = f(a, x); return a; },
+    List_flat_map: (xs, f) => { const out = []; for (const x of xs) out.push(...f(x)); return out; },
+    List_sorted: sortCopy,
+    List_sorted_by: (xs, f) => xs.map((x) => [f(x), x]).sort((p, q) => cmp(p[0], q[0])).map((p) => p[1]),
+    List_reversed: (xs) => xs.slice().reverse(),
+    List_slice: (xs, a, b) => { const n = xs.length; a = Math.max(0, Math.min(a, n)); b = Math.max(a, Math.min(b, n)); return xs.slice(a, b); },
+    List_take: (xs, n) => xs.slice(0, Math.max(0, n)),
+    List_skip: (xs, n) => xs.slice(Math.max(0, n)),
+    List_enumerate: (xs) => xs.map((x, i) => [i, x]),
+    List_zip: (xs, ys) => { const n = Math.min(xs.length, ys.length); const out = []; for (let i = 0; i < n; i++) out.push([xs[i], ys[i]]); return out; },
+    List_join: (t, xs, sep) => xs.map((x) => show(x, t)).join(sep),
+    List_max: (xs) => { if (!xs.length) return null; let m = xs[0]; for (const x of xs) if (cmp(x, m) > 0) m = x; return m; },
+    List_min: (xs) => { if (!xs.length) return null; let m = xs[0]; for (const x of xs) if (cmp(x, m) < 0) m = x; return m; },
+    List_sum: (t, xs) => { let s = 0; const isInt = T[t] && T[t].k === "int"; for (const x of xs) s = isInt ? iadd(s, x) : s + x; return s; },
+    Map_len: (m) => m.size,
+    Map_is_empty: (m) => m.size === 0,
+    Map_get: mapGet,
+    Map_contains_key: (m, k) => m.has(k),
+    Map_insert: (m, k, v) => { m.set(k, v); },
+    Map_remove: (m, k) => { m.delete(k); },
+    Map_keys: (m) => [...m.keys()],
+    Map_values: (m) => [...m.values()],
+    Map_entries: (m) => [...m].map(([k, v]) => [k, v]),
+    Set_from: (xs) => new Set(xs),
+    Set_len: (s) => s.size,
+    Set_is_empty: (s) => s.size === 0,
+    Set_contains: (s, x) => s.has(x),
+    Set_insert: (s, x) => { s.add(x); },
+    Set_remove: (s, x) => { s.delete(x); },
+    Set_to_list: (s) => [...s],
+    Opt_is_some: (o) => o !== null,
+    Opt_is_none: (o) => o === null,
+    Opt_map: (o, f) => (o === null ? null : f(o)),
+    Opt_and_then: (o, f) => (o === null ? null : f(o)),
+    Opt_ok_or: (o, e) => (o === null ? Err(e) : Ok(o)),
+    Result_is_ok: (r) => r.ok,
+    Result_is_err: (r) => !r.ok,
+    Result_ok: (r) => (r.ok ? r.v : null),
+    Result_err: (r) => (r.ok ? null : r.v),
+    Result_map: (r, f) => (r.ok ? Ok(f(r.v)) : r),
+    Result_map_err: (r, f) => (r.ok ? r : Err(f(r.v))),
+    Result_and_then: (r, f) => (r.ok ? f(r.v) : r),
+    Result_unwrap_or: (r, d) => (r.ok ? r.v : d),
+  };
+  // Async variants for closures that may suspend.
+  const CA = {
+    "List_map$a": async (xs, f) => { const o = []; for (const x of xs) o.push(await f(x)); return o; },
+    "List_filter$a": async (xs, f) => { const o = []; for (const x of xs) if (await f(x)) o.push(x); return o; },
+    "List_find$a": async (xs, f) => { for (const x of xs) if (await f(x)) return x; return null; },
+    "List_any$a": async (xs, f) => { for (const x of xs) if (await f(x)) return true; return false; },
+    "List_all$a": async (xs, f) => { for (const x of xs) if (!(await f(x))) return false; return true; },
+    "List_count$a": async (xs, f) => { let n = 0; for (const x of xs) if (await f(x)) n++; return n; },
+    "List_fold$a": async (xs, init, f) => { let a = init; for (const x of xs) a = await f(a, x); return a; },
+    "List_flat_map$a": async (xs, f) => { const o = []; for (const x of xs) o.push(...(await f(x))); return o; },
+    "List_sorted_by$a": async (xs, f) => { const ks = []; for (const x of xs) ks.push([await f(x), x]); return ks.sort((p, q) => cmp(p[0], q[0])).map((p) => p[1]); },
+    "Opt_map$a": async (o, f) => (o === null ? null : await f(o)),
+    "Opt_and_then$a": async (o, f) => (o === null ? null : await f(o)),
+    "Result_map$a": async (r, f) => (r.ok ? Ok(await f(r.v)) : r),
+    "Result_map_err$a": async (r, f) => (r.ok ? r : Err(await f(r.v))),
+    "Result_and_then$a": async (r, f) => (r.ok ? await f(r.v) : r),
+  };
+
+  // ---------------------------------------------------------------- url
+  function url(parts) {
+    let s = "";
+    for (const [p, enc] of parts) s += enc ? encodeURIComponent(p) : p;
+    return s;
+  }
+
+  // ---------------------------------------------------------------- json
+  function jsonStr(v, t) {
+    const d = T[t];
+    switch (d ? d.k : "dyn") {
+      case "int": return String(v);
+      case "float": return Number.isFinite(v) ? fmtFloat(v) : "null";
+      case "bool": return v ? "true" : "false";
+      case "str": case "opaque": case "decimal": return JSON.stringify(String(v));
+      case "unit": return "null";
+      case "opt": return v === null ? "null" : jsonStr(v, d.t);
+      case "list": return "[" + v.map((x) => jsonStr(x, d.t)).join(",") + "]";
+      case "set": return "[" + [...v].map((x) => jsonStr(x, d.t)).join(",") + "]";
+      case "tuple": return "[" + v.map((x, i) => jsonStr(x, d.ts[i])).join(",") + "]";
+      case "map": {
+        if (T[d.k2].k === "str") return "{" + [...v].map(([k, x]) => JSON.stringify(k) + ":" + jsonStr(x, d.v)).join(",") + "}";
+        return "[" + [...v].map(([k, x]) => "[" + jsonStr(k, d.k2) + "," + jsonStr(x, d.v) + "]").join(",") + "]";
+      }
+      case "result": return v.ok ? '{"ok":' + jsonStr(v.v, d.a) + "}" : '{"err":' + jsonStr(v.v, d.b) + "}";
+      case "record": return "{" + d.fields.map(([n, ft]) => JSON.stringify(n) + ":" + jsonStr(v[n], ft)).join(",") + "}";
+      case "enum": {
+        const [vn, fs] = d.variants[v.$v];
+        if (fs.length === 0) return JSON.stringify(vn);
+        return "{" + JSON.stringify(vn) + ":{" + fs.map(([n, ft]) => JSON.stringify(n) + ":" + jsonStr(v[n], ft)).join(",") + "}}";
+      }
+      default: return JSON.stringify(v === undefined ? null : v);
+    }
+  }
+  class DecodeFail extends Error {}
+  function jfail(path, msg) { throw new DecodeFail(path ? path + ": " + msg : msg); }
+  function jsonVal(x, t, path) {
+    const d = T[t];
+    const kind = typeof x;
+    switch (d ? d.k : "dyn") {
+      case "int": if (kind !== "number" || !Number.isInteger(x)) jfail(path, "expected an integer"); return x;
+      case "float": if (kind !== "number") jfail(path, "expected a number"); return x;
+      case "bool": if (kind !== "boolean") jfail(path, "expected true or false"); return x;
+      case "str": case "opaque": case "decimal": if (kind !== "string") jfail(path, "expected a string"); return x;
+      case "unit": return undefined;
+      case "opt": return x === null || x === undefined ? null : jsonVal(x, d.t, path);
+      case "list": if (!Array.isArray(x)) jfail(path, "expected an array"); return x.map((y, i) => jsonVal(y, d.t, path + "[" + i + "]"));
+      case "set": if (!Array.isArray(x)) jfail(path, "expected an array"); return new Set(x.map((y, i) => jsonVal(y, d.t, path + "[" + i + "]")));
+      case "tuple": if (!Array.isArray(x) || x.length !== d.ts.length) jfail(path, "expected an array of " + d.ts.length); return x.map((y, i) => jsonVal(y, d.ts[i], path + "[" + i + "]"));
+      case "map": {
+        const m = new Map();
+        if (T[d.k2].k === "str") {
+          if (x === null || kind !== "object" || Array.isArray(x)) jfail(path, "expected an object");
+          for (const k of Object.keys(x)) m.set(k, jsonVal(x[k], d.v, path + "." + k));
+        } else {
+          if (!Array.isArray(x)) jfail(path, "expected an array of [key, value] pairs");
+          x.forEach((p, i) => m.set(jsonVal(p[0], d.k2, path + "[" + i + "]"), jsonVal(p[1], d.v, path + "[" + i + "]")));
+        }
+        return m;
+      }
+      case "result":
+        if (x !== null && kind === "object" && "ok" in x) return Ok(jsonVal(x.ok, d.a, path + ".ok"));
+        if (x !== null && kind === "object" && "err" in x) return Err(jsonVal(x.err, d.b, path + ".err"));
+        return jfail(path, 'expected {"ok": ...} or {"err": ...}');
+      case "record": {
+        if (x === null || kind !== "object" || Array.isArray(x)) jfail(path, "expected an object");
+        const out = { $a: d.adt };
+        for (const [n, ft] of d.fields) {
+          if (!(n in x) || x[n] === null) {
+            if (T[ft].k === "opt") { out[n] = null; continue; }
+            if (!(n in x)) jfail(path, "missing field `" + n + "`");
+          }
+          out[n] = jsonVal(x[n], ft, path ? path + "." + n : n);
+        }
+        return out;
+      }
+      case "enum": {
+        if (kind === "string") {
+          const i = d.variants.findIndex((v) => v[0] === x);
+          if (i < 0 || d.variants[i][1].length) jfail(path, "unknown variant " + JSON.stringify(x));
+          return { $a: d.adt, $v: i };
+        }
+        if (x === null || kind !== "object") jfail(path, "expected a variant");
+        const keys = Object.keys(x);
+        if (keys.length !== 1) jfail(path, "expected one variant key");
+        const i = d.variants.findIndex((v) => v[0] === keys[0]);
+        if (i < 0) jfail(path, "unknown variant " + JSON.stringify(keys[0]));
+        const out = { $a: d.adt, $v: i };
+        const body = x[keys[0]];
+        d.variants[i][1].forEach(([n, ft], j) => { out[n] = jsonVal(Array.isArray(body) ? body[j] : body[n], ft, path + "." + keys[0] + "." + n); });
+        return out;
+      }
+      default: return x;
+    }
+  }
+  function decodeJson(t, text) {
+    let x;
+    try { x = JSON.parse(text); } catch (e) { return Err(rec("std.json.DecodeError", { message: "invalid JSON: " + e.message })); }
+    try { return Ok(jsonVal(x, t, "")); } catch (e) {
+      if (e instanceof DecodeFail) return Err(rec("std.json.DecodeError", { message: e.message }));
+      throw e;
+    }
+  }
+
+  // ---------------------------------------------------------------- effects
+  const netStack = [];
+  function pushNet(p) { netStack.push(p); }
+  function popNet() { netStack.pop(); }
+  function httpError(name, fields) { return Err(variant("std.http.Error", name, fields)); }
+  async function httpReq(method, u, body) {
+    const p = netStack[netStack.length - 1];
+    if (p && p.fake) return Ok(rec("std.http.Response", { status: p.status, body: p.body }));
+    try {
+      const res = await fetch(u, method === "GET" ? {} : { method, body });
+      return Ok(rec("std.http.Response", { status: res.status, body: await res.text() }));
+    } catch (e) {
+      return httpError("Network", { message: String(e && e.message ? e.message : e) });
+    }
+  }
+  let nodeFs = null;
+  function fsMod() { if (!nodeFs) nodeFs = require("fs"); return nodeFs; }
+  function fsError(e, path) {
+    const code = e && e.code;
+    if (code === "ENOENT") return Err(variant("std.fs.Error", "NotFound", { path }));
+    if (code === "EACCES" || code === "EPERM") return Err(variant("std.fs.Error", "Denied", { path }));
+    return Err(variant("std.fs.Error", "Other", { message: String(e && e.message ? e.message : e) }));
+  }
+  let outEl = undefined;
+  function webOut(s, isErr) {
+    if (outEl === undefined) outEl = typeof document !== "undefined" ? document.getElementById("aiol-out") : null;
+    if (outEl) {
+      const line = document.createElement("div");
+      if (isErr) line.className = "err";
+      line.textContent = s;
+      outEl.appendChild(line);
+    }
+  }
+  function readLineSync() {
+    const fs = fsMod();
+    const buf = Buffer.alloc(1);
+    const bytes = [];
+    for (;;) {
+      let n = 0;
+      try { n = fs.readSync(0, buf, 0, 1, null); } catch (e) { if (e.code === "EAGAIN") continue; if (e.code === "EOF") break; throw e; }
+      if (n === 0) { if (bytes.length === 0) return null; break; }
+      if (buf[0] === 10) break;
+      bytes.push(buf[0]);
+    }
+    let s = Buffer.from(bytes).toString("utf8");
+    if (s.endsWith("\r")) s = s.slice(0, -1);
+    return s;
+  }
+  let progName = "app";
+  const E = {
+    std_io_print: (s) => { if (IS_NODE) process.stdout.write(s + "\n"); else { console.log(s); webOut(s, false); } },
+    std_io_eprint: (s) => { if (IS_NODE) process.stderr.write(s + "\n"); else { console.error(s); webOut(s, true); } },
+    std_io_read_line: () => (IS_NODE ? readLineSync() : null),
+    std_env_args: () => (IS_NODE ? [progName, ...process.argv.slice(2)] : [progName]),
+    std_env_get: (k) => (IS_NODE && process.env[k] !== undefined ? process.env[k] : null),
+    std_fs_read_text: async (p) => { try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
+    std_fs_write_text: async (p, t) => { try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
+    std_fs_exists: async (p) => { try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
+    std_json_decode: decodeJson,
+    std_json_encode: (t, v) => jsonStr(v, t),
+    std_http_get: (u) => httpReq("GET", u),
+    std_http_post: (u, b) => httpReq("POST", u, b),
+    std_time_now_ms: () => Date.now(),
+    std_time_sleep_ms: (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms))),
+    std_rand_int: (lo, hi) => { if (hi < lo) panic("rand.int: hi < lo"); return lo + Math.floor(Math.random() * (hi - lo + 1)); },
+    std_rand_float: () => Math.random(),
+    std_storage_load: async (t, key) => {
+      let text = null;
+      if (IS_NODE) { try { text = await fsMod().promises.readFile(".aiol-storage/" + key + ".json", "utf8"); } catch (e) { text = null; } }
+      else if (typeof localStorage !== "undefined") text = localStorage.getItem("aiol:" + key);
+      if (text === null) return null;
+      const r = decodeJson(t, text);
+      return r.ok ? r.v : null;
+    },
+    std_storage_save: async (t, key, v) => {
+      const text = jsonStr(v, t);
+      if (IS_NODE) { await fsMod().promises.mkdir(".aiol-storage", { recursive: true }); await fsMod().promises.writeFile(".aiol-storage/" + key + ".json", text); }
+      else if (typeof localStorage !== "undefined") localStorage.setItem("aiol:" + key, text);
+    },
+    std_core_FakeNet_respond: (status, body) => ({ fake: true, status, body }),
+    std_core_Url_parse: (s) => { try { new URL(s); return Ok(s); } catch (e) { return parseErr("invalid URL: " + quote(s)); } },
+    std_core_Url_to_str: (u) => u,
+  };
+
+  // ---------------------------------------------------------------- program entry
+  function exit(code) { if (IS_NODE) process.exit(code); }
+  function reportPanic(e) {
+    if (e instanceof AiolPanic) E.std_io_eprint("panic: " + e.aiolMessage);
+    else E.std_io_eprint("internal error: " + (e && e.stack ? e.stack : e));
+  }
+  async function runMain(main, isResult, errTd, name) {
+    progName = name;
+    try {
+      const r = await main();
+      if (isResult && r && r.ok === false) {
+        E.std_io_eprint("error: " + show(r.v, errTd));
+        exit(1);
+      }
+    } catch (e) {
+      reportPanic(e);
+      exit(101);
+    }
+  }
+
+  // ---------------------------------------------------------------- tests
+  let seed = 0x2545f491;
+  function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; }
+  function rint(lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function gen(t, size) {
+    const d = T[t];
+    switch (d ? d.k : "dyn") {
+      case "int": { const r = rnd(); return r < 0.1 ? 0 : r < 0.2 ? rint(-1, 1) : rint(-size * 10, size * 10); }
+      case "float": return rnd() < 0.1 ? 0 : (rnd() - 0.5) * size * 20;
+      case "bool": return rnd() < 0.5;
+      case "str": { const n = rint(0, size); const cs = "abcxyz AZ09_-가나é"; let s = ""; for (let i = 0; i < n; i++) s += [...cs][rint(0, [...cs].length - 1)]; return s; }
+      case "unit": return undefined;
+      case "opt": return rnd() < 0.25 ? null : gen(d.t, size);
+      case "list": { const n = rint(0, Math.min(size, 8)); const o = []; for (let i = 0; i < n; i++) o.push(gen(d.t, size >> 1)); return o; }
+      case "set": { const n = rint(0, Math.min(size, 8)); const o = new Set(); for (let i = 0; i < n; i++) o.add(gen(d.t, size >> 1)); return o; }
+      case "map": { const n = rint(0, Math.min(size, 6)); const m = new Map(); for (let i = 0; i < n; i++) m.set(gen(d.k2, size >> 1), gen(d.v, size >> 1)); return m; }
+      case "tuple": return d.ts.map((x) => gen(x, size));
+      case "result": return rnd() < 0.5 ? Ok(gen(d.a, size)) : Err(gen(d.b, size));
+      case "record": { const o = { $a: d.adt }; for (const [n, ft] of d.fields) o[n] = gen(ft, size >> 1); return o; }
+      case "enum": { const i = rint(0, d.variants.length - 1); const o = { $a: d.adt, $v: i }; for (const [n, ft] of d.variants[i][1]) o[n] = gen(ft, size >> 1); return o; }
+      default: return null;
+    }
+  }
+  async function runTests(all, json) {
+    const filter = IS_NODE ? process.env.AIOL_TEST_FILTER : null;
+    const tests = filter ? all.filter((t) => t.name.includes(filter) || t.module.includes(filter)) : all;
+    const results = [];
+    let failed = 0;
+    for (const t of tests) {
+      const start = Date.now();
+      let error = null;
+      const runs = t.params.length ? 100 : 1;
+      for (let i = 0; i < runs && !error; i++) {
+        const args = t.params.map((p) => gen(p, 2 + (i % 20)));
+        try {
+          const r = await t.fn(...args);
+          if (r !== undefined) error = { message: "test returned early: " + showDyn(r, true) };
+        } catch (e) {
+          if (e instanceof ExpectFail) error = { message: e.message, values: e.parts.map(([src, v, td]) => [src, showT(v, td, true)]).filter(([src, v]) => src !== v) };
+          else if (e instanceof AiolPanic) error = { message: "panic: " + e.aiolMessage };
+          else error = { message: "internal error: " + (e && e.stack ? e.stack : e) };
+        }
+        if (error && t.params.length) error.inputs = args.map((a, j) => showT(a, t.params[j], true));
+      }
+      if (error) failed++;
+      results.push({ module: t.module, name: t.name, ok: !error, ms: Date.now() - start, error });
+    }
+    if (json) {
+      E.std_io_print(JSON.stringify({ passed: results.length - failed, failed, tests: results }));
+    } else {
+      for (const r of results) {
+        E.std_io_print((r.ok ? "PASS " : "FAIL ") + r.module + ": " + r.name);
+        if (!r.ok) {
+          E.std_io_print("     " + r.error.message);
+          for (const [src, v] of r.error.values || []) E.std_io_print("       " + src + " = " + v);
+          if (r.error.inputs) E.std_io_print("       inputs: " + r.error.inputs.join(", "));
+        }
+      }
+      E.std_io_print("\n" + (results.length - failed) + " passed, " + failed + " failed");
+    }
+    exit(failed ? 1 : 0);
+  }
+
+  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E);
+})();

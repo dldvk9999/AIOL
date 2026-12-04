@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/aiol_diag",
+  "crates/aiol_syntax",
+  "crates/aiol_sema",
+  "crates/aiol_air",
+  "crates/aiol_codegen_js",
+  "crates/aiol_codegen_c",
+  "crates/aiol_driver",
+  "crates/aiol_cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde_json = "1"
+toml = "0.8"
+aiol_diag = { path = "crates/aiol_diag" }
+aiol_syntax = { path = "crates/aiol_syntax" }
+aiol_sema = { path = "crates/aiol_sema" }
+aiol_air = { path = "crates/aiol_air" }
+aiol_codegen_js = { path = "crates/aiol_codegen_js" }
+aiol_codegen_c = { path = "crates/aiol_codegen_c" }
+aiol_driver = { path = "crates/aiol_driver" }
+
+[profile.release]
+opt-level = 3

@@ -1,0 +1,7 @@
+// std.rand — pseudo-random numbers.
+
+/// A random integer in `lo..=hi`.
+pub extern "aiol" fn int(lo: Int, hi: Int) -> Int uses rand
+
+/// A random float in `0.0..1.0`.
+pub extern "aiol" fn float() -> Float uses rand

@@ -1,0 +1,663 @@
+/* AIOL C runtime: values, reference counting, collections, strings, show.
+ * The compiler emits this file, the platform layer and the program as one
+ * translation unit. Values are 16-byte `AV`s; heap values are reference
+ * counted and copied on write, which gives AIOL its value semantics. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <setjmp.h>
+#include <errno.h>
+#include <time.h>
+
+enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO };
+#define ADT_TUPLE (-1)
+#define ADT_RESULT (-2)
+#define ADT_NET (-3)
+
+typedef struct AObj { int64_t rc; } AObj;
+typedef struct AV { int32_t k; int32_t pad; union { int64_t i; double f; AObj* o; } u; } AV;
+typedef struct AStr { int64_t rc; int64_t len; char d[]; } AStr;
+typedef struct AList { int64_t rc; int64_t len, cap; AV* items; } AList;
+/* Insertion-ordered hash map; a set has vals == NULL. */
+typedef struct AMap { int64_t rc; int64_t len, cap; AV* keys; AV* vals; int64_t* idx; int64_t icap; } AMap;
+typedef struct ARec { int64_t rc; int32_t adt, tag; int64_t n; AV f[]; } ARec;
+typedef AV (*AFnPtr)(AV* caps, AV* args);
+typedef struct AClo { int64_t rc; AFnPtr fn; int64_t n; AV caps[]; } AClo;
+
+#define AV_UNIT ((AV){.k = K_UNIT})
+#define AV_NONE ((AV){.k = K_NONE})
+#define AV_INT(x) ((AV){.k = K_INT, .u.i = (int64_t)(x)})
+#define AV_FLOAT(x) ((AV){.k = K_FLOAT, .u.f = (double)(x)})
+#define AV_BOOL(x) ((AV){.k = K_BOOL, .u.i = (x) ? 1 : 0})
+#define IS_HEAP(v) ((v).k >= K_STR)
+#define STR(v) ((AStr*)(v).u.o)
+#define LIST(v) ((AList*)(v).u.o)
+#define MAP(v) ((AMap*)(v).u.o)
+#define REC(v) ((ARec*)(v).u.o)
+#define CLO(v) ((AClo*)(v).u.o)
+#define IMMORTAL ((int64_t)1 << 60)
+
+/* ---- type descriptors and ADT tables (emitted by the compiler) ---- */
+enum { TD_INT, TD_FLOAT, TD_BOOL, TD_STR, TD_BYTES, TD_DECIMAL, TD_UNIT, TD_DYN, TD_OPT, TD_LIST, TD_SET, TD_MAP, TD_TUPLE, TD_RESULT, TD_FN, TD_RECORD, TD_ENUM, TD_OPAQUE, TD_UNION };
+typedef struct ATd { int k; int a, b; int n; const int* ts; int adt; } ATd;
+typedef struct AAdtVar { const char* name; int n; const char* const* fields; } AAdtVar;
+typedef struct AAdt { const char* name; const char* qual; int is_enum; int nfields; const char* const* fields; int nvars; const AAdtVar* vars; } AAdt;
+
+static const ATd* g_tds;
+static const AAdt* g_adts;
+static int g_nadts;
+static int g_argc;
+static char** g_argv;
+
+static void aiol_free(AV v);
+static void aiol_panic(const char* msg);
+static AV aiol_show(AV v, int td);
+
+static inline AV aiol_rt(AV v) {
+  if (IS_HEAP(v)) v.u.o->rc++;
+  return v;
+}
+static inline void aiol_release(AV v) {
+  if (IS_HEAP(v) && --v.u.o->rc == 0) aiol_free(v);
+}
+
+static void* xmalloc(size_t n) {
+  void* p = malloc(n ? n : 1);
+  if (!p) { fputs("panic: out of memory\n", stderr); exit(101); }
+  return p;
+}
+static void* xrealloc(void* p, size_t n) {
+  p = realloc(p, n ? n : 1);
+  if (!p) { fputs("panic: out of memory\n", stderr); exit(101); }
+  return p;
+}
+
+static void aiol_free(AV v) {
+  switch (v.k) {
+    case K_STR: break;
+    case K_LIST: {
+      AList* l = LIST(v);
+      for (int64_t i = 0; i < l->len; i++) aiol_release(l->items[i]);
+      free(l->items);
+      break;
+    }
+    case K_MAP: case K_SET: {
+      AMap* m = MAP(v);
+      for (int64_t i = 0; i < m->len; i++) {
+        aiol_release(m->keys[i]);
+        if (m->vals) aiol_release(m->vals[i]);
+      }
+      free(m->keys); free(m->vals); free(m->idx);
+      break;
+    }
+    case K_REC: {
+      ARec* r = REC(v);
+      for (int64_t i = 0; i < r->n; i++) aiol_release(r->f[i]);
+      break;
+    }
+    case K_CLO: {
+      AClo* c = CLO(v);
+      for (int64_t i = 0; i < c->n; i++) aiol_release(c->caps[i]);
+      break;
+    }
+  }
+  free(v.u.o);
+}
+
+/* ---------------------------------------------------------------- strings */
+static AV aiol_str_new(const char* s, int64_t len) {
+  AStr* p = xmalloc(sizeof(AStr) + (size_t)len + 1);
+  p->rc = 1;
+  p->len = len;
+  if (len) memcpy(p->d, s, (size_t)len);
+  p->d[len] = 0;
+  return (AV){.k = K_STR, .u.o = (AObj*)p};
+}
+static AV aiol_str_lit(const char* s, int64_t len) {
+  AV v = aiol_str_new(s, len);
+  v.u.o->rc = IMMORTAL;
+  return v;
+}
+static AV aiol_cstr(const char* s) { return aiol_str_new(s, (int64_t)strlen(s)); }
+
+typedef struct SB { char* d; int64_t len, cap; } SB;
+static void sb_grow(SB* b, int64_t extra) {
+  if (b->len + extra + 1 > b->cap) {
+    int64_t c = b->cap ? b->cap * 2 : 64;
+    while (c < b->len + extra + 1) c *= 2;
+    b->d = xrealloc(b->d, (size_t)c);
+    b->cap = c;
+  }
+}
+static void sb_add(SB* b, const char* s, int64_t n) {
+  sb_grow(b, n);
+  memcpy(b->d + b->len, s, (size_t)n);
+  b->len += n;
+}
+static void sb_puts(SB* b, const char* s) { sb_add(b, s, (int64_t)strlen(s)); }
+static void sb_putc(SB* b, char c) { sb_add(b, &c, 1); }
+static AV sb_done(SB* b) {
+  AV v = aiol_str_new(b->d ? b->d : "", b->len);
+  free(b->d);
+  return v;
+}
+static void sb_utf8(SB* b, uint32_t c) {
+  char t[4];
+  if (c < 0x80) { t[0] = (char)c; sb_add(b, t, 1); }
+  else if (c < 0x800) { t[0] = (char)(0xC0 | (c >> 6)); t[1] = (char)(0x80 | (c & 0x3F)); sb_add(b, t, 2); }
+  else if (c < 0x10000) { t[0] = (char)(0xE0 | (c >> 12)); t[1] = (char)(0x80 | ((c >> 6) & 0x3F)); t[2] = (char)(0x80 | (c & 0x3F)); sb_add(b, t, 3); }
+  else { t[0] = (char)(0xF0 | (c >> 18)); t[1] = (char)(0x80 | ((c >> 12) & 0x3F)); t[2] = (char)(0x80 | ((c >> 6) & 0x3F)); t[3] = (char)(0x80 | (c & 0x3F)); sb_add(b, t, 4); }
+}
+/* Decode one code point at s[*i]; advances *i. */
+static uint32_t utf8_next(const char* s, int64_t len, int64_t* i) {
+  const unsigned char* u = (const unsigned char*)s;
+  uint32_t c = u[*i];
+  int n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+  if (*i + n > len) n = 1;
+  if (n == 1) { *i += 1; return c; }
+  c &= n == 2 ? 0x1F : n == 3 ? 0x0F : 0x07;
+  for (int k = 1; k < n; k++) c = (c << 6) | (u[*i + k] & 0x3F);
+  *i += n;
+  return c;
+}
+static int64_t utf8_count(const char* s, int64_t len) {
+  int64_t n = 0;
+  for (int64_t i = 0; i < len; i++) if (((unsigned char)s[i] & 0xC0) != 0x80) n++;
+  return n;
+}
+/* Byte offset of code point index `ci` (clamped). */
+static int64_t utf8_offset(const char* s, int64_t len, int64_t ci) {
+  int64_t i = 0, n = 0;
+  while (i < len && n < ci) { utf8_next(s, len, &i); n++; }
+  return i;
+}
+
+/* ---------------------------------------------------------------- numbers */
+static void fmt_float(double f, char* out, size_t cap) {
+  if (isnan(f)) { snprintf(out, cap, "NaN"); return; }
+  if (isinf(f)) { snprintf(out, cap, f > 0 ? "inf" : "-inf"); return; }
+  if (f == floor(f) && fabs(f) < 1e21) {
+    if (f == 0 && signbit(f)) snprintf(out, cap, "-0.0");
+    else snprintf(out, cap, "%.0f.0", f);
+    return;
+  }
+  char buf[64];
+  int p;
+  for (p = 1; p <= 17; p++) {
+    snprintf(buf, sizeof buf, "%.*e", p - 1, f);
+    if (strtod(buf, NULL) == f) break;
+  }
+  /* buf: [-]d[.ddd]e[+-]xx → JS Number.prototype.toString layout */
+  char digits[32];
+  int nd = 0, neg = 0;
+  const char* q = buf;
+  if (*q == '-') { neg = 1; q++; }
+  while (*q && *q != 'e') { if (*q != '.') digits[nd++] = *q; q++; }
+  digits[nd] = 0;
+  int exp = atoi(q + 1);
+  while (nd > 1 && digits[nd - 1] == '0') digits[--nd] = 0;
+  char* o = out;
+  size_t left = cap;
+#define PUT(...) do { int w_ = snprintf(o, left, __VA_ARGS__); if (w_ > 0 && (size_t)w_ < left) { o += w_; left -= (size_t)w_; } } while (0)
+  if (neg) PUT("-");
+  int n = exp + 1;
+  if (n > 0 && n <= 21) {
+    if (nd <= n) { PUT("%s", digits); for (int i = nd; i < n; i++) PUT("0"); }
+    else { PUT("%.*s.%s", n, digits, digits + n); }
+  } else if (n <= 0 && n > -6) {
+    PUT("0.");
+    for (int i = 0; i < -n; i++) PUT("0");
+    PUT("%s", digits);
+  } else {
+    if (nd == 1) PUT("%c", digits[0]);
+    else PUT("%c.%s", digits[0], digits + 1);
+    PUT("e%d", n - 1);
+  }
+#undef PUT
+}
+
+static AV aiol_iadd(AV a, AV b) { int64_t r; if (__builtin_add_overflow(a.u.i, b.u.i, &r)) aiol_panic("integer overflow"); return AV_INT(r); }
+static AV aiol_isub(AV a, AV b) { int64_t r; if (__builtin_sub_overflow(a.u.i, b.u.i, &r)) aiol_panic("integer overflow"); return AV_INT(r); }
+static AV aiol_imul(AV a, AV b) { int64_t r; if (__builtin_mul_overflow(a.u.i, b.u.i, &r)) aiol_panic("integer overflow"); return AV_INT(r); }
+static AV aiol_idiv(AV a, AV b) {
+  if (b.u.i == 0) aiol_panic("division by zero");
+  if (a.u.i == INT64_MIN && b.u.i == -1) aiol_panic("integer overflow");
+  return AV_INT(a.u.i / b.u.i);
+}
+static AV aiol_irem(AV a, AV b) {
+  if (b.u.i == 0) aiol_panic("division by zero");
+  if (b.u.i == -1) return AV_INT(0);
+  return AV_INT(a.u.i % b.u.i);
+}
+static AV aiol_ineg(AV a) { if (a.u.i == INT64_MIN) aiol_panic("integer overflow"); return AV_INT(-a.u.i); }
+
+/* ---------------------------------------------------------------- lists */
+static AV aiol_list_new(int64_t cap) {
+  AList* l = xmalloc(sizeof(AList));
+  l->rc = 1;
+  l->len = 0;
+  l->cap = cap;
+  l->items = xmalloc(sizeof(AV) * (size_t)(cap ? cap : 1));
+  return (AV){.k = K_LIST, .u.o = (AObj*)l};
+}
+/* Takes ownership of x. */
+static void list_push_owned(AV l, AV x) {
+  AList* p = LIST(l);
+  if (p->len == p->cap) {
+    p->cap = p->cap ? p->cap * 2 : 4;
+    p->items = xrealloc(p->items, sizeof(AV) * (size_t)p->cap);
+  }
+  p->items[p->len++] = x;
+}
+static AV aiol_list_of(int64_t n, const AV* xs) {
+  AV l = aiol_list_new(n);
+  for (int64_t i = 0; i < n; i++) list_push_owned(l, aiol_rt(xs[i]));
+  return l;
+}
+
+/* ---------------------------------------------------------------- records */
+static AV aiol_rec(int32_t adt, int32_t tag, int64_t n, const AV* fs) {
+  ARec* r = xmalloc(sizeof(ARec) + sizeof(AV) * (size_t)n);
+  r->rc = 1;
+  r->adt = adt;
+  r->tag = tag;
+  r->n = n;
+  for (int64_t i = 0; i < n; i++) r->f[i] = aiol_rt(fs[i]);
+  return (AV){.k = K_REC, .u.o = (AObj*)r};
+}
+static AV aiol_ok(AV v) { return aiol_rec(ADT_RESULT, 0, 1, &v); }
+static AV aiol_err(AV v) { return aiol_rec(ADT_RESULT, 1, 1, &v); }
+static AV ok_owned(AV v) { AV r = aiol_ok(v); aiol_release(v); return r; }
+static AV err_owned(AV v) { AV r = aiol_err(v); aiol_release(v); return r; }
+static AV aiol_field(AV r, int64_t i) { return aiol_rt(REC(r)->f[i]); }
+static int aiol_is_variant(AV v, int32_t adt, int32_t tag) { return v.k == K_REC && REC(v)->adt == adt && REC(v)->tag == tag; }
+static int aiol_is_ok(AV v) { return REC(v)->tag == 0; }
+
+static int find_adt(const char* qual) {
+  for (int i = 0; i < g_nadts; i++) if (strcmp(g_adts[i].qual, qual) == 0) return i;
+  return -100;
+}
+static int find_variant(int adt, const char* name) {
+  if (adt < 0) return 0;
+  for (int i = 0; i < g_adts[adt].nvars; i++) if (strcmp(g_adts[adt].vars[i].name, name) == 0) return i;
+  return 0;
+}
+/* A runtime-built value of a std record / variant; takes ownership of fields. */
+static AV std_rec(const char* qual, const char* variant, int64_t n, AV* fs) {
+  int a = find_adt(qual);
+  int t = variant ? find_variant(a, variant) : 0;
+  AV r = aiol_rec(a, t, n, fs);
+  for (int64_t i = 0; i < n; i++) aiol_release(fs[i]);
+  return r;
+}
+static AV std_msg_err(const char* qual, AV msg) { return err_owned(std_rec(qual, NULL, 1, &msg)); }
+
+/* ---------------------------------------------------------------- closures */
+static AV aiol_closure(AFnPtr fn, int64_t n, const AV* caps) {
+  AClo* c = xmalloc(sizeof(AClo) + sizeof(AV) * (size_t)n);
+  c->rc = 1;
+  c->fn = fn;
+  c->n = n;
+  for (int64_t i = 0; i < n; i++) c->caps[i] = aiol_rt(caps[i]);
+  return (AV){.k = K_CLO, .u.o = (AObj*)c};
+}
+static AV aiol_call(AV f, AV* args) { return CLO(f)->fn(CLO(f)->caps, args); }
+static AV call1(AV f, AV a) { return aiol_call(f, &a); }
+static AV call2(AV f, AV a, AV b) { AV xs[2] = {a, b}; return aiol_call(f, xs); }
+
+/* ---------------------------------------------------------------- equality, order, hash */
+static uint64_t aiol_hash(AV v);
+static int64_t map_find(AMap* m, AV k);
+
+static int aiol_eq(AV a, AV b) {
+  if (a.k != b.k) return 0;
+  switch (a.k) {
+    case K_UNIT: case K_NONE: return 1;
+    case K_BOOL: case K_INT: return a.u.i == b.u.i;
+    case K_FLOAT: return a.u.f == b.u.f;
+    case K_STR: return STR(a) == STR(b) || (STR(a)->len == STR(b)->len && memcmp(STR(a)->d, STR(b)->d, (size_t)STR(a)->len) == 0);
+    case K_LIST: {
+      AList *x = LIST(a), *y = LIST(b);
+      if (x == y) return 1;
+      if (x->len != y->len) return 0;
+      for (int64_t i = 0; i < x->len; i++) if (!aiol_eq(x->items[i], y->items[i])) return 0;
+      return 1;
+    }
+    case K_MAP: case K_SET: {
+      AMap *x = MAP(a), *y = MAP(b);
+      if (x == y) return 1;
+      if (x->len != y->len) return 0;
+      for (int64_t i = 0; i < x->len; i++) {
+        int64_t j = map_find(y, x->keys[i]);
+        if (j < 0) return 0;
+        if (x->vals && !aiol_eq(x->vals[i], y->vals[j])) return 0;
+      }
+      return 1;
+    }
+    case K_REC: {
+      ARec *x = REC(a), *y = REC(b);
+      if (x == y) return 1;
+      if (x->adt != y->adt || x->tag != y->tag || x->n != y->n) return 0;
+      for (int64_t i = 0; i < x->n; i++) if (!aiol_eq(x->f[i], y->f[i])) return 0;
+      return 1;
+    }
+    case K_CLO: return a.u.o == b.u.o;
+  }
+  return 0;
+}
+static int aiol_cmp(AV a, AV b) {
+  if (a.k == K_NONE || b.k == K_NONE) return a.k == b.k ? 0 : a.k == K_NONE ? -1 : 1;
+  switch (a.k) {
+    case K_BOOL: case K_INT: return a.u.i < b.u.i ? -1 : a.u.i > b.u.i;
+    case K_FLOAT: return a.u.f < b.u.f ? -1 : a.u.f > b.u.f;
+    case K_STR: {
+      int64_t n = STR(a)->len < STR(b)->len ? STR(a)->len : STR(b)->len;
+      int c = memcmp(STR(a)->d, STR(b)->d, (size_t)n);
+      if (c) return c < 0 ? -1 : 1;
+      return STR(a)->len < STR(b)->len ? -1 : STR(a)->len > STR(b)->len;
+    }
+    case K_LIST: {
+      AList *x = LIST(a), *y = LIST(b);
+      int64_t n = x->len < y->len ? x->len : y->len;
+      for (int64_t i = 0; i < n; i++) { int c = aiol_cmp(x->items[i], y->items[i]); if (c) return c; }
+      return x->len < y->len ? -1 : x->len > y->len;
+    }
+    case K_REC: {
+      ARec *x = REC(a), *y = REC(b);
+      if (x->tag != y->tag) return x->tag < y->tag ? -1 : 1;
+      for (int64_t i = 0; i < x->n && i < y->n; i++) { int c = aiol_cmp(x->f[i], y->f[i]); if (c) return c; }
+      return 0;
+    }
+  }
+  return 0;
+}
+static uint64_t mix(uint64_t h, uint64_t x) {
+  h ^= x + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+  return h;
+}
+static uint64_t aiol_hash(AV v) {
+  switch (v.k) {
+    case K_BOOL: case K_INT: { uint64_t x = (uint64_t)v.u.i; x ^= x >> 33; x *= 0xff51afd7ed558ccdULL; x ^= x >> 33; return x; }
+    case K_FLOAT: { double f = v.u.f == 0 ? 0 : v.u.f; uint64_t x; memcpy(&x, &f, 8); return mix(7, x); }
+    case K_STR: { uint64_t h = 1469598103934665603ULL; AStr* s = STR(v); for (int64_t i = 0; i < s->len; i++) { h ^= (unsigned char)s->d[i]; h *= 1099511628211ULL; } return h; }
+    case K_LIST: { uint64_t h = 3; for (int64_t i = 0; i < LIST(v)->len; i++) h = mix(h, aiol_hash(LIST(v)->items[i])); return h; }
+    case K_REC: { uint64_t h = mix((uint64_t)REC(v)->adt, (uint64_t)REC(v)->tag); for (int64_t i = 0; i < REC(v)->n; i++) h = mix(h, aiol_hash(REC(v)->f[i])); return h; }
+    case K_MAP: case K_SET: { uint64_t h = 5; for (int64_t i = 0; i < MAP(v)->len; i++) h += aiol_hash(MAP(v)->keys[i]); return h; }
+    default: return (uint64_t)v.k;
+  }
+}
+
+/* ---------------------------------------------------------------- maps and sets */
+static AV aiol_map_new(int is_set) {
+  AMap* m = xmalloc(sizeof(AMap));
+  m->rc = 1;
+  m->len = 0;
+  m->cap = 4;
+  m->keys = xmalloc(sizeof(AV) * 4);
+  m->vals = is_set ? NULL : xmalloc(sizeof(AV) * 4);
+  m->idx = NULL;
+  m->icap = 0;
+  return (AV){.k = is_set ? K_SET : K_MAP, .u.o = (AObj*)m};
+}
+static void map_reindex(AMap* m) {
+  free(m->idx);
+  int64_t c = 16;
+  while (c < m->len * 2 + 2) c *= 2;
+  m->icap = c;
+  m->idx = xmalloc(sizeof(int64_t) * (size_t)c);
+  for (int64_t i = 0; i < c; i++) m->idx[i] = -1;
+  for (int64_t i = 0; i < m->len; i++) {
+    uint64_t h = aiol_hash(m->keys[i]) & (uint64_t)(c - 1);
+    while (m->idx[h] >= 0) h = (h + 1) & (uint64_t)(c - 1);
+    m->idx[h] = i;
+  }
+}
+static int64_t map_find(AMap* m, AV k) {
+  if (m->len <= 8) {
+    for (int64_t i = 0; i < m->len; i++) if (aiol_eq(m->keys[i], k)) return i;
+    return -1;
+  }
+  if (!m->idx) map_reindex(m);
+  uint64_t h = aiol_hash(k) & (uint64_t)(m->icap - 1);
+  while (m->idx[h] >= 0) {
+    if (aiol_eq(m->keys[m->idx[h]], k)) return m->idx[h];
+    h = (h + 1) & (uint64_t)(m->icap - 1);
+  }
+  return -1;
+}
+/* Insert or replace; borrows k and v. */
+static void map_put(AMap* m, AV k, AV v) {
+  int64_t i = map_find(m, k);
+  if (i >= 0) {
+    if (m->vals) { AV old = m->vals[i]; m->vals[i] = aiol_rt(v); aiol_release(old); }
+    return;
+  }
+  if (m->len == m->cap) {
+    m->cap *= 2;
+    m->keys = xrealloc(m->keys, sizeof(AV) * (size_t)m->cap);
+    if (m->vals) m->vals = xrealloc(m->vals, sizeof(AV) * (size_t)m->cap);
+  }
+  m->keys[m->len] = aiol_rt(k);
+  if (m->vals) m->vals[m->len] = aiol_rt(v);
+  m->len++;
+  if (m->idx) {
+    if (m->len * 2 + 2 > m->icap) map_reindex(m);
+    else {
+      uint64_t h = aiol_hash(k) & (uint64_t)(m->icap - 1);
+      while (m->idx[h] >= 0) h = (h + 1) & (uint64_t)(m->icap - 1);
+      m->idx[h] = m->len - 1;
+    }
+  }
+}
+static void map_del(AMap* m, AV k) {
+  int64_t i = map_find(m, k);
+  if (i < 0) return;
+  aiol_release(m->keys[i]);
+  if (m->vals) aiol_release(m->vals[i]);
+  memmove(m->keys + i, m->keys + i + 1, sizeof(AV) * (size_t)(m->len - i - 1));
+  if (m->vals) memmove(m->vals + i, m->vals + i + 1, sizeof(AV) * (size_t)(m->len - i - 1));
+  m->len--;
+  free(m->idx);
+  m->idx = NULL;
+}
+static AV aiol_map_of(int64_t n, const AV* kv) {
+  AV m = aiol_map_new(0);
+  for (int64_t i = 0; i < n; i++) map_put(MAP(m), kv[2 * i], kv[2 * i + 1]);
+  return m;
+}
+static AV aiol_map_get(AV m, AV k) {
+  int64_t i = map_find(MAP(m), k);
+  return i < 0 ? AV_NONE : aiol_rt(MAP(m)->vals[i]);
+}
+
+/* ---------------------------------------------------------------- copy on write */
+static AV shallow_clone(AV v) {
+  switch (v.k) {
+    case K_LIST: return aiol_list_of(LIST(v)->len, LIST(v)->items);
+    case K_MAP: case K_SET: {
+      AMap* s = MAP(v);
+      AV c = aiol_map_new(v.k == K_SET);
+      AMap* d = MAP(c);
+      d->cap = s->len > 4 ? s->len : 4;
+      d->keys = xrealloc(d->keys, sizeof(AV) * (size_t)d->cap);
+      if (d->vals) d->vals = xrealloc(d->vals, sizeof(AV) * (size_t)d->cap);
+      for (int64_t i = 0; i < s->len; i++) {
+        d->keys[i] = aiol_rt(s->keys[i]);
+        if (d->vals) d->vals[i] = aiol_rt(s->vals[i]);
+      }
+      d->len = s->len;
+      return c;
+    }
+    case K_REC: return aiol_rec(REC(v)->adt, REC(v)->tag, REC(v)->n, REC(v)->f);
+    default: return aiol_rt(v);
+  }
+}
+static void make_unique(AV* p) {
+  if (!IS_HEAP(*p) || p->u.o->rc == 1) return;
+  AV c = shallow_clone(*p);
+  aiol_release(*p);
+  *p = c;
+}
+static void aiol_set_field(AV* p, int64_t i, AV x) {
+  make_unique(p);
+  AV old = REC(*p)->f[i];
+  REC(*p)->f[i] = aiol_rt(x);
+  aiol_release(old);
+}
+static void index_check(int64_t i, int64_t len) {
+  if (i < 0 || i >= len) {
+    char m[96];
+    snprintf(m, sizeof m, "index %lld out of range for list of length %lld", (long long)i, (long long)len);
+    aiol_panic(m);
+  }
+}
+static void aiol_set_index(AV* p, AV i, AV x) {
+  make_unique(p);
+  AList* l = LIST(*p);
+  index_check(i.u.i, l->len);
+  AV old = l->items[i.u.i];
+  l->items[i.u.i] = aiol_rt(x);
+  aiol_release(old);
+}
+static void aiol_map_set(AV* p, AV k, AV x) {
+  make_unique(p);
+  map_put(MAP(*p), k, x);
+}
+static AV aiol_index(AV c, AV i) {
+  if (c.k == K_MAP) {
+    int64_t j = map_find(MAP(c), i);
+    if (j < 0) {
+      AV s = aiol_show(i, -1);
+      char m[256];
+      snprintf(m, sizeof m, "key not found: %s", STR(s)->d);
+      aiol_panic(m);
+    }
+    return aiol_rt(MAP(c)->vals[j]);
+  }
+  index_check(i.u.i, LIST(c)->len);
+  return aiol_rt(LIST(c)->items[i.u.i]);
+}
+
+/* ---------------------------------------------------------------- show */
+static void show_into(SB* b, AV v, int nested);
+static void quote_into(SB* b, const char* s, int64_t len) {
+  sb_putc(b, '"');
+  int64_t i = 0;
+  while (i < len) {
+    int64_t st = i;
+    uint32_t c = utf8_next(s, len, &i);
+    switch (c) {
+      case '"': sb_puts(b, "\\\""); break;
+      case '\\': sb_puts(b, "\\\\"); break;
+      case '\n': sb_puts(b, "\\n"); break;
+      case '\t': sb_puts(b, "\\t"); break;
+      case '\r': sb_puts(b, "\\r"); break;
+      default:
+        if (c < 0x20) { char t[16]; snprintf(t, sizeof t, "\\u{%x}", c); sb_puts(b, t); }
+        else sb_add(b, s + st, i - st);
+    }
+  }
+  sb_putc(b, '"');
+}
+static void show_fields(SB* b, const char* const* names, ARec* r, int named_always) {
+  for (int64_t i = 0; i < r->n; i++) {
+    if (i) sb_puts(b, ", ");
+    if (names && (named_always || names[i][0] != '_')) { sb_puts(b, names[i]); sb_puts(b, ": "); }
+    show_into(b, r->f[i], 1);
+  }
+}
+static void show_into(SB* b, AV v, int nested) {
+  char t[64];
+  switch (v.k) {
+    case K_UNIT: sb_puts(b, "()"); break;
+    case K_NONE: sb_puts(b, "none"); break;
+    case K_BOOL: sb_puts(b, v.u.i ? "true" : "false"); break;
+    case K_INT: snprintf(t, sizeof t, "%lld", (long long)v.u.i); sb_puts(b, t); break;
+    case K_FLOAT: fmt_float(v.u.f, t, sizeof t); sb_puts(b, t); break;
+    case K_STR: if (nested) quote_into(b, STR(v)->d, STR(v)->len); else sb_add(b, STR(v)->d, STR(v)->len); break;
+    case K_LIST:
+      sb_putc(b, '[');
+      for (int64_t i = 0; i < LIST(v)->len; i++) { if (i) sb_puts(b, ", "); show_into(b, LIST(v)->items[i], 1); }
+      sb_putc(b, ']');
+      break;
+    case K_MAP:
+      if (MAP(v)->len == 0) { sb_puts(b, "[:]"); break; }
+      sb_putc(b, '[');
+      for (int64_t i = 0; i < MAP(v)->len; i++) {
+        if (i) sb_puts(b, ", ");
+        show_into(b, MAP(v)->keys[i], 1);
+        sb_puts(b, ": ");
+        show_into(b, MAP(v)->vals[i], 1);
+      }
+      sb_putc(b, ']');
+      break;
+    case K_SET:
+      sb_puts(b, "Set([");
+      for (int64_t i = 0; i < MAP(v)->len; i++) { if (i) sb_puts(b, ", "); show_into(b, MAP(v)->keys[i], 1); }
+      sb_puts(b, "])");
+      break;
+    case K_CLO: sb_puts(b, "<fn>"); break;
+    case K_REC: {
+      ARec* r = REC(v);
+      if (r->adt == ADT_TUPLE) { sb_putc(b, '('); show_fields(b, NULL, r, 0); sb_putc(b, ')'); }
+      else if (r->adt == ADT_RESULT) { sb_puts(b, r->tag == 0 ? "Ok(" : "Err("); show_into(b, r->f[0], 1); sb_putc(b, ')'); }
+      else if (r->adt < 0) sb_puts(b, "<NetProvider>");
+      else {
+        const AAdt* a = &g_adts[r->adt];
+        if (a->is_enum) {
+          const AAdtVar* var = &a->vars[r->tag];
+          sb_puts(b, var->name);
+          if (r->n) { sb_putc(b, '('); show_fields(b, var->fields, r, 0); sb_putc(b, ')'); }
+        } else {
+          sb_puts(b, a->name);
+          sb_puts(b, " { ");
+          show_fields(b, a->fields, r, 1);
+          sb_puts(b, " }");
+        }
+      }
+      break;
+    }
+  }
+}
+static AV aiol_show(AV v, int td) {
+  (void)td;
+  if (v.k == K_STR) return aiol_rt(v);
+  SB b = {0};
+  show_into(&b, v, 0);
+  return sb_done(&b);
+}
+static AV show_nested(AV v) {
+  SB b = {0};
+  show_into(&b, v, 1);
+  return sb_done(&b);
+}
+static AV aiol_concat(int64_t n, const AV* xs) {
+  SB b = {0};
+  for (int64_t i = 0; i < n; i++) sb_add(&b, STR(xs[i])->d, STR(xs[i])->len);
+  return sb_done(&b);
+}
+static AV aiol_str_add(AV a, AV b) { AV xs[2] = {a, b}; return aiol_concat(2, xs); }
+static AV aiol_list_add(AV a, AV b) {
+  AV l = aiol_list_of(LIST(a)->len, LIST(a)->items);
+  for (int64_t i = 0; i < LIST(b)->len; i++) list_push_owned(l, aiol_rt(LIST(b)->items[i]));
+  return l;
+}
+static AV aiol_url(int64_t n, const AV* parts, const int* enc) {
+  static const char* hex = "0123456789ABCDEF";
+  SB b = {0};
+  for (int64_t i = 0; i < n; i++) {
+    AStr* s = STR(parts[i]);
+    if (!enc[i]) { sb_add(&b, s->d, s->len); continue; }
+    for (int64_t j = 0; j < s->len; j++) {
+      unsigned char c = (unsigned char)s->d[j];
+      if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c && strchr("-_.!~*'()", c))) sb_putc(&b, (char)c);
+      else { sb_putc(&b, '%'); sb_putc(&b, hex[c >> 4]); sb_putc(&b, hex[c & 15]); }
+    }
+  }
+  return sb_done(&b);
+}

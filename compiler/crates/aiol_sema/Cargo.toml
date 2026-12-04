@@ -1,0 +1,8 @@
+[package]
+name = "aiol_sema"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aiol_diag.workspace = true
+aiol_syntax.workspace = true

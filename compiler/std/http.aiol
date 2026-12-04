@@ -1,0 +1,15 @@
+// std.http — HTTP client.
+
+pub type Response = {
+  status: Int
+  body: Str
+}
+
+pub enum Error {
+  Network(message: Str)
+  Timeout
+}
+
+pub extern "aiol" fn get(url: Url) -> Result<Response, Error> uses net
+
+pub extern "aiol" fn post(url: Url, body: Str) -> Result<Response, Error> uses net

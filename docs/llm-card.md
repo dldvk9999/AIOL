@@ -28,7 +28,7 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.ui.{Column, Text}     // types/views by name
-use app.model.{Todo, Filter}
+use app.model.{Filter, Todo}
 ```
 
 ## Basics
@@ -164,7 +164,7 @@ test "area of empty is zero" {
   expect area(.Empty) == 0.0           // failures print every sub-expression value
 }
 test "reverse twice" for (xs: List<Int>) {   // property-based
-  expect xs.reverse().reverse() == xs
+  expect xs.reversed().reversed() == xs
 }
 test "404 becomes NotFound" {
   with net = FakeNet.respond(404, "") {        // swap an effect implementation
@@ -189,14 +189,33 @@ fn open_link(url: Url) uses ui { browser.open(url) }
 fn open_link(url: Url) uses proc { system.open(url) }
 ```
 
+## Standard library (implemented)
+```
+Int:    Int.parse(s) -> Result<Int, ParseError>  to_float to_str abs min max clamp pow
+Float:  Float.parse(s)  to_int to_str abs min max floor ceil round sqrt is_nan
+Str:    byte_len char_count is_empty contains starts_with ends_with index_of -> Int?
+        trim trim_start trim_end to_upper to_lower split lines replace repeat chars slice(start, end)
+List:   len is_empty get(i) -> T?  first last contains index_of  push pop insert remove_at clear sort
+        map filter find any all count fold flat_map sorted sorted_by reversed slice take skip
+        enumerate zip join(sep) max min sum      xs[i] panics when out of range
+Map:    len is_empty get(k) -> V?  contains_key insert remove keys values entries   m[k] = v
+Set:    Set.from(list) len is_empty contains insert remove to_list
+T?:     is_some is_none map and_then ok_or     `if let x = opt`, `Some(x)` pattern, `opt ?? default`
+Result: is_ok is_err ok err map map_err and_then unwrap_or
+std.io: print eprint read_line    std.env: args get    std.fs: read_text write_text exists
+std.json: decode<T>(text) encode(value)    std.http: get(url) post(url, body) -> Result<Response, http.Error>
+std.time: now_ms sleep_ms    std.rand: int(lo, hi) float()    std.storage: load<T>(key) save(key, value)
+```
+
 ## Toolchain
 ```
 aiol check --json [--target web|windows|linux|android|ios|all]
 aiol fix                      # apply auto-applicable fixes
-aiol test [--json]
+aiol test [--json] [--target web]
+aiol run [-- args]            # build and run on this machine
 aiol build --target <t>
 aiol explain E3001
-aiol std search "parse csv"   # look up real std APIs instead of guessing
-aiol context <symbol>         # minimal context for editing a symbol
-aiol ui tree <view>           # text dump of the laid-out UI
+aiol std search "parse csv"   # (planned) look up real std APIs instead of guessing
+aiol context <symbol>         # (planned) minimal context for editing a symbol
+aiol ui tree <view>           # (planned) text dump of the laid-out UI
 ```

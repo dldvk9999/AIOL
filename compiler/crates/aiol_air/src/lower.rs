@@ -1,0 +1,1441 @@
+//! Lowering from the checked AST (plus sema side tables) to AIR.
+
+use crate::td::TdTable;
+use crate::*;
+use aiol_diag::Span;
+use aiol_sema::{AdtKind, ArgSlot, Callee, ConstId, FnId, LocalId, PatRes, Program, Res};
+use aiol_syntax::ast::{self, BinOp, Expr, ExprKind, IfCond, LetPat, PatKind, Pattern, StmtKind, UnOp};
+use std::collections::{HashMap, HashSet};
+
+#[derive(Default)]
+struct Cx {
+    vars: Vec<VarDef>,
+    locals: HashMap<LocalId, VarId>,
+    self_var: Option<VarId>,
+    blocks: Vec<Vec<Stmt>>,
+    /// Mutable variables (`var`, `mut` params, `mut self`): their containers are
+    /// mutated in place, so values read from them are copied when they escape.
+    roots: HashSet<VarId>,
+    outs: Vec<VarId>,
+    has_outs: bool,
+}
+
+enum Place {
+    Root(VarId),
+    Field(Box<Place>, AdtId, u32),
+    Tuple(Box<Place>, u32),
+    Index(Box<Place>, Operand, bool),
+}
+
+struct L<'a> {
+    prog: &'a Program,
+    src: &'a dyn Fn(Span) -> String,
+    fns: Vec<Option<AFn>>,
+    fn_map: HashMap<FnId, FnIdx>,
+    pending: Vec<(FnId, FnIdx)>,
+    pred_map: HashMap<AdtId, FnIdx>,
+    const_map: HashMap<ConstId, u32>,
+    consts: Vec<(String, FnIdx)>,
+    tdt: TdTable,
+    cx: Cx,
+}
+
+/// Lower the reachable part of a checked program: `main`, tests and what they use.
+pub fn lower(prog: &Program, src: &dyn Fn(Span) -> String) -> Air {
+    let mut l = L {
+        prog,
+        src,
+        fns: Vec::new(),
+        fn_map: HashMap::new(),
+        pending: Vec::new(),
+        pred_map: HashMap::new(),
+        const_map: HashMap::new(),
+        consts: Vec::new(),
+        tdt: TdTable::default(),
+        cx: Cx::default(),
+    };
+    let main = prog.main.map(|m| l.fn_index(m));
+    let main_returns_result = prog.main.map_or(false, |m| matches!(prog.fns[m as usize].sig.ret, Ty::Result(..)));
+    let main_err_td = match prog.main.map(|m| &prog.fns[m as usize].sig.ret) {
+        Some(Ty::Result(_, e)) => Some(l.td(e)),
+        _ => None,
+    };
+    let mut tests = Vec::new();
+    for t in &prog.tests {
+        if prog.modules[t.module as usize].is_std {
+            continue;
+        }
+        let func = l.lower_test(t);
+        let params = t.params.iter().map(|(_, ty)| l.td(ty)).collect();
+        tests.push(ATest { name: t.name.clone(), module: prog.modules[t.module as usize].name.clone(), func, params, is_async: t.may_suspend });
+    }
+    l.run();
+    let adts = prog
+        .adts
+        .iter()
+        .map(|a| AdtInfo {
+            name: a.name.clone(),
+            qual: a.qual.clone(),
+            fields: a.fields().iter().map(|f| f.name.clone()).collect(),
+            variants: a.variants().iter().map(|v| (v.name.clone(), v.fields.iter().enumerate().map(|(i, (n, _))| n.clone().unwrap_or_else(|| format!("_{i}"))).collect())).collect(),
+            is_enum: a.is_enum(),
+        })
+        .collect();
+    Air {
+        fns: l.fns.into_iter().map(|f| f.expect("function lowered")).collect(),
+        tests,
+        consts: l.consts,
+        tds: l.tdt.tds,
+        main,
+        main_returns_result,
+        main_err_td,
+        adt_names: prog.adts.iter().map(|a| a.name.clone()).collect(),
+        adts,
+    }
+}
+
+fn is_container(t: &Ty) -> bool {
+    match t {
+        Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Tuple(_) | Ty::Adt(..) => true,
+        Ty::Opt(i) => is_container(i),
+        _ => false,
+    }
+}
+
+impl<'a> L<'a> {
+    fn td(&mut self, t: &Ty) -> TdId {
+        self.tdt.of(self.prog, t)
+    }
+
+    fn ty(&self, e: &Expr) -> Ty {
+        self.prog.ty_of(e.id)
+    }
+
+    fn fn_index(&mut self, f: FnId) -> FnIdx {
+        if let Some(i) = self.fn_map.get(&f) {
+            return *i;
+        }
+        let idx = self.fns.len() as FnIdx;
+        self.fns.push(None);
+        self.fn_map.insert(f, idx);
+        self.pending.push((f, idx));
+        idx
+    }
+
+    fn run(&mut self) {
+        while let Some((f, idx)) = self.pending.pop() {
+            let afn = self.lower_fn(f);
+            self.fns[idx as usize] = Some(afn);
+        }
+    }
+
+    // ------------------------------------------------------------ emission helpers
+
+    fn emit(&mut self, s: Stmt) {
+        self.cx.blocks.last_mut().expect("block").push(s);
+    }
+
+    fn new_var(&mut self, name: &str, ty: Ty) -> VarId {
+        self.cx.vars.push(VarDef { name: name.to_string(), ty });
+        self.cx.vars.len() as VarId - 1
+    }
+
+    fn tmp(&mut self, ty: Ty) -> VarId {
+        self.new_var("t", ty)
+    }
+
+    fn set_tmp(&mut self, ty: Ty, rv: Rv) -> Operand {
+        let v = self.tmp(ty);
+        self.emit(Stmt::Set(v, rv));
+        Operand::Var(v)
+    }
+
+    fn sub(&mut self, f: impl FnOnce(&mut Self)) -> Vec<Stmt> {
+        self.cx.blocks.push(Vec::new());
+        f(self);
+        self.cx.blocks.pop().unwrap()
+    }
+
+    fn not(&mut self, o: Operand) -> Operand {
+        self.set_tmp(Ty::Bool, Rv::Not(o))
+    }
+
+    /// Copy a mutable variable's container when its value escapes.
+    fn esc(&mut self, o: Operand, ty: &Ty) -> Operand {
+        if let Operand::Var(v) = &o {
+            if self.cx.roots.contains(v) && is_container(ty) {
+                return self.set_tmp(ty.clone(), Rv::Copy(o));
+            }
+        }
+        o
+    }
+
+    fn emit_return(&mut self, o: Operand) {
+        if self.cx.has_outs {
+            let mut items = vec![o];
+            items.extend(self.cx.outs.iter().map(|v| Operand::Var(*v)));
+            let t = self.set_tmp(Ty::Unit, Rv::Tuple(items));
+            self.emit(Stmt::Return(t));
+        } else {
+            self.emit(Stmt::Return(o));
+        }
+    }
+
+    fn local(&self, l: LocalId) -> VarId {
+        *self.cx.locals.get(&l).unwrap_or_else(|| panic!("internal: local {l} has no variable"))
+    }
+
+    fn bind_local(&mut self, ident_span: Span, name: &str) -> VarId {
+        let l = self.prog.tables.bindings[&ident_span];
+        let ty = self.prog.tables.locals[l as usize].ty.clone();
+        let v = self.new_var(name, ty);
+        self.cx.locals.insert(l, v);
+        if self.prog.tables.locals[l as usize].mutable {
+            self.cx.roots.insert(v);
+        }
+        v
+    }
+
+    // ------------------------------------------------------------ functions
+
+    fn lower_fn(&mut self, f: FnId) -> AFn {
+        let prog = self.prog;
+        let def = &prog.fns[f as usize];
+        let (sig, body) = prog.fn_decl(f).expect("fn decl");
+        let body = body.expect("function body");
+        self.cx = Cx { blocks: vec![Vec::new()], ..Default::default() };
+        let mut params = Vec::new();
+        if let Some(is_mut) = def.sig.self_param {
+            let v = self.new_var("self", def.self_ty.clone().unwrap_or(Ty::Unit));
+            self.cx.self_var = Some(v);
+            params.push(v);
+            if is_mut {
+                self.cx.roots.insert(v);
+                self.cx.outs.push(v);
+            }
+        }
+        for p in sig.params.iter().filter(|p| !p.is_self) {
+            let v = self.bind_local(p.name.span, &p.name.name);
+            if p.is_mut {
+                self.cx.roots.insert(v);
+                self.cx.outs.push(v);
+            }
+            params.push(v);
+        }
+        self.cx.has_outs = !self.cx.outs.is_empty();
+        for r in &sig.requires {
+            let c = self.expr(r);
+            let n = self.not(c);
+            let msg = format!("requirement failed: {}", (self.src)(r.span));
+            self.emit(Stmt::If(n, vec![Stmt::Panic(Operand::Str(msg))], vec![]));
+        }
+        let r = self.block(body);
+        self.emit_return(r);
+        let cx = std::mem::take(&mut self.cx);
+        AFn {
+            name: format!("f{}_{}", f, def.name),
+            display: def.qual.clone(),
+            params,
+            n_caps: 0,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: def.may_suspend,
+            has_outs: cx.has_outs,
+        }
+    }
+
+    fn lower_test(&mut self, t: &'a aiol_sema::TestDef) -> FnIdx {
+        let decl = self.prog.test_decl(t);
+        let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
+        let mut params = Vec::new();
+        for (l, ty) in &t.params {
+            let name = self.prog.tables.locals[*l as usize].name.clone();
+            let v = self.new_var(&name, ty.clone());
+            self.cx.locals.insert(*l, v);
+            params.push(v);
+        }
+        self.block(&decl.body);
+        self.emit(Stmt::Return(Operand::Unit));
+        let cx = std::mem::replace(&mut self.cx, saved);
+        let idx = self.fns.len() as FnIdx;
+        self.fns.push(Some(AFn {
+            name: format!("test{idx}"),
+            display: format!("test \"{}\"", t.name),
+            params,
+            n_caps: 0,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: t.may_suspend,
+            has_outs: false,
+        }));
+        idx
+    }
+
+    fn const_index(&mut self, c: ConstId) -> u32 {
+        if let Some(i) = self.const_map.get(&c) {
+            return *i;
+        }
+        let def = &self.prog.consts[c as usize];
+        let decl = self.prog.const_decl(def);
+        let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
+        let v = self.expr(&decl.value);
+        self.emit(Stmt::Return(v));
+        let cx = std::mem::replace(&mut self.cx, saved);
+        let fidx = self.fns.len() as FnIdx;
+        self.fns.push(Some(AFn {
+            name: format!("c{c}_{}", def.name),
+            display: def.qual.clone(),
+            params: Vec::new(),
+            n_caps: 0,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: false,
+            has_outs: false,
+        }));
+        let idx = self.consts.len() as u32;
+        self.consts.push((def.qual.clone(), fidx));
+        self.const_map.insert(c, idx);
+        idx
+    }
+
+    fn pred_fn(&mut self, adt: AdtId) -> Option<FnIdx> {
+        if let Some(i) = self.pred_map.get(&adt) {
+            return Some(*i);
+        }
+        let a = &self.prog.adts[adt as usize];
+        let AdtKind::Refined { base, pred: Some(p) } = &a.kind else { return None };
+        let e = self.prog.find_expr(*p)?;
+        let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
+        let sv = self.new_var("self", base.clone());
+        self.cx.self_var = Some(sv);
+        let v = self.expr(e);
+        self.emit(Stmt::Return(v));
+        let cx = std::mem::replace(&mut self.cx, saved);
+        let fidx = self.fns.len() as FnIdx;
+        self.fns.push(Some(AFn {
+            name: format!("pred{adt}_{}", a.name),
+            display: format!("{}.where", a.qual),
+            params: vec![sv],
+            n_caps: 0,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: false,
+            has_outs: false,
+        }));
+        self.pred_map.insert(adt, fidx);
+        Some(fidx)
+    }
+
+    // ------------------------------------------------------------ statements
+
+    fn block(&mut self, b: &'a ast::Block) -> Operand {
+        let n = b.stmts.len();
+        for (i, s) in b.stmts.iter().enumerate() {
+            if i + 1 == n {
+                if let StmtKind::Expr(e) = &s.kind {
+                    return self.expr(e);
+                }
+            }
+            self.stmt(s);
+        }
+        Operand::Unit
+    }
+
+    fn bind_letpat(&mut self, pat: &'a LetPat, val: Operand, ty: &Ty) {
+        match pat {
+            LetPat::Name(id) => {
+                let v = self.bind_local(id.span, &id.name);
+                self.emit(Stmt::Set(v, Rv::Use(val)));
+            }
+            LetPat::Wild(_) => {}
+            LetPat::Tuple(ps, span) => {
+                let tys = match self.prog.tables.pat_ty.get(span) {
+                    Some(Ty::Tuple(ts)) => ts.clone(),
+                    _ => match ty {
+                        Ty::Tuple(ts) => ts.clone(),
+                        _ => vec![Ty::Unit; ps.len()],
+                    },
+                };
+                for (i, p) in ps.iter().enumerate() {
+                    let t = tys.get(i).cloned().unwrap_or(Ty::Unit);
+                    let x = self.set_tmp(t.clone(), Rv::TupleGet(val.clone(), i as u32));
+                    self.bind_letpat(p, x, &t);
+                }
+            }
+        }
+    }
+
+    fn stmt(&mut self, s: &'a ast::Stmt) {
+        match &s.kind {
+            StmtKind::Let { pat, value, else_block, .. } => {
+                let ty = self.ty(value);
+                let v = self.expr(value);
+                let v = self.esc(v, &ty);
+                if let Some(eb) = else_block {
+                    let n = self.set_tmp(Ty::Bool, Rv::IsNone(v.clone()));
+                    let body = self.sub(|s| {
+                        s.block(eb);
+                    });
+                    self.emit(Stmt::If(n, body, vec![]));
+                }
+                self.bind_letpat(pat, v, &ty);
+            }
+            StmtKind::Var { name, value, .. } => {
+                let ty = self.ty(value);
+                let v = self.expr(value);
+                let fresh = matches!(value.kind, ExprKind::List(..) | ExprKind::Map(..) | ExprKind::Record { .. } | ExprKind::Tuple(_));
+                let v = if is_container(&ty) && !fresh && matches!(v, Operand::Var(_)) { self.set_tmp(ty.clone(), Rv::Copy(v)) } else { v };
+                let var = self.bind_local(name.span, &name.name);
+                self.emit(Stmt::Set(var, Rv::Use(v)));
+            }
+            StmtKind::Expr(e) => {
+                self.expr(e);
+            }
+            StmtKind::Return(v) => {
+                let o = match v {
+                    Some(x) => self.expr(x),
+                    None => Operand::Unit,
+                };
+                self.emit_return(o);
+            }
+            StmtKind::Break => self.emit(Stmt::Break),
+            StmtKind::Continue => self.emit(Stmt::Continue),
+            StmtKind::For { pat, iter, body, .. } => {
+                if let ExprKind::Range { lo, hi, inclusive } = &iter.kind {
+                    let lo = self.expr(lo);
+                    let hi = self.expr(hi);
+                    let var = match pat {
+                        LetPat::Name(id) => self.bind_local(id.span, &id.name),
+                        _ => self.tmp(Ty::Int),
+                    };
+                    let b = self.sub(|s| {
+                        s.block(body);
+                    });
+                    self.emit(Stmt::ForRange { var, lo, hi, inclusive: *inclusive, body: b });
+                    return;
+                }
+                let it_ty = self.ty(iter);
+                let it = self.expr(iter);
+                let it = self.esc(it, &it_ty);
+                let (list, elem_ty) = match &it_ty {
+                    Ty::List(t) => (it, (**t).clone()),
+                    Ty::Set(t) => (self.set_tmp(Ty::list((**t).clone()), Rv::CallExt { name: "Set_to_list".into(), args: vec![it], tds: vec![], awaits: false, async_variant: false }), (**t).clone()),
+                    Ty::Map(k, v) => {
+                        let et = Ty::Tuple(vec![(**k).clone(), (**v).clone()]);
+                        (self.set_tmp(Ty::list(et.clone()), Rv::CallExt { name: "Map_entries".into(), args: vec![it], tds: vec![], awaits: false, async_variant: false }), et)
+                    }
+                    _ => (it, Ty::Unit),
+                };
+                let ev = self.tmp(elem_ty.clone());
+                let b = self.sub(|s| {
+                    s.bind_letpat(pat, Operand::Var(ev), &elem_ty);
+                    s.block(body);
+                });
+                self.emit(Stmt::ForEach { var: ev, list, body: b });
+            }
+            StmtKind::While { cond, body } => {
+                let b = self.sub(|s| {
+                    let c = s.expr(cond);
+                    let n = s.not(c);
+                    s.emit(Stmt::If(n, vec![Stmt::Break], vec![]));
+                    s.block(body);
+                });
+                self.emit(Stmt::Loop(b));
+            }
+            StmtKind::Loop(body) => {
+                let b = self.sub(|s| {
+                    s.block(body);
+                });
+                self.emit(Stmt::Loop(b));
+            }
+            StmtKind::With { provider, body, .. } => {
+                let p = self.expr(provider);
+                let b = self.sub(|s| {
+                    s.block(body);
+                });
+                self.emit(Stmt::WithNet(p, b));
+            }
+            StmtKind::Expect(e) => self.expect(e),
+            StmtKind::Fn(_) | StmtKind::State { .. } | StmtKind::Task { .. } | StmtKind::Error => {}
+        }
+    }
+
+    fn expect(&mut self, e: &'a Expr) {
+        let src = (self.src)(e.span);
+        let msg = format!("expect {src}");
+        match &e.kind {
+            ExprKind::Binary { op, lhs, rhs } if matches!(op, BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge) => {
+                let (lt, rt) = (self.ty(lhs), self.ty(rhs));
+                let a = self.expr(lhs);
+                let b = self.expr(rhs);
+                let td = self.td(&lt);
+                let c = self.set_tmp(Ty::Bool, Rv::Cmp(cmp_op(*op), a.clone(), b.clone(), td));
+                let n = self.not(c);
+                let (ls, rs) = ((self.src)(lhs.span), (self.src)(rhs.span));
+                let tdr = self.td(&rt);
+                self.emit(Stmt::If(n, vec![Stmt::ExpectFail { msg, parts: vec![(ls, a, td), (rs, b, tdr)] }], vec![]));
+            }
+            ExprKind::Is { expr, pat } => {
+                let xt = self.ty(expr);
+                let v = self.expr(expr);
+                let r = self.is_pattern(v.clone(), pat);
+                let n = self.not(r);
+                let xs = (self.src)(expr.span);
+                let td = self.td(&xt);
+                self.emit(Stmt::If(n, vec![Stmt::ExpectFail { msg, parts: vec![(xs, v, td)] }], vec![]));
+            }
+            _ => {
+                let c = self.expr(e);
+                let n = self.not(c);
+                self.emit(Stmt::If(n, vec![Stmt::ExpectFail { msg, parts: vec![] }], vec![]));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ expressions
+
+    fn expr(&mut self, e: &'a Expr) -> Operand {
+        let ty = self.ty(e);
+        match &e.kind {
+            ExprKind::Int(n) => {
+                if ty == Ty::Float {
+                    Operand::Float(*n as f64)
+                } else {
+                    Operand::Int(*n)
+                }
+            }
+            ExprKind::Float(f, _) => Operand::Float(*f),
+            ExprKind::Decimal(s) => Operand::Str(s.clone()),
+            ExprKind::Bool(b) => Operand::Bool(*b),
+            ExprKind::NoneLit => Operand::None,
+            ExprKind::SelfVal => Operand::Var(self.cx.self_var.expect("self")),
+            ExprKind::Str(segs) => self.str_segs(segs),
+            ExprKind::Tagged { parts, .. } => {
+                let mut items = Vec::new();
+                for p in parts {
+                    match p {
+                        ast::StrSeg::Text(t) => items.push((Operand::Str(t.clone()), false)),
+                        ast::StrSeg::Expr(x) => {
+                            let xt = self.ty(x);
+                            let v = self.expr(x);
+                            let s = if xt == Ty::Str {
+                                v
+                            } else {
+                                let td = self.td(&xt);
+                                self.set_tmp(Ty::Str, Rv::Show(v, td))
+                            };
+                            items.push((s, true));
+                        }
+                    }
+                }
+                self.set_tmp(ty, Rv::Url(items))
+            }
+            ExprKind::Name(_) | ExprKind::ImplicitMember(_) => self.res_value(e),
+            ExprKind::Field { base, optional, .. } => {
+                if self.prog.tables.res.contains_key(&e.id) && !matches!(self.prog.tables.res.get(&e.id), Some(Res::Local(_))) {
+                    return self.res_value(e);
+                }
+                if *optional {
+                    let b = self.expr(base);
+                    let r = self.tmp(ty.clone());
+                    self.emit(Stmt::Set(r, Rv::Use(Operand::None)));
+                    let n = self.set_tmp(Ty::Bool, Rv::IsNone(b.clone()));
+                    let els = self.sub(|s| {
+                        let x = s.field_of(e, b);
+                        s.emit(Stmt::Set(r, Rv::Use(x)));
+                    });
+                    self.emit(Stmt::If(n, vec![], els));
+                    return Operand::Var(r);
+                }
+                let b = self.expr(base);
+                self.field_of(e, b)
+            }
+            ExprKind::Call { callee, args, trailing, .. } => self.call(e, callee, args, trailing.as_deref()),
+            ExprKind::Index { base, index } => {
+                let bt = self.ty(base);
+                let b = self.expr(base);
+                let i = self.expr(index);
+                match bt {
+                    Ty::Map(..) => self.set_tmp(ty, Rv::MapGet(b, i)),
+                    _ => self.set_tmp(ty, Rv::Index(b, i)),
+                }
+            }
+            ExprKind::Try(inner) => {
+                let it = self.ty(inner);
+                let v = self.expr(inner);
+                match it {
+                    Ty::Result(..) => {
+                        let ok = self.set_tmp(Ty::Bool, Rv::IsOk(v.clone()));
+                        let n = self.not(ok);
+                        let ret = self.sub(|s| s.emit_return(v.clone()));
+                        self.emit(Stmt::If(n, ret, vec![]));
+                        self.set_tmp(ty, Rv::ResultVal(v))
+                    }
+                    _ => {
+                        let n = self.set_tmp(Ty::Bool, Rv::IsNone(v.clone()));
+                        let ret = self.sub(|s| s.emit_return(Operand::None));
+                        self.emit(Stmt::If(n, ret, vec![]));
+                        v
+                    }
+                }
+            }
+            ExprKind::Unary { op, expr } => {
+                let v = self.expr(expr);
+                match op {
+                    UnOp::Not => self.set_tmp(Ty::Bool, Rv::Not(v)),
+                    UnOp::Neg => self.set_tmp(ty.clone(), Rv::Neg(v, ty == Ty::Float)),
+                }
+            }
+            ExprKind::Binary { op, lhs, rhs } => self.binary(e, *op, lhs, rhs),
+            ExprKind::Is { expr, pat } => {
+                let v = self.expr(expr);
+                self.is_pattern(v, pat)
+            }
+            ExprKind::Paren(x) => self.expr(x),
+            ExprKind::Tuple(xs) => {
+                if xs.is_empty() {
+                    return Operand::Unit;
+                }
+                let ops = self.exprs_esc(xs);
+                self.set_tmp(ty, Rv::Tuple(ops))
+            }
+            ExprKind::List(xs, _) => {
+                let ops = self.exprs_esc(xs);
+                self.set_tmp(ty, Rv::List(ops))
+            }
+            ExprKind::Map(entries, _) => {
+                let mut ops = Vec::new();
+                for (k, v) in entries {
+                    let k2 = self.expr(k);
+                    let vt = self.ty(v);
+                    let v2 = self.expr(v);
+                    let v2 = self.esc(v2, &vt);
+                    ops.push((k2, v2));
+                }
+                self.set_tmp(ty, Rv::Map(ops))
+            }
+            ExprKind::Record { fields, .. } => self.record(e, fields),
+            ExprKind::If { cond, then_block, else_expr } => {
+                let r = self.tmp(ty.clone());
+                match cond {
+                    IfCond::Expr(c) => {
+                        let c = self.expr(c);
+                        let t = self.sub(|s| {
+                            let v = s.block(then_block);
+                            let v = s.esc(v, &ty);
+                            s.emit(Stmt::Set(r, Rv::Use(v)));
+                        });
+                        let el = match else_expr {
+                            Some(x) => self.sub(|s| {
+                                let v = s.expr(x);
+                                let v = s.esc(v, &ty);
+                                s.emit(Stmt::Set(r, Rv::Use(v)));
+                            }),
+                            None => vec![],
+                        };
+                        self.emit(Stmt::If(c, t, el));
+                    }
+                    IfCond::Let { pat, value } => {
+                        let v = self.expr(value);
+                        let m = self.tmp(Ty::Bool);
+                        self.emit(Stmt::Set(m, Rv::Use(Operand::Bool(false))));
+                        let ty2 = ty.clone();
+                        self.pat_then(v, pat, &mut |s: &mut Self| {
+                            s.emit(Stmt::Set(m, Rv::Use(Operand::Bool(true))));
+                            let x = s.block(then_block);
+                            let x = s.esc(x, &ty2);
+                            s.emit(Stmt::Set(r, Rv::Use(x)));
+                        });
+                        if let Some(x) = else_expr {
+                            let n = self.not(Operand::Var(m));
+                            let el = self.sub(|s| {
+                                let v = s.expr(x);
+                                let v = s.esc(v, &ty);
+                                s.emit(Stmt::Set(r, Rv::Use(v)));
+                            });
+                            self.emit(Stmt::If(n, el, vec![]));
+                        }
+                    }
+                }
+                Operand::Var(r)
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                let s = self.expr(scrutinee);
+                let s = match s {
+                    Operand::Var(_) => s,
+                    other => {
+                        let st = self.ty(scrutinee);
+                        self.set_tmp(st, Rv::Use(other))
+                    }
+                };
+                let r = self.tmp(ty.clone());
+                let m = self.tmp(Ty::Bool);
+                self.emit(Stmt::Set(m, Rv::Use(Operand::Bool(false))));
+                for (i, arm) in arms.iter().enumerate() {
+                    let ty2 = ty.clone();
+                    let body = self.sub(|this| {
+                        this.pat_then(s.clone(), &arm.pat, &mut |t: &mut Self| {
+                            let run = |t: &mut Self| {
+                                t.emit(Stmt::Set(m, Rv::Use(Operand::Bool(true))));
+                                let v = t.expr(&arm.body);
+                                let v = t.esc(v, &ty2);
+                                t.emit(Stmt::Set(r, Rv::Use(v)));
+                            };
+                            match &arm.guard {
+                                Some(g) => {
+                                    let c = t.expr(g);
+                                    let inner = t.sub(run);
+                                    t.emit(Stmt::If(c, inner, vec![]));
+                                }
+                                None => run(t),
+                            }
+                        });
+                    });
+                    if i == 0 {
+                        for st in body {
+                            self.emit(st);
+                        }
+                    } else {
+                        let n = self.not(Operand::Var(m));
+                        self.emit(Stmt::If(n, body, vec![]));
+                    }
+                }
+                Operand::Var(r)
+            }
+            ExprKind::Lambda { params, body, .. } => self.lambda(e, params, body),
+            ExprKind::Block(b) => self.block(b),
+            ExprKind::Assign { target, op, value } => {
+                self.assign(target, *op, value);
+                Operand::Unit
+            }
+            ExprKind::Range { .. } | ExprKind::Scope(_) | ExprKind::Spawn(_) | ExprKind::Error => Operand::Unit,
+        }
+    }
+
+    fn exprs_esc(&mut self, xs: &'a [Expr]) -> Vec<Operand> {
+        let mut out = Vec::new();
+        for x in xs {
+            let t = self.ty(x);
+            let v = self.expr(x);
+            out.push(self.esc(v, &t));
+        }
+        out
+    }
+
+    fn str_segs(&mut self, segs: &'a [ast::StrSeg]) -> Operand {
+        let mut parts = Vec::new();
+        for s in segs {
+            match s {
+                ast::StrSeg::Text(t) => parts.push(Operand::Str(t.clone())),
+                ast::StrSeg::Expr(x) => {
+                    let xt = self.ty(x);
+                    let v = self.expr(x);
+                    if xt == Ty::Str {
+                        parts.push(v);
+                    } else {
+                        let td = self.td(&xt);
+                        parts.push(self.set_tmp(Ty::Str, Rv::Show(v, td)));
+                    }
+                }
+            }
+        }
+        match parts.len() {
+            0 => Operand::Str(String::new()),
+            1 if matches!(parts[0], Operand::Str(_)) => parts.pop().unwrap(),
+            _ => self.set_tmp(Ty::Str, Rv::Concat(parts)),
+        }
+    }
+
+    fn field_of(&mut self, e: &Expr, b: Operand) -> Operand {
+        let ty = self.ty(e);
+        if let Some((adt, idx)) = self.prog.tables.field_index.get(&e.id) {
+            return self.set_tmp(ty, Rv::Field(b, *adt, *idx));
+        }
+        if let Some(i) = self.prog.tables.tuple_index.get(&e.id) {
+            return self.set_tmp(ty, Rv::TupleGet(b, *i));
+        }
+        Operand::Unit
+    }
+
+    /// A name/path resolved by sema to something other than a field.
+    fn res_value(&mut self, e: &Expr) -> Operand {
+        let ty = self.ty(e);
+        match self.prog.tables.res.get(&e.id).cloned() {
+            Some(Res::Local(l)) => Operand::Var(self.local(l)),
+            Some(Res::SelfVal) => Operand::Var(self.cx.self_var.expect("self")),
+            Some(Res::Const(c)) => {
+                let i = self.const_index(c);
+                self.set_tmp(ty, Rv::Const(i))
+            }
+            Some(Res::Variant(adt, vi, _)) => self.set_tmp(ty, Rv::Variant(adt, vi, vec![])),
+            Some(Res::Fn(f, _)) => self.fn_value(f, ty),
+            _ => Operand::Unit,
+        }
+    }
+
+    fn fn_value(&mut self, f: FnId, ty: Ty) -> Operand {
+        let def = &self.prog.fns[f as usize];
+        if def.abi.is_some() {
+            let arity = def.sig.params.len() + usize::from(def.sig.self_param.is_some());
+            let name = mangle(&def.qual);
+            return self.set_tmp(ty, Rv::ExtClosure { name, arity, awaits: def.may_suspend });
+        }
+        let idx = self.fn_index(f);
+        self.set_tmp(ty, Rv::Closure(idx, vec![]))
+    }
+
+    fn record(&mut self, e: &'a Expr, fields: &'a [ast::FieldInit]) -> Operand {
+        let ty = self.ty(e);
+        let Some((adt, targs)) = self.prog.tables.record_adt.get(&e.id).cloned() else { return Operand::Unit };
+        let fdefs = self.prog.adts[adt as usize].fields().to_vec();
+        let mut given: Vec<Option<Operand>> = vec![None; fdefs.len()];
+        let mut spread: Option<Operand> = None;
+        for f in fields {
+            match f {
+                ast::FieldInit::Spread(x) => {
+                    let v = self.expr(x);
+                    spread = Some(v);
+                }
+                ast::FieldInit::Field { name, value } => {
+                    let vt = self.ty(value);
+                    let v = self.expr(value);
+                    let v = self.esc(v, &vt);
+                    if let Some(i) = fdefs.iter().position(|d| d.name == name.name) {
+                        given[i] = Some(v);
+                    }
+                }
+                ast::FieldInit::Punned(name) => {
+                    if let Some(l) = self.prog.tables.punned.get(&name.span) {
+                        let var = self.local(*l);
+                        let lt = self.prog.tables.locals[*l as usize].ty.clone();
+                        let v = self.esc(Operand::Var(var), &lt);
+                        if let Some(i) = fdefs.iter().position(|d| d.name == name.name) {
+                            given[i] = Some(v);
+                        }
+                    }
+                }
+            }
+        }
+        let mut ops = Vec::new();
+        for (i, fd) in fdefs.iter().enumerate() {
+            let v = match given[i].take() {
+                Some(v) => v,
+                None => match &spread {
+                    Some(s) => {
+                        let ft = fd.ty.subst(&targs);
+                        self.set_tmp(ft, Rv::Field(s.clone(), adt, i as u32))
+                    }
+                    None => match fd.default.and_then(|d| self.prog.find_expr(d)) {
+                        Some(d) => self.expr(d),
+                        None => Operand::Unit,
+                    },
+                },
+            };
+            ops.push(v);
+        }
+        self.set_tmp(ty, Rv::Record(adt, ops))
+    }
+
+    fn binary(&mut self, e: &'a Expr, op: BinOp, lhs: &'a Expr, rhs: &'a Expr) -> Operand {
+        let ty = self.ty(e);
+        match op {
+            BinOp::And | BinOp::Or => {
+                let r = self.tmp(Ty::Bool);
+                let a = self.expr(lhs);
+                self.emit(Stmt::Set(r, Rv::Use(a)));
+                let b = self.sub(|s| {
+                    let v = s.expr(rhs);
+                    s.emit(Stmt::Set(r, Rv::Use(v)));
+                });
+                if op == BinOp::And {
+                    self.emit(Stmt::If(Operand::Var(r), b, vec![]));
+                } else {
+                    self.emit(Stmt::If(Operand::Var(r), vec![], b));
+                }
+                Operand::Var(r)
+            }
+            BinOp::Coalesce => {
+                let r = self.tmp(ty.clone());
+                let a = self.expr(lhs);
+                let n = self.set_tmp(Ty::Bool, Rv::IsNone(a.clone()));
+                let b = self.sub(|s| {
+                    let v = s.expr(rhs);
+                    let v = s.esc(v, &ty);
+                    s.emit(Stmt::Set(r, Rv::Use(v)));
+                });
+                let a2 = self.esc(a, &ty);
+                self.emit(Stmt::If(n, b, vec![Stmt::Set(r, Rv::Use(a2))]));
+                Operand::Var(r)
+            }
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                let lt = self.ty(lhs);
+                let a = self.expr(lhs);
+                let b = self.expr(rhs);
+                let td = self.td(&lt);
+                self.set_tmp(Ty::Bool, Rv::Cmp(cmp_op(op), a, b, td))
+            }
+            _ => {
+                let lt = self.ty(lhs);
+                let a = self.expr(lhs);
+                let b = self.expr(rhs);
+                let k = bin_kind(op, &lt);
+                self.set_tmp(ty, Rv::Bin(k, a, b))
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ places & assignment
+
+    fn place(&mut self, e: &'a Expr) -> Place {
+        match &e.kind {
+            ExprKind::Name(_) => match self.prog.tables.res.get(&e.id) {
+                Some(Res::Local(l)) => Place::Root(self.local(*l)),
+                _ => Place::Root(self.cx.self_var.unwrap_or(0)),
+            },
+            ExprKind::SelfVal => Place::Root(self.cx.self_var.expect("self")),
+            ExprKind::Paren(x) => self.place(x),
+            ExprKind::Field { base, .. } => {
+                let pb = self.place(base);
+                if let Some((adt, idx)) = self.prog.tables.field_index.get(&e.id) {
+                    Place::Field(Box::new(pb), *adt, *idx)
+                } else {
+                    let i = self.prog.tables.tuple_index.get(&e.id).copied().unwrap_or(0);
+                    Place::Tuple(Box::new(pb), i)
+                }
+            }
+            ExprKind::Index { base, index } => {
+                let is_map = matches!(self.ty(base), Ty::Map(..));
+                let pb = self.place(base);
+                let i = self.expr(index);
+                Place::Index(Box::new(pb), i, is_map)
+            }
+            _ => {
+                let v = self.expr(e);
+                let t = self.tmp(self.ty(e));
+                self.emit(Stmt::Set(t, Rv::Use(v)));
+                Place::Root(t)
+            }
+        }
+    }
+
+    fn place_read(&mut self, p: &Place) -> Operand {
+        match p {
+            Place::Root(v) => Operand::Var(*v),
+            Place::Field(pp, adt, i) => {
+                let b = self.place_read(pp);
+                self.set_tmp(Ty::Unit, Rv::Field(b, *adt, *i))
+            }
+            Place::Tuple(pp, i) => {
+                let b = self.place_read(pp);
+                self.set_tmp(Ty::Unit, Rv::TupleGet(b, *i))
+            }
+            Place::Index(pp, idx, _) => {
+                let b = self.place_read(pp);
+                self.set_tmp(Ty::Unit, Rv::Index(b, idx.clone()))
+            }
+        }
+    }
+
+    /// A variable holding a uniquely owned value of the place, ready to mutate.
+    fn place_unique(&mut self, p: &Place) -> VarId {
+        match p {
+            Place::Root(v) => *v,
+            _ => {
+                let cur = self.place_read(p);
+                let t = self.tmp(Ty::Unit);
+                self.emit(Stmt::Set(t, Rv::Unique(cur)));
+                t
+            }
+        }
+    }
+
+    fn place_write(&mut self, p: &Place, val: Operand) {
+        match p {
+            Place::Root(v) => self.emit(Stmt::Set(*v, Rv::Use(val))),
+            Place::Field(pp, adt, i) => {
+                let u = self.place_unique(pp);
+                self.emit(Stmt::SetField(u, *adt, *i, val));
+                if !matches!(**pp, Place::Root(_)) {
+                    self.place_write(pp, Operand::Var(u));
+                }
+            }
+            Place::Tuple(pp, i) => {
+                let u = self.place_unique(pp);
+                self.emit(Stmt::SetTuple(u, *i, val));
+                if !matches!(**pp, Place::Root(_)) {
+                    self.place_write(pp, Operand::Var(u));
+                }
+            }
+            Place::Index(pp, idx, is_map) => {
+                let u = self.place_unique(pp);
+                self.emit(Stmt::SetIndex { var: u, index: idx.clone(), value: val, is_map: *is_map });
+                if !matches!(**pp, Place::Root(_)) {
+                    self.place_write(pp, Operand::Var(u));
+                }
+            }
+        }
+    }
+
+    fn assign(&mut self, target: &'a Expr, op: ast::AssignOp, value: &'a Expr) {
+        let tt = self.ty(target);
+        let p = self.place(target);
+        let val = match op.bin_op() {
+            None => {
+                let vt = self.ty(value);
+                let v = self.expr(value);
+                self.esc(v, &vt)
+            }
+            Some(b) => {
+                let cur = self.place_read(&p);
+                let v = self.expr(value);
+                let k = bin_kind(b, &tt);
+                self.set_tmp(tt.clone(), Rv::Bin(k, cur, v))
+            }
+        };
+        self.place_write(&p, val);
+    }
+
+    // ------------------------------------------------------------ calls
+
+    fn arg_suspends(&self, e: &Expr) -> bool {
+        match &e.kind {
+            ExprKind::Lambda { .. } => self.prog.tables.lambda_suspends.get(&e.id).copied().unwrap_or(true),
+            ExprKind::Paren(x) => self.arg_suspends(x),
+            _ => match self.prog.tables.res.get(&e.id) {
+                Some(Res::Fn(f, _)) => self.prog.fns[*f as usize].may_suspend,
+                _ => true,
+            },
+        }
+    }
+
+    fn call(&mut self, e: &'a Expr, callee: &'a Expr, args: &'a [ast::Arg], trailing: Option<&'a Expr>) -> Operand {
+        let ty = self.ty(e);
+        let Some(ci) = self.prog.tables.calls.get(&e.id).cloned() else { return Operand::Unit };
+        let arg_exprs: Vec<&'a Expr> = args.iter().map(|a| &a.value).chain(trailing).collect();
+        match &ci.callee {
+            Callee::Panic => {
+                let m = self.expr(arg_exprs[0]);
+                self.emit(Stmt::Panic(m));
+                Operand::Unit
+            }
+            Callee::Assert => {
+                let c = self.expr(arg_exprs[0]);
+                let n = self.not(c);
+                let msg = format!("assertion failed: {}", (self.src)(arg_exprs[0].span));
+                self.emit(Stmt::If(n, vec![Stmt::Panic(Operand::Str(msg))], vec![]));
+                Operand::Unit
+            }
+            Callee::Ok | Callee::Err => {
+                let at = self.ty(arg_exprs[0]);
+                let v = self.expr(arg_exprs[0]);
+                let v = self.esc(v, &at);
+                let rv = if matches!(ci.callee, Callee::Ok) { Rv::Ok(v) } else { Rv::Err(v) };
+                self.set_tmp(ty, rv)
+            }
+            Callee::Variant(adt, vi, _) => {
+                let ops = self.call_args(&ci, &arg_exprs, None);
+                self.set_tmp(ty, Rv::Variant(*adt, *vi, ops.0))
+            }
+            Callee::RefinedParse(adt) => {
+                let v = self.expr(arg_exprs[0]);
+                let r = self.tmp(ty.clone());
+                let ve = self.prog.known.validation_error;
+                let name = self.prog.adts[*adt as usize].name.clone();
+                let ok_branch = vec![Stmt::Set(r, Rv::Ok(v.clone()))];
+                let msg = match &self.prog.adts[*adt as usize].kind {
+                    AdtKind::Refined { pred: Some(p), .. } => match self.prog.find_expr(*p) {
+                        Some(pe) => format!("invalid {name}: expected {}", (self.src)(pe.span)),
+                        None => format!("invalid {name}"),
+                    },
+                    _ => format!("invalid {name}"),
+                };
+                match self.pred_fn(*adt) {
+                    Some(pf) => {
+                        let c = self.set_tmp(Ty::Bool, Rv::Call(pf, vec![v.clone()]));
+                        let err_branch = self.sub(|s| {
+                            let rec = match ve {
+                                Some(vadt) => s.set_tmp(Ty::Unit, Rv::Record(vadt, vec![Operand::Str(msg)])),
+                                None => Operand::Str(msg),
+                            };
+                            s.emit(Stmt::Set(r, Rv::Err(rec)));
+                        });
+                        self.emit(Stmt::If(c, ok_branch, err_branch));
+                    }
+                    None => {
+                        for s in ok_branch {
+                            self.emit(s);
+                        }
+                    }
+                }
+                Operand::Var(r)
+            }
+            Callee::Closure => {
+                let c = self.expr(callee);
+                let (ops, _) = self.call_args(&ci, &arg_exprs, None);
+                self.set_tmp(ty, Rv::CallClosure(c, ops))
+            }
+            Callee::Fn(f, targs) | Callee::Method(f, targs) => {
+                let is_method = matches!(ci.callee, Callee::Method(..));
+                if is_method {
+                    if let ExprKind::Field { base, optional: true, .. } = &callee.kind {
+                        // `x?.m()`: call only when present.
+                        let b = self.expr(base);
+                        let r = self.tmp(ty.clone());
+                        self.emit(Stmt::Set(r, Rv::Use(Operand::None)));
+                        let n = self.set_tmp(Ty::Bool, Rv::IsNone(b.clone()));
+                        let (f, targs) = (*f, targs.clone());
+                        let els = self.sub(|s| {
+                            let v = s.call_fn(e, f, &targs, &ci, &arg_exprs, Some((b, None)));
+                            s.emit(Stmt::Set(r, Rv::Use(v)));
+                        });
+                        self.emit(Stmt::If(n, vec![], els));
+                        return Operand::Var(r);
+                    }
+                    let ExprKind::Field { base, .. } = &callee.kind else { return Operand::Unit };
+                    let def = &self.prog.fns[*f as usize];
+                    let recv = if ci.mut_self {
+                        let p = self.place(base);
+                        let u = self.place_unique(&p);
+                        (Operand::Var(u), Some(p))
+                    } else {
+                        let bt = self.ty(base);
+                        let v = self.expr(base);
+                        let v = if def.abi.is_some() { v } else { self.esc(v, &bt) };
+                        (v, None)
+                    };
+                    let targs = targs.clone();
+                    return self.call_fn(e, *f, &targs, &ci, &arg_exprs, Some(recv));
+                }
+                let targs = targs.clone();
+                self.call_fn(e, *f, &targs, &ci, &arg_exprs, None)
+            }
+        }
+    }
+
+    /// Evaluate arguments in source order; return operands in parameter order
+    /// and the places of `mut` arguments (in parameter order).
+    fn call_args(&mut self, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], defaults: Option<FnId>) -> (Vec<Operand>, Vec<Place>) {
+        let mut given: Vec<Option<Operand>> = vec![None; arg_exprs.len()];
+        let mut places: HashMap<usize, Place> = HashMap::new();
+        for (ai, ae) in arg_exprs.iter().enumerate() {
+            let pi = ci.args.iter().position(|s| matches!(s, ArgSlot::Given(x) if *x == ai));
+            match pi {
+                Some(pi) if ci.mut_params.get(pi) == Some(&true) => {
+                    let p = self.place(ae);
+                    let u = self.place_unique(&p);
+                    given[ai] = Some(Operand::Var(u));
+                    places.insert(pi, p);
+                }
+                Some(_) => {
+                    let at = self.ty(ae);
+                    let v = self.expr(ae);
+                    given[ai] = Some(self.esc(v, &at));
+                }
+                None => {
+                    self.expr(ae);
+                }
+            }
+        }
+        let mut ops = Vec::new();
+        let mut mut_places = Vec::new();
+        for (pi, s) in ci.args.iter().enumerate() {
+            match s {
+                ArgSlot::Given(ai) => ops.push(given[*ai].clone().unwrap_or(Operand::Unit)),
+                ArgSlot::Default(di) => {
+                    let d = defaults.and_then(|f| self.prog.fns[f as usize].default_exprs.get(*di).copied().flatten()).and_then(|id| self.prog.find_expr(id));
+                    match d {
+                        Some(d) => {
+                            let v = self.expr(d);
+                            ops.push(v);
+                        }
+                        None => ops.push(Operand::Unit),
+                    }
+                }
+            }
+            if let Some(p) = places.remove(&pi) {
+                mut_places.push(p);
+            }
+        }
+        (ops, mut_places)
+    }
+
+    fn call_fn(&mut self, e: &'a Expr, f: FnId, targs: &[Ty], ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], recv: Option<(Operand, Option<Place>)>) -> Operand {
+        let ty = self.ty(e);
+        let prog = self.prog;
+        let def = &prog.fns[f as usize];
+        let (ops, mut_places) = self.call_args(ci, arg_exprs, Some(f));
+        let (recv_op, recv_place) = match recv {
+            Some((o, p)) => (Some(o), p),
+            None => (None, None),
+        };
+        let mut all: Vec<Operand> = recv_op.iter().cloned().collect();
+        all.extend(ops);
+        if def.abi.is_some() {
+            let name = mangle(&def.qual);
+            let tds = if def.reflect { targs.iter().map(|t| self.td(t)).collect() } else { Vec::new() };
+            if ci.mut_self {
+                let Some(Operand::Var(rv)) = recv_op else { return Operand::Unit };
+                let dst = self.tmp(ty);
+                self.emit(Stmt::MutCall { name, recv: rv, args: all[1..].to_vec(), dst: Some(dst) });
+                if let Some(p) = &recv_place {
+                    if !matches!(p, Place::Root(_)) {
+                        self.place_write(p, Operand::Var(rv));
+                    }
+                }
+                return Operand::Var(dst);
+            }
+            let mut async_variant = false;
+            for (pi, s) in ci.args.iter().enumerate() {
+                if let (Some(Ty::Fn(..)), ArgSlot::Given(ai)) = (ci.param_tys.get(pi), s) {
+                    if self.arg_suspends(arg_exprs[*ai]) {
+                        async_variant = true;
+                    }
+                }
+            }
+            let awaits = def.may_suspend || async_variant;
+            return self.set_tmp(ty, Rv::CallExt { name, args: all, tds, awaits, async_variant });
+        }
+        let fidx = self.fn_index(f);
+        let has_outs = def.sig.self_param == Some(true) || def.sig.params.iter().any(|p| p.is_mut);
+        if has_outs {
+            let t = self.set_tmp(Ty::Unit, Rv::Call(fidx, all));
+            let r = self.set_tmp(ty, Rv::TupleGet(t.clone(), 0));
+            let mut k = 1;
+            if def.sig.self_param == Some(true) {
+                let v = self.set_tmp(Ty::Unit, Rv::TupleGet(t.clone(), k));
+                if let Some(p) = &recv_place {
+                    self.place_write(p, v);
+                }
+                k += 1;
+            }
+            for p in &mut_places {
+                let v = self.set_tmp(Ty::Unit, Rv::TupleGet(t.clone(), k));
+                self.place_write(p, v);
+                k += 1;
+            }
+            return r;
+        }
+        self.set_tmp(ty, Rv::Call(fidx, all))
+    }
+
+    // ------------------------------------------------------------ lambdas
+
+    fn lambda(&mut self, e: &'a Expr, params: &'a [ast::LParam], body: &'a Expr) -> Operand {
+        let ty = self.ty(e);
+        let caps = self.prog.tables.captures.get(&e.id).cloned().unwrap_or_default();
+        let mut cap_ops = Vec::new();
+        for l in &caps {
+            let v = self.local(*l);
+            let lt = self.prog.tables.locals[*l as usize].ty.clone();
+            cap_ops.push(self.esc(Operand::Var(v), &lt));
+        }
+        let outer_self = self.cx.self_var;
+        if let Some(sv) = outer_self {
+            cap_ops.push(Operand::Var(sv));
+        }
+        let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
+        let mut ps = Vec::new();
+        for l in &caps {
+            let ld = &self.prog.tables.locals[*l as usize];
+            let v = self.new_var(&ld.name.clone(), ld.ty.clone());
+            self.cx.locals.insert(*l, v);
+            ps.push(v);
+        }
+        if outer_self.is_some() {
+            let v = self.new_var("self", Ty::Unit);
+            self.cx.self_var = Some(v);
+            ps.push(v);
+        }
+        let n_caps = ps.len();
+        let ptys = match &ty {
+            Ty::Fn(p, _) => p.clone(),
+            _ => vec![],
+        };
+        for (i, p) in params.iter().enumerate() {
+            let v = match &p.name {
+                Some(n) => self.bind_local(n.span, &n.name),
+                None => self.new_var("_", ptys.get(i).cloned().unwrap_or(Ty::Unit)),
+            };
+            ps.push(v);
+        }
+        let r = self.expr(body);
+        self.emit(Stmt::Return(r));
+        let cx = std::mem::replace(&mut self.cx, saved);
+        let idx = self.fns.len() as FnIdx;
+        self.fns.push(Some(AFn {
+            name: format!("lam{idx}"),
+            display: "closure".into(),
+            params: ps,
+            n_caps,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: self.prog.tables.lambda_suspends.get(&e.id).copied().unwrap_or(false),
+            has_outs: false,
+        }));
+        self.set_tmp(ty, Rv::Closure(idx, cap_ops))
+    }
+
+    // ------------------------------------------------------------ patterns
+
+    fn is_pattern(&mut self, v: Operand, p: &'a Pattern) -> Operand {
+        let r = self.tmp(Ty::Bool);
+        self.emit(Stmt::Set(r, Rv::Use(Operand::Bool(false))));
+        self.pat_then(v, p, &mut |s: &mut Self| s.emit(Stmt::Set(r, Rv::Use(Operand::Bool(true)))));
+        Operand::Var(r)
+    }
+
+    /// Emit tests for `p` against `val`; run `k` where the pattern matched
+    /// (after its bindings are set).
+    fn pat_then(&mut self, val: Operand, p: &'a Pattern, k: &mut dyn FnMut(&mut Self)) {
+        if self.prog.tables.pat_unwrap.contains(&p.span) {
+            let n = self.set_tmp(Ty::Bool, Rv::IsNone(val.clone()));
+            let body = self.sub(|s| s.pat_inner(val, p, k));
+            self.emit(Stmt::If(n, vec![], body));
+            return;
+        }
+        self.pat_inner(val, p, k)
+    }
+
+    fn lit_test(&mut self, val: Operand, lit: Operand, td_ty: Ty, k: &mut dyn FnMut(&mut Self)) {
+        let td = self.td(&td_ty);
+        let c = self.set_tmp(Ty::Bool, Rv::Cmp(CmpOp::Eq, val, lit, td));
+        let body = self.sub(|s| k(s));
+        self.emit(Stmt::If(c, body, vec![]));
+    }
+
+    fn pat_inner(&mut self, val: Operand, p: &'a Pattern, k: &mut dyn FnMut(&mut Self)) {
+        match &p.kind {
+            PatKind::Wild => k(self),
+            PatKind::Bind(id) => {
+                let v = self.bind_local(id.span, &id.name);
+                self.emit(Stmt::Set(v, Rv::Use(val)));
+                k(self)
+            }
+            PatKind::NoneLit => {
+                let c = self.set_tmp(Ty::Bool, Rv::IsNone(val));
+                let body = self.sub(|s| k(s));
+                self.emit(Stmt::If(c, body, vec![]));
+            }
+            PatKind::Int(n) => {
+                let float = matches!(self.prog.tables.pat_ty.get(&p.span), Some(Ty::Float));
+                if float {
+                    self.lit_test(val, Operand::Float(*n as f64), Ty::Float, k)
+                } else {
+                    self.lit_test(val, Operand::Int(*n), Ty::Int, k)
+                }
+            }
+            PatKind::Float(f, _) => self.lit_test(val, Operand::Float(*f), Ty::Float, k),
+            PatKind::Str(s) => self.lit_test(val, Operand::Str(s.clone()), Ty::Str, k),
+            PatKind::Bool(b) => {
+                let c = if *b { val } else { self.not(val) };
+                let body = self.sub(|s| k(s));
+                self.emit(Stmt::If(c, body, vec![]));
+            }
+            PatKind::Tuple(ps) => {
+                let mut items = Vec::new();
+                for (i, sp) in ps.iter().enumerate() {
+                    let x = self.set_tmp(Ty::Unit, Rv::TupleGet(val.clone(), i as u32));
+                    items.push((x, sp));
+                }
+                self.pat_seq(&items, k);
+            }
+            PatKind::Or(alts) => {
+                let ok = self.tmp(Ty::Bool);
+                self.emit(Stmt::Set(ok, Rv::Use(Operand::Bool(false))));
+                for (i, alt) in alts.iter().enumerate() {
+                    let body = self.sub(|s| {
+                        s.pat_then(val.clone(), alt, &mut |t: &mut Self| t.emit(Stmt::Set(ok, Rv::Use(Operand::Bool(true)))));
+                    });
+                    if i == 0 {
+                        for st in body {
+                            self.emit(st);
+                        }
+                    } else {
+                        let n = self.not(Operand::Var(ok));
+                        self.emit(Stmt::If(n, body, vec![]));
+                    }
+                }
+                let body = self.sub(|s| k(s));
+                self.emit(Stmt::If(Operand::Var(ok), body, vec![]));
+            }
+            PatKind::Variant { args, .. } => match self.prog.tables.pats.get(&p.span).cloned() {
+                Some(PatRes::SomeInner) => match args.as_ref().and_then(|a| a.first()) {
+                    Some(a) => self.pat_then(val, &a.pat, k),
+                    None => k(self),
+                },
+                Some(PatRes::Ok) | Some(PatRes::Err) => {
+                    let is_ok = matches!(self.prog.tables.pats.get(&p.span), Some(PatRes::Ok));
+                    let c = self.set_tmp(Ty::Bool, Rv::IsOk(val.clone()));
+                    let c = if is_ok { c } else { self.not(c) };
+                    let body = self.sub(|s| match args.as_ref().and_then(|a| a.first()) {
+                        Some(a) => {
+                            let x = s.set_tmp(Ty::Unit, Rv::ResultVal(val));
+                            s.pat_then(x, &a.pat, k);
+                        }
+                        None => k(s),
+                    });
+                    self.emit(Stmt::If(c, body, vec![]));
+                }
+                Some(PatRes::Variant(adt, vi)) => {
+                    let c = self.set_tmp(Ty::Bool, Rv::IsVariant(val.clone(), adt, vi));
+                    let fields = self.prog.adts[adt as usize].variants()[vi as usize].fields.clone();
+                    let body = self.sub(|s| {
+                        let mut items = Vec::new();
+                        if let Some(args) = args {
+                            for (i, a) in args.iter().enumerate() {
+                                let fi = match &a.name {
+                                    Some(n) => fields.iter().position(|(f, _)| f.as_deref() == Some(n.name.as_str())).unwrap_or(i),
+                                    None => i,
+                                };
+                                let x = s.set_tmp(Ty::Unit, Rv::VariantField(val.clone(), adt, vi, fi as u32));
+                                items.push((x, &a.pat));
+                            }
+                        }
+                        s.pat_seq(&items, k);
+                    });
+                    self.emit(Stmt::If(c, body, vec![]));
+                }
+                _ => k(self),
+            },
+        }
+    }
+
+    fn pat_seq(&mut self, items: &[(Operand, &'a Pattern)], k: &mut dyn FnMut(&mut Self)) {
+        match items.split_first() {
+            None => k(self),
+            Some(((v, p), rest)) => {
+                self.pat_then(v.clone(), p, &mut |s: &mut Self| s.pat_seq(rest, k));
+            }
+        }
+    }
+}
+
+use aiol_sema::{AdtId, Ty};
+
+fn cmp_op(op: BinOp) -> CmpOp {
+    match op {
+        BinOp::Eq => CmpOp::Eq,
+        BinOp::Ne => CmpOp::Ne,
+        BinOp::Lt => CmpOp::Lt,
+        BinOp::Le => CmpOp::Le,
+        BinOp::Gt => CmpOp::Gt,
+        _ => CmpOp::Ge,
+    }
+}
+
+fn bin_kind(op: BinOp, t: &Ty) -> BinK {
+    match (t, op) {
+        (Ty::Float, BinOp::Add) => BinK::FltAdd,
+        (Ty::Float, BinOp::Sub) => BinK::FltSub,
+        (Ty::Float, BinOp::Mul) => BinK::FltMul,
+        (Ty::Float, BinOp::Div) => BinK::FltDiv,
+        (Ty::Float, _) => BinK::FltRem,
+        (Ty::Str, _) => BinK::StrAdd,
+        (Ty::List(_), _) => BinK::ListAdd,
+        (_, BinOp::Add) => BinK::IntAdd,
+        (_, BinOp::Sub) => BinK::IntSub,
+        (_, BinOp::Mul) => BinK::IntMul,
+        (_, BinOp::Div) => BinK::IntDiv,
+        _ => BinK::IntRem,
+    }
+}

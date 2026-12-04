@@ -1,0 +1,13 @@
+// std.fs — files.
+
+pub enum Error {
+  NotFound(path: Str)
+  Denied(path: Str)
+  Other(message: Str)
+}
+
+pub extern "aiol" fn read_text(path: Str) -> Result<Str, Error> uses fs
+
+pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses fs
+
+pub extern "aiol" fn exists(path: Str) -> Bool uses fs

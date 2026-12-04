@@ -1,0 +1,14 @@
+[package]
+name = "aiol_driver"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aiol_diag.workspace = true
+aiol_syntax.workspace = true
+aiol_sema.workspace = true
+aiol_air.workspace = true
+aiol_codegen_js.workspace = true
+aiol_codegen_c.workspace = true
+toml.workspace = true
+serde_json.workspace = true

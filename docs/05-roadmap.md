@@ -20,7 +20,7 @@ flowchart LR
 
 ---
 
-## Phase 0 — 설계 (현재)
+## Phase 0 — 설계 (완료)
 
 | 산출물 | 상태 |
 |---|---|
@@ -50,6 +50,27 @@ flowchart LR
 | 표준 라이브러리 | `io`, `fs`, `env`, `str`, `list`, `map`, `set`, `json`, `http`(클라이언트), `time`, `rand` |
 | 툴 | `aiol new/check/build/run/test/fmt/fix/explain`, `--json` 진단, 자동 수정안 20종 이상 |
 | 테스트 | `test` 블록, `expect` power-assert, 효과 교체(`with`) |
+
+### Phase 1 진행 결과 (완료)
+
+| 영역 | 상태 |
+|---|---|
+| 문법·파서·포매터 | 완료: `spec/grammar.ebnf`, 오류 복구 파서, `aiol fmt`, 골든 테스트 |
+| 의미 분석·타입 | 완료: 모듈 그래프, 명명 규칙, shadowing 금지, 양방향 추론, 에러 유니온, 제네릭, interface 기본, 완전성 검사(Maranget) |
+| 효과 | 완료: 선언·추론·검사, 권한 상한선(E3002 + `aiol.toml` 자동 수정), 효과 × 타깃 검사(E3104, 호출 경로 표시) |
+| 백엔드 | 완료: AIR(ANF), **C 백엔드**(RC + copy-on-write로 값 의미론), **JS 백엔드**(Node·브라우저 공용) |
+| 런타임 | 완료: C 런타임 + PAL(Linux·macOS·Windows; HTTP는 libcurl 동적 로드 / WinHTTP), JS 런타임 |
+| 표준 라이브러리 | 완료: `core`(Int/Float/Str/List/Map/Set/Opt/Result 메서드), `io`, `env`, `fs`, `json`, `http`, `time`, `rand`, `storage` |
+| 툴 | 완료: `aiol new/check/build/run/test/fmt/fix/explain/spec/doctor`, `--json` |
+| 테스트 | 완료: `test` 블록, power-assert `expect`, 속성 기반 테스트(100회), `with net = FakeNet...` |
+| 크로스 빌드 | 완료: `zig cc`로 Linux에서 Windows `.exe` 빌드 |
+
+검증:
+- `compiler/tests/conformance`의 언어 적합성 테스트 29개가 **C 백엔드와 JS 백엔드 양쪽에서 모두 통과** (`cargo test`가 둘 다 실행).
+- 같은 프로그램의 출력이 C/JS에서 바이트 단위로 동일. C 쪽은 AddressSanitizer·UBSan·LeakSanitizer 클린.
+- `examples/hello`, `examples/weather-cli`: Linux 바이너리, Windows `.exe`(크로스), 웹 빌드 모두 생성·실행.
+
+Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal` 연산, `Bytes`, `ensures`, `@target`, `sql`/`RelPath`/`Secret`, 웹 개발 서버 핫 리로드, Android·iOS(Phase 4).
 
 **완료 조건**
 - [`examples/weather-cli`](../examples/weather-cli)가 Linux·Windows 바이너리로 빌드되어 실행됨.
@@ -155,12 +176,10 @@ flowchart LR
 
 ---
 
-## 바로 다음 할 일 (Phase 1 착수 시)
+## 바로 다음 할 일 (Phase 2 착수 시)
 
-1. **문법 확정**: `spec/grammar.ebnf` 작성, 미결 사항 Q1(줄바꿈 규칙) 결정.
-2. **저장소 골격**: `compiler/` Cargo 워크스페이스, `runtime/`, `std/` 디렉터리 생성.
-3. **lexer + 파서 + 포매터**: 골든 테스트(입력 → CST 덤프, 입력 → 포맷 결과).
-4. **진단 인프라**: 에러 코드 레지스트리, 텍스트/JSON 출력, 수정안 구조.
-5. **이름 해석 → 타입 검사 → 효과 검사** 순서로 구현.
-6. **AIR + JS 백엔드** 먼저(디버깅 쉬움), 이어서 **C 백엔드**.
-7. `examples/hello` → `examples/weather-cli` 순으로 end-to-end 통과.
+1. **MCP 서버** (`aiol mcp`): `check`, `apply_fix`, `run_tests`, `query_symbol`부터.
+2. **LLM 카드 자동 생성**: 카드 안의 예제를 CI에서 컴파일·실행해 카드와 컴파일러가 어긋나지 않게.
+3. **`aiol std search`**: 표준 라이브러리 시그니처 검색 (API 환각 방지).
+4. **AI-bench v0**: 과제 10개로 시작해 TypeScript·Python과 비교.
+5. 진단 품질 개선: AI-bench 실패 로그에서 자주 나오는 실수를 진단·자동 수정안으로 흡수.

@@ -1,0 +1,165 @@
+// std.core — the prelude. Its public types and methods are available everywhere.
+// Bodies marked `extern "aiol"` are implemented by each target's runtime.
+
+/// A URL. Build one with `url"https://host/path?q={value}"` (values are percent-encoded).
+pub type Url = Opaque
+
+/// An implementation of the `net` effect. See `FakeNet`.
+pub type NetProvider = Opaque
+
+/// Fake network for tests: `with net = FakeNet.respond(200, body) { ... }`.
+pub type FakeNet = Opaque
+
+/// Returned by `Type.parse(value)` on validated types (`type Email = Str where ...`).
+pub type ValidationError = {
+  message: Str
+}
+
+/// Returned by text parsers such as `Int.parse`.
+pub type ParseError = {
+  message: Str
+}
+
+impl FakeNet {
+  /// Every request answers with this status and body.
+  pub extern "aiol" fn respond(status: Int, body: Str) -> NetProvider
+}
+
+impl Url {
+  pub extern "aiol" fn parse(text: Str) -> Result<Url, ParseError>
+  pub extern "aiol" fn to_str(self) -> Str
+}
+
+impl Int {
+  pub extern "aiol" fn parse(text: Str) -> Result<Int, ParseError>
+  pub extern "aiol" fn to_float(self) -> Float
+  pub extern "aiol" fn to_str(self) -> Str
+  pub extern "aiol" fn abs(self) -> Int
+  pub extern "aiol" fn min(self, other: Int) -> Int
+  pub extern "aiol" fn max(self, other: Int) -> Int
+  pub extern "aiol" fn clamp(self, lo: Int, hi: Int) -> Int
+  pub extern "aiol" fn pow(self, exp: Int) -> Int
+}
+
+impl Float {
+  pub extern "aiol" fn parse(text: Str) -> Result<Float, ParseError>
+  /// Truncates toward zero.
+  pub extern "aiol" fn to_int(self) -> Int
+  pub extern "aiol" fn to_str(self) -> Str
+  pub extern "aiol" fn abs(self) -> Float
+  pub extern "aiol" fn min(self, other: Float) -> Float
+  pub extern "aiol" fn max(self, other: Float) -> Float
+  pub extern "aiol" fn floor(self) -> Float
+  pub extern "aiol" fn ceil(self) -> Float
+  pub extern "aiol" fn round(self) -> Float
+  pub extern "aiol" fn sqrt(self) -> Float
+  pub extern "aiol" fn is_nan(self) -> Bool
+}
+
+impl Str {
+  /// Length in UTF-8 bytes.
+  pub extern "aiol" fn byte_len(self) -> Int
+  /// Number of Unicode characters (code points).
+  pub extern "aiol" fn char_count(self) -> Int
+  pub extern "aiol" fn is_empty(self) -> Bool
+  pub extern "aiol" fn contains(self, part: Str) -> Bool
+  pub extern "aiol" fn starts_with(self, prefix: Str) -> Bool
+  pub extern "aiol" fn ends_with(self, suffix: Str) -> Bool
+  /// Character index of the first occurrence.
+  pub extern "aiol" fn index_of(self, part: Str) -> Int?
+  pub extern "aiol" fn trim(self) -> Str
+  pub extern "aiol" fn trim_start(self) -> Str
+  pub extern "aiol" fn trim_end(self) -> Str
+  pub extern "aiol" fn to_upper(self) -> Str
+  pub extern "aiol" fn to_lower(self) -> Str
+  pub extern "aiol" fn split(self, sep: Str) -> List<Str>
+  pub extern "aiol" fn lines(self) -> List<Str>
+  pub extern "aiol" fn replace(self, from: Str, to: Str) -> Str
+  pub extern "aiol" fn repeat(self, count: Int) -> Str
+  /// The characters (code points) as one-character strings.
+  pub extern "aiol" fn chars(self) -> List<Str>
+  /// Characters from `start` (inclusive) to `end` (exclusive), clamped to the string.
+  pub extern "aiol" fn slice(self, start: Int, end: Int) -> Str
+}
+
+impl<T> List<T> {
+  pub extern "aiol" fn len(self) -> Int
+  pub extern "aiol" fn is_empty(self) -> Bool
+  /// The element at `index`, or `none` when out of range. `xs[i]` panics instead.
+  pub extern "aiol" fn get(self, index: Int) -> T?
+  pub extern "aiol" fn first(self) -> T?
+  pub extern "aiol" fn last(self) -> T?
+  pub extern "aiol" fn contains(self, item: T) -> Bool
+  pub extern "aiol" fn index_of(self, item: T) -> Int?
+  pub extern "aiol" fn push(mut self, item: T)
+  pub extern "aiol" fn pop(mut self) -> T?
+  pub extern "aiol" fn insert(mut self, index: Int, item: T)
+  pub extern "aiol" fn remove_at(mut self, index: Int) -> T
+  pub extern "aiol" fn clear(mut self)
+  pub extern "aiol" fn sort(mut self)
+  pub extern "aiol" fn map<U>(self, f: fn(T) -> U) -> List<U>
+  pub extern "aiol" fn filter(self, keep: fn(T) -> Bool) -> List<T>
+  pub extern "aiol" fn find(self, pred: fn(T) -> Bool) -> T?
+  pub extern "aiol" fn any(self, pred: fn(T) -> Bool) -> Bool
+  pub extern "aiol" fn all(self, pred: fn(T) -> Bool) -> Bool
+  pub extern "aiol" fn count(self, pred: fn(T) -> Bool) -> Int
+  pub extern "aiol" fn fold<A>(self, init: A, f: fn(A, T) -> A) -> A
+  pub extern "aiol" fn flat_map<U>(self, f: fn(T) -> List<U>) -> List<U>
+  pub extern "aiol" fn sorted(self) -> List<T>
+  pub extern "aiol" fn sorted_by<K>(self, key: fn(T) -> K) -> List<T>
+  pub extern "aiol" fn reversed(self) -> List<T>
+  pub extern "aiol" fn slice(self, start: Int, end: Int) -> List<T>
+  pub extern "aiol" fn take(self, count: Int) -> List<T>
+  pub extern "aiol" fn skip(self, count: Int) -> List<T>
+  pub extern "aiol" fn enumerate(self) -> List<(Int, T)>
+  pub extern "aiol" fn zip<U>(self, other: List<U>) -> List<(T, U)>
+  /// Elements shown as text and joined with `sep`.
+  @reflect
+  pub extern "aiol" fn join(self, sep: Str) -> Str
+  pub extern "aiol" fn max(self) -> T?
+  pub extern "aiol" fn min(self) -> T?
+  /// Sum of Int or Float elements (0 for an empty list).
+  @reflect
+  pub extern "aiol" fn sum(self) -> T
+}
+
+impl<K, V> Map<K, V> {
+  pub extern "aiol" fn len(self) -> Int
+  pub extern "aiol" fn is_empty(self) -> Bool
+  pub extern "aiol" fn get(self, key: K) -> V?
+  pub extern "aiol" fn contains_key(self, key: K) -> Bool
+  pub extern "aiol" fn insert(mut self, key: K, value: V)
+  pub extern "aiol" fn remove(mut self, key: K)
+  pub extern "aiol" fn keys(self) -> List<K>
+  pub extern "aiol" fn values(self) -> List<V>
+  pub extern "aiol" fn entries(self) -> List<(K, V)>
+}
+
+impl<T> Set<T> {
+  pub extern "aiol" fn from(items: List<T>) -> Set<T>
+  pub extern "aiol" fn len(self) -> Int
+  pub extern "aiol" fn is_empty(self) -> Bool
+  pub extern "aiol" fn contains(self, item: T) -> Bool
+  pub extern "aiol" fn insert(mut self, item: T)
+  pub extern "aiol" fn remove(mut self, item: T)
+  pub extern "aiol" fn to_list(self) -> List<T>
+}
+
+impl<T> T? {
+  pub extern "aiol" fn is_some(self) -> Bool
+  pub extern "aiol" fn is_none(self) -> Bool
+  pub extern "aiol" fn map<U>(self, f: fn(T) -> U) -> U?
+  pub extern "aiol" fn and_then<U>(self, f: fn(T) -> U?) -> U?
+  pub extern "aiol" fn ok_or<E>(self, err: E) -> Result<T, E>
+}
+
+impl<T, E> Result<T, E> {
+  pub extern "aiol" fn is_ok(self) -> Bool
+  pub extern "aiol" fn is_err(self) -> Bool
+  pub extern "aiol" fn ok(self) -> T?
+  pub extern "aiol" fn err(self) -> E?
+  pub extern "aiol" fn map<U>(self, f: fn(T) -> U) -> Result<U, E>
+  pub extern "aiol" fn map_err<F>(self, f: fn(E) -> F) -> Result<T, F>
+  pub extern "aiol" fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>
+  pub extern "aiol" fn unwrap_or(self, default: T) -> T
+}

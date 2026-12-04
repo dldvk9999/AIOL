@@ -2,9 +2,9 @@
 // aiol run --target web          → 개발 서버 + 핫 리로드
 // aiol build --target android    → dist/android/todo.apk
 
-use std.ui.{Column, Row, Text, TextField, Button, Checkbox, SegmentedControl, Spacer}
+use std.ui.{Button, Checkbox, Column, Row, SegmentedControl, Spacer, Text, TextField}
 use app.model
-use app.model.{Todo, Filter}
+use app.model.{Filter, Todo}
 
 pub view Main() uses storage {
   state todos: List<Todo> = model.load_todos()

@@ -76,7 +76,7 @@ my-app/
 ```aiol
 use std.http                     // 모듈: http.get(...), http.Error
 use std.ui.{Column, Text}        // 타입·view는 이름으로 가져올 수 있음
-use app.model.{Todo, Filter}
+use app.model.{Filter, Todo}
 use app.weather                  // weather.fetch(city)
 ```
 - **와일드카드 import 없음.** 모든 이름의 출처가 파일 상단에 보인다.
@@ -469,7 +469,7 @@ SwiftUI / Jetpack Compose와 비슷한 **선언형 UI**. 컴파일 결과는 가
 ```aiol
 use std.ui.{Column, Row, Text, TextField, Button, Checkbox}
 use app.model
-use app.model.{Todo, Filter}
+use app.model.{Filter, Todo}
 
 pub view TodoApp() uses storage {
   state todos: List<Todo> = model.load_todos()

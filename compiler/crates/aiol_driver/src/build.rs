@@ -1,0 +1,175 @@
+//! Builds: lowering to AIR and running the backends.
+
+use crate::Compilation;
+use aiol_air::Air;
+use std::path::{Path, PathBuf};
+
+pub use aiol_codegen_js::Entry;
+
+/// Lower a checked compilation to AIR.
+pub fn lower(comp: &Compilation) -> Air {
+    let prog = comp.program.as_ref().expect("checked program");
+    let src = |span: aiol_diag::Span| comp.sources.get(span.file).slice(span).to_string();
+    aiol_air::lower(prog, &src)
+}
+
+/// The JavaScript program (runtime included).
+pub fn js(comp: &Compilation, air: &Air, entry: &Entry) -> String {
+    let _ = comp;
+    aiol_codegen_js::generate(air, entry)
+}
+
+fn write(path: &Path, text: &str) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    }
+    std::fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+/// `aiol build --target web` → `dist/web/{index.html, app.js}`.
+pub fn build_web(comp: &Compilation, out_dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let air = lower(comp);
+    let script = js(comp, &air, &Entry::Main { prog_name: comp.manifest.name.clone() });
+    let app = out_dir.join("app.js");
+    let index = out_dir.join("index.html");
+    write(&app, &script)?;
+    write(&index, &aiol_codegen_js::html_page(&comp.manifest.name, "app.js"))?;
+    Ok(vec![index, app])
+}
+
+/// A Node.js script for `aiol run --target node` / `aiol test --target web`.
+pub fn build_node(comp: &Compilation, entry: &Entry, out: &Path) -> Result<PathBuf, String> {
+    let air = lower(comp);
+    write(out, &js(comp, &air, entry))?;
+    Ok(out.to_path_buf())
+}
+
+/// The C program (runtime included).
+pub fn c_source(air: &Air, entry: &aiol_codegen_c::Entry) -> String {
+    aiol_codegen_c::generate(air, entry)
+}
+
+/// The host operating system as an AIOL target name.
+pub fn host_target() -> &'static str {
+    if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    }
+}
+
+fn on_path(exe: &str) -> bool {
+    let Some(paths) = std::env::var_os("PATH") else { return false };
+    std::env::split_paths(&paths).any(|d| {
+        let p = d.join(exe);
+        p.is_file() || (cfg!(windows) && d.join(format!("{exe}.exe")).is_file())
+    })
+}
+
+/// A C compiler command for `target`: the system compiler for the host,
+/// otherwise `zig cc` (or MinGW for Windows) for cross builds.
+pub fn c_compiler(target: &str) -> Result<Vec<String>, String> {
+    let host = host_target();
+    let zig_target = match target {
+        "windows" => "x86_64-windows-gnu",
+        "linux" => "x86_64-linux-gnu",
+        "macos" => "x86_64-macos",
+        _ => return Err(format!("`{target}` is not a native target")),
+    };
+    if target == host {
+        if let Ok(cc) = std::env::var("CC") {
+            if !cc.trim().is_empty() {
+                return Ok(cc.split_whitespace().map(String::from).collect());
+            }
+        }
+        for c in ["cc", "gcc", "clang"] {
+            if on_path(c) {
+                return Ok(vec![c.into()]);
+            }
+        }
+    }
+    if on_path("zig") {
+        return Ok(vec!["zig".into(), "cc".into(), "-target".into(), zig_target.into()]);
+    }
+    if target == "windows" && on_path("x86_64-w64-mingw32-gcc") {
+        return Ok(vec!["x86_64-w64-mingw32-gcc".into()]);
+    }
+    // `pip install ziglang` provides zig as a Python module.
+    for py in ["python3", "python"] {
+        if on_path(py) {
+            let ok = std::process::Command::new(py).args(["-c", "import ziglang"]).output().map(|o| o.status.success()).unwrap_or(false);
+            if ok {
+                return Ok(vec![py.into(), "-m".into(), "ziglang".into(), "cc".into(), "-target".into(), zig_target.into()]);
+            }
+        }
+    }
+    if target == host {
+        Err("no C compiler found: install gcc or clang (or zig), or set CC".into())
+    } else {
+        Err(format!("cross-compiling to {target} needs zig: install it from https://ziglang.org or with `pip install ziglang`"))
+    }
+}
+
+/// Compile C source to a native executable.
+pub fn compile_c(source: &str, target: &str, c_path: &Path, exe: &Path, release: bool) -> Result<(), String> {
+    write(c_path, source)?;
+    let cc = c_compiler(target)?;
+    let mut cmd = std::process::Command::new(&cc[0]);
+    cmd.args(&cc[1..]);
+    cmd.arg(if release { "-O2" } else { "-O1" });
+    cmd.args(["-std=gnu11", "-w", "-o"]);
+    cmd.arg(exe);
+    cmd.arg(c_path);
+    cmd.arg("-lm");
+    match target {
+        "windows" => {
+            cmd.args(["-lwinhttp", "-lshell32"]);
+        }
+        "linux" => {
+            cmd.arg("-ldl");
+        }
+        _ => {}
+    }
+    if let Some(dir) = exe.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    }
+    let out = cmd.output().map_err(|e| format!("cannot run {}: {e}", cc.join(" ")))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let short: String = err.lines().take(30).collect::<Vec<_>>().join("\n");
+        return Err(format!("C compiler failed ({}):\n{short}", cc.join(" ")));
+    }
+    Ok(())
+}
+
+/// The executable file name for a target.
+pub fn exe_name(name: &str, target: &str) -> String {
+    if target == "windows" {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    }
+}
+
+/// `aiol build --target linux|windows|macos` → `dist/<target>/<name>[.exe]`.
+pub fn build_native(comp: &Compilation, target: &str, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
+    let air = lower(comp);
+    let src = c_source(&air, &aiol_codegen_c::Entry::Main);
+    let exe = out_dir.join(exe_name(&comp.manifest.name, target));
+    let c_path = comp.root.join(".aiol").join("build").join(target).join(format!("{}.c", comp.manifest.name));
+    compile_c(&src, target, &c_path, &exe, release)?;
+    Ok(exe)
+}
+
+/// A native test executable for the host.
+pub fn build_native_tests(comp: &Compilation) -> Result<PathBuf, String> {
+    let air = lower(comp);
+    let src = c_source(&air, &aiol_codegen_c::Entry::Tests);
+    let target = host_target();
+    let dir = comp.root.join(".aiol").join("test");
+    let exe = dir.join(exe_name(&format!("{}-tests", comp.manifest.name), target));
+    compile_c(&src, target, &dir.join("tests.c"), &exe, false)?;
+    Ok(exe)
+}
