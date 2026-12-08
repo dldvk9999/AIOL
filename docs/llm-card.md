@@ -46,7 +46,7 @@ r"""{"a": 1}"""             // triple quotes may contain `"` and newlines (commo
 ["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
 0..10                        // range without 10; `0..=10` includes it
 x.to_float()                 // explicit conversion; T -> T? is the only implicit lift
-price * 2 + 0.5d             // Decimal: exact (+ - * never round); Int literals fit, Float does not
+price * 2 + 0.5d             // Decimal: exact, any size (+ - * never round or overflow); Int literals fit, Float does not
                              // `/` keeps 20 places; d.round(2), d.to_fixed(2); halves round away from zero
 ```
 
@@ -69,7 +69,7 @@ let s: Shape = .Circle(radius: 1.0)   // leading dot when type is known
 
 pub type Email = Str where self.contains("@")   // validated: Email.parse(s) -> Result<Email, ValidationError>
 
-@derive(Json, Ord)            // Eq, Hash, Show are automatic when possible
+@derive(Ord)                  // Eq, Hash, Show and JSON are automatic when possible
 pub type Item = { name: Str, price: Decimal }
 ```
 
@@ -284,8 +284,9 @@ use std.storage  (uses storage)
 `mut` = changes the receiver (call it on a `var`). More: `aiol std search "<need>"`, `aiol query <Type.method>`.
 ```
 <!-- std:end -->
+JSON: `json.decode` needs no derive. Unknown keys are ignored; a missing or `null` key is `none` for `T?`, else an error; `Int` takes only integer literals.
 Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
-Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. A name pattern unwraps only at the top (`if let x = opt`, `match opt { none => 0, x => x }`); inside a variant or tuple it binds the whole `T?`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
 
 ## A complete program
 ```aiol check

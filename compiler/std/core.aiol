@@ -241,7 +241,7 @@ impl<K, V> Map<K, V> {
   pub extern "aiol" fn len(self) -> Int
   /// True when there are no entries.
   pub extern "aiol" fn is_empty(self) -> Bool
-  /// The value for `key`, or `none`. `m[key]` panics instead.
+  /// The value for `key`, or `none`; `m[key]` is the same.
   pub extern "aiol" fn get(self, key: K) -> V?
   /// True if `key` has a value.
   pub extern "aiol" fn contains_key(self, key: K) -> Bool

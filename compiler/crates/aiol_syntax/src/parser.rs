@@ -130,11 +130,15 @@ impl<'c> Parser<'c> {
     }
     /// The first token after any newlines.
     fn peek_past_nl(&self) -> &Tok {
+        self.peek_past_nl_at(0)
+    }
+    /// The `k`-th token after any newlines.
+    fn peek_past_nl_at(&self, k: usize) -> &Tok {
         let mut i = self.pos;
         while i < self.toks.len() - 1 && matches!(self.toks[i].tok, Tok::Newline { .. }) {
             i += 1;
         }
-        &self.toks[i].tok
+        &self.toks[(i + k).min(self.toks.len() - 1)].tok
     }
     fn new_id(&mut self) -> ExprId {
         let id = self.next_id;
@@ -1356,9 +1360,12 @@ impl<'c> Parser<'c> {
         loop {
             // Method chains may continue on the next line with a leading `.` / `?.`,
             // but not after a block-like expression: a line `.Done` after `if ... { }`
-            // is a new statement (an enum variant), not `(if ...).Done`.
+            // is a new statement (an enum variant), not `(if ...).Done`. Nor when the name
+            // after the dot is capitalized: methods and fields are snake_case, so a line
+            // `.Saved(x)` is always a variant.
             let block_like = matches!(e.kind, ExprKind::If { .. } | ExprKind::Match { .. } | ExprKind::Block(_) | ExprKind::Scope(_));
-            if !block_like && self.is_nl() && matches!(self.peek_past_nl(), Tok::Dot | Tok::QuestionDot) {
+            let variant_next = matches!(self.peek_past_nl_at(1), Tok::Ident(n) if n.starts_with(|c: char| c.is_uppercase()));
+            if !block_like && !variant_next && self.is_nl() && matches!(self.peek_past_nl(), Tok::Dot | Tok::QuestionDot) {
                 self.skip_nl();
             }
             match self.peek().clone() {

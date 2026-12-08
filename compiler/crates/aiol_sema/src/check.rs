@@ -2759,7 +2759,7 @@ impl Sema {
                 self.prog.tables.pat_unwrap.insert(p.span);
                 self.prog.tables.pats.insert(p.span, PatRes::SomeInner);
                 match args.as_deref() {
-                    Some([a]) => self.pattern(&a.pat, &inner, allow_bind),
+                    Some([a]) => self.sub_pattern(&a.pat, &inner, allow_bind),
                     _ => self.err("E2022", p.span, "`Some` has exactly one value: `Some(x)`"),
                 }
                 return;
@@ -2783,6 +2783,19 @@ impl Sema {
             }
         }
         self.pattern_inner(p, &t, allow_bind)
+    }
+
+    /// A pattern inside another one (a tuple element, a variant or `Ok`/`Err` field). Only a
+    /// top-level name unwraps an optional (`if let x = opt`, `match opt { x => ... }`); a nested
+    /// name binds the whole value, as in Rust and Swift: `Saved(store)` with `store: Store?`
+    /// binds a `Store?` and matches `none` too.
+    fn sub_pattern(&mut self, p: &Pattern, ty: &Ty, allow_bind: bool) {
+        if matches!(p.kind, PatKind::Bind(_)) {
+            self.prog.tables.pat_ty.insert(p.span, ty.clone());
+            let t = self.shallow(ty);
+            return self.pattern_inner(p, &t, allow_bind);
+        }
+        self.pattern(p, ty, allow_bind)
     }
 
     fn pattern_inner(&mut self, p: &Pattern, t: &Ty, allow_bind: bool) {
@@ -2827,7 +2840,7 @@ impl Sema {
                     }
                 };
                 for (sp, st) in ps.iter().zip(tys.iter()) {
-                    self.pattern(sp, st, allow_bind);
+                    self.sub_pattern(sp, st, allow_bind);
                 }
             }
             PatKind::Or(ps) => {
@@ -2866,7 +2879,7 @@ impl Sema {
                     self.err("E2022", p.span, format!("`{}` has exactly one value", name.name));
                 }
                 for a in args {
-                    self.pattern(&a.pat, inner.as_ref().unwrap_or(&Ty::Error), allow_bind);
+                    self.sub_pattern(&a.pat, inner.as_ref().unwrap_or(&Ty::Error), allow_bind);
                 }
             }
             return;
@@ -2976,7 +2989,7 @@ impl Sema {
                     },
                     None => fields.get(i).map(|f| f.1.clone()).unwrap_or(Ty::Error),
                 };
-                self.pattern(&a.pat, &ft, allow_bind);
+                self.sub_pattern(&a.pat, &ft, allow_bind);
             }
         }
     }

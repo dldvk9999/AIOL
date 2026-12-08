@@ -110,7 +110,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 > 이 단계에서 문법이 바뀔 수 있다. 그래서 UI·모바일보다 먼저 한다. 사용자가 많아진 뒤에 문법을 바꾸면 비싸다.
 
-### Phase 2 진행 결과 (툴체인 완료, 측정 대기)
+### Phase 2 진행 결과 (툴체인·AIOL pilot 완료, 언어 간 비교 측정 대기)
 
 | 영역 | 상태 |
 |---|---|
@@ -125,9 +125,11 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | `Decimal` | 완료: 임의 정밀도 정확 연산(C는 10⁹진 limb, JS는 BigInt). `+ - * / %`, 비교, `round`/`to_fixed`/`parse`, JSON, `List.sum`. `/`는 소수 20자리 반올림. Int 리터럴은 Decimal 자리에 그대로, Float 리터럴은 `1.5d` 자동 수정, Int 섞기는 `.to_decimal()` 자동 수정. Python `decimal`과 무작위 3000건 대조, C/JS 동일. W2002(돈에 Float) 재활성화 |
 | 진단 추가 | W2003(옵셔널 보간 → `?? 기본값` 수정안), `let ... else`에 `Result` → `.ok()` 수정안, Rust식 `f()?.g()` → `(f()?).g()` 수정안, 본문에 에러가 있으면 W3001 생략 |
 | 검증된 타입 | 설계대로 base 타입으로 읽힘(`Email`을 `Str` 자리에, `Str` 메서드 호출). `fs.RelPath`(경로 탈출 차단, `dir.join(name)?`) 구현. 카드는 실제로 있는 보안 타입만 안내 |
-| 표준 라이브러리 | `Str.words`, `pad_start`/`pad_end`, `strip_prefix`/`strip_suffix` |
+| 표준 라이브러리 | `Str.words`, `pad_start`/`pad_end`, `strip_prefix`/`strip_suffix`, `Str.code_points`/`from_code_point`, `fs.is_dir`/`list_dir`/`create_dir`/`remove` |
+| 에이전트 pilot | API 키 없이 대화형 세션의 서브에이전트로 실행(`run.py prepare`/`score`). 1차: AIOL 과제 8개 전부 해결. 로그에서 마찰 11건을 찾아 수정(아래). 2차: 마찰이 많던 4개를 다시 실행해 4개 모두 해결, 3개는 처음 컴파일한 코드가 숨은 케이스를 전부 통과(1차는 같은 4개 중 첫 컴파일 빌드 성공 1개). 남은 1개의 원인 2건도 수정. 과제당 1회라 비교 리포트가 아니라 마찰 찾기용([README](../bench/ai-bench/README.md#pilot-runs)) |
+| pilot 반영 | `Some(x)` 표현식 허용, match 갈래에 `return`/`break`/`continue`, `env.exit -> Never`, 테스트용 `panics(\|\| ...)`, Rust식 raw string 진단(E0016), `json.decode`를 JSON 문법대로 엄격하게(두 런타임 동일, `Int`는 정수 리터럴만), `--target all` = 패키지 타깃, `aiol query Decimal`, 중첩 패턴의 이름은 `T?` 전체를 묶음, 줄 첫 `.Variant`는 새 식, 카드 보강([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 3차) |
 
-**아직 안 한 것**: 실제 AI 에이전트로 AI-bench를 돌린 결과. 하네스는 가짜 에이전트로 검증만 했다(AIOL·Rust 파이프라인 포함). 모델 실행에는 API 키(또는 사용량 동의)가 필요해 측정 명령만 문서화했다([README](../bench/ai-bench/README.md#running-an-agent)). 이 결과가 나와야 Phase 2 완료 조건(리포트 발행)이 충족된다. 과제는 계획한 30개 중 16개다.
+**아직 안 한 것**: 언어 간 비교 측정. pilot은 AIOL만, 과제당 1회였다. Python·TypeScript·Rust를 같은 방식(서브에이전트, 같은 프롬프트)으로, 과제당 3회 이상 돌려 `run.py report`로 리포트를 내야 Phase 2 완료 조건이 충족된다. 과제는 계획한 30개 중 16개다.
 
 ---
 
@@ -197,8 +199,8 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 ## 바로 다음 할 일
 
-1. **AI-bench 실측**: Claude Code로 AIOL(카드만 / 카드 + MCP), Python, TypeScript, Rust를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행. 클라우드 세션에서는 환경 변수 `ANTHROPIC_API_KEY`가 있어야 한다.
+1. **AI-bench 비교 측정**: 서브에이전트(`run.py prepare`/`score`, API 키 불필요)로 AIOL, Python, TypeScript, Rust를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행. 셸에서 띄울 수 있는 에이전트가 있으면 `run.py agent`도 된다.
 2. 결과에 따라 **언어·툴 수정 후 재측정**: 첫 시도 빌드 실패의 상위 원인을 진단·자동 수정안·카드로 흡수.
-3. 알려진 빈틈: `std.fs`에 디렉터리 목록·생성·삭제가 없음, 테스트에서 panic을 기대하는 방법이 없음, `sql"..."`·`Secret<T>` 미구현.
+3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음.
 4. AI-bench 확장: 과제 30개(서버·HTTP 클라이언트 과제는 가짜 네트워크로), 다른 에이전트.
 5. 그다음 Phase 3(UI).

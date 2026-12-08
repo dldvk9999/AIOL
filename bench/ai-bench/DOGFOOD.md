@@ -67,6 +67,22 @@ now snapshots at the first compile or run of changed code.
 | 36 | The card did not say: that `args()[0]` is the program, that `print` adds a newline, what `main` returning `Err` does, the escapes, raw strings with quotes, which characters `trim` removes, that `sorted_by` is stable and takes tuple keys, how Decimal rounds, where `aiol build` writes, that `aiol run --` eats the first `--` | the card and the std doc comments say it |
 | 37 | Round 2's open items: no directory operations, no way to test a panic | `fs.is_dir`, `list_dir`, `create_dir`, `remove` (tested on both backends in `tests/host`); `expect panics(|| f())` in tests |
 
+### Pilot 2: the four tasks with the most friction, after the fixes
+
+`json-people`, `bank-ledger`, `invoice` and `todo-file` were run again the same way, now with
+the corrected first-attempt snapshot. Again all four were fully solved. Three of the four
+passed every hidden case with the first code they compiled: `aiol check` was clean the first
+time. In pilot 1 the same three had 1 to 11 errors on the first compile, and the `json-people`
+agent wrote its own JSON parser. `todo-file` failed its first build on two new frictions, both
+fixed below. With them fixed, its first attempt compiles as written and passes 8 of 8.
+
+| # | friction | fix |
+|---|---|---|
+| 38 | A line `.Success(...)` after `let updated = Store {...}` was read as a method call on the line above | a newline followed by `.` and a capitalized name always starts a new expression (methods and fields are snake_case) |
+| 39 | A name in a variant pattern on an optional field (`Success(lines, store)` with `store: Store?`) matched only a present value: E2003 non-exhaustive, and `store` was a `Store` | a name inside a variant, tuple or `Ok`/`Err` pattern binds the whole `T?`, as in Rust and Swift. Only a top-level name unwraps (`if let x = opt`, `match opt { none => 0, x => x }`) |
+| 40 | `Map.get`'s doc said `m[key]` panics, the card said it is `V?` (the card is right) | doc fixed |
+| 41 | Not in the card: whether `json.decode` needs `@derive(Json)`, how it treats missing, `null` and unknown keys, and that `Decimal` has no size limit | `json.decode`'s doc and one card line state the rules; the card's Decimal line says "exact, any size" |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

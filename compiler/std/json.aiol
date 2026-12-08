@@ -5,7 +5,11 @@ pub type DecodeError = {
   message: Str
 }
 
-/// Decode JSON text into the type the call site expects.
+/// Decode JSON text into the type the call site expects (no `@derive` needed).
+/// Records are objects: unknown keys are ignored, and a missing or `null` key is `none` for a
+/// `T?` field and an error otherwise. `Int` takes only integer literals (`30`, not `30.0`), `Float`
+/// any number, `Decimal` a number or a string. Enums are `"Variant"` or `{"Variant": {fields}}`.
+/// Text after the JSON value is an error.
 @reflect
 pub extern "aiol" fn decode<T>(text: Str) -> Result<T, DecodeError>
 

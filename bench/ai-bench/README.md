@@ -164,6 +164,23 @@ then copies the reference:
 python3 run.py agent --lang aiol --name oracle --agent "sh $PWD/tools/oracle_agent.sh {lang} {task}"
 ```
 
+## Pilot runs
+
+These runs were made with subagents of an interactive Claude Code session (`prepare`/`score`, AIOL
+card only, one run per task). They are pilots, not the comparison: no other language was run the
+same way, and one run per task is noise-prone. They were used to find frictions
+([DOGFOOD.md](DOGFOOD.md), round 3).
+
+| run | tasks | fully solved | hidden cases | first attempt builds | first attempt hidden | toolchain calls | failing calls | seconds | tokens per task |
+|---|---|---|---|---|---|---|---|---|---|
+| pilot 1 | 8 | 8 of 8 | 100% | not valid (see below) | not valid | 16.1 | — | 126 | 73k–112k |
+| pilot 2 (4 hardest of pilot 1, after fixes) | 4 | 4 of 4 | 100% | 75% | 84% | 15.2 | 0.5 | 109 | 82k–88k |
+
+In pilot 1 the first-attempt snapshot was taken at the first toolchain call, which was often an
+`aiol query` before any code was written; the logs show that the first compile of the agent's
+own code built in 5 of 8 runs, and in 1 of the 4 tasks repeated in pilot 2. On those 4 tasks,
+pilot 1 averaged 21 toolchain calls and 159 seconds, pilot 2 15.2 calls and 109 seconds.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

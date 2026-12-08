@@ -235,3 +235,39 @@ test "panics checks that a closure panics" {
   expect not panics(|| checked_div(4, 2))
   expect panics(|| [1, 2][5])
 }
+
+enum Saved {
+  Done(lines: List<Str>, store: Int?)
+  Failed(code: Int)
+}
+
+fn saved(n: Int) -> Saved {
+  let lines = ["n {n}"]
+  .Done(lines: lines, store: if n > 0 { n } else { none })
+}
+
+fn stored(s: Saved) -> Int {
+  match s {
+    Done(_, store) => store ?? -1
+    Failed(code) => code
+  }
+}
+
+test "a nested name binds the whole optional" {
+  expect stored(saved(4)) == 4
+  expect stored(saved(0)) == -1
+  expect stored(.Failed(code: 7)) == 7
+  let pair: (Int?, Str) = (none, "x")
+  let (a, b) = pair
+  expect a == none
+  expect b == "x"
+}
+
+test "a top-level name still unwraps" {
+  let o: Int? = 3
+  let r = match o {
+    none => 0
+    x => x + 1
+  }
+  expect r == 4
+}
