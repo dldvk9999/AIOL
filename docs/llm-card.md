@@ -13,7 +13,7 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 2. No null: use `T?`, `none`, `??`, `?.`, `if let`, `let ... else`.
 3. No exceptions: fallible functions return `Result<T, E>`; propagate with `?`. Ignoring a `Result` is an error.
 4. No inheritance, macros, reflection, implicit conversions, function overloading, global mutable variables, wildcard imports.
-5. No shadowing inside a function: every local name is unique.
+5. No shadowing: a local name is unique in its function and must not reuse a function, constant or module name of the file (`let total = total(xs)` is an error).
 6. Logical operators are words: `and`, `or`, `not`. No `&&`, `||`, `!`.
 7. No semicolons. Blocks use braces. Indentation is not significant.
 8. Naming is enforced: `PascalCase` types/enums/variants/views, `snake_case` functions/variables/fields, `SCREAMING_SNAKE_CASE` constants.
@@ -25,6 +25,7 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
 - Entry point: `src/main.aiol` with `pub fn main()` (CLI/server) or `pub view Main()` (GUI app).
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr and exits with status 1. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.ui.{Column, Text}     // types/views by name
@@ -38,12 +39,15 @@ var b = 2                    // mutable (locals only)
 const MAX: Int = 10          // module-level constant
 // Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), Bytes, ()
 // Str has no len(): use byte_len() or char_count()
-"Hello {name}"               // interpolation; "\{" for a literal brace; r"raw {no interp}"
+"Hello {name}"               // interpolation; escapes \n \t \r \0 \\ \" \{ \} \u{1F600}
+r"C:\raw {no interp}"        // raw: no escapes, no interpolation
+r"""{"a": 1}"""             // triple quotes may contain `"` and newlines (common indent removed)
 [1, 2, 3]                    // List<Int>
 ["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
 0..10                        // range without 10; `0..=10` includes it
 x.to_float()                 // explicit conversion; T -> T? is the only implicit lift
-price * 2 + 0.5d             // Decimal: exact; Int literals fit, Float does not; `/` rounds to 20 places
+price * 2 + 0.5d             // Decimal: exact (+ - * never round); Int literals fit, Float does not
+                             // `/` keeps 20 places; d.round(2), d.to_fixed(2); halves round away from zero
 ```
 
 ## Types
@@ -103,6 +107,10 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
 let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
 let n = maybe_num else { return Err(.Missing) }
+let v = match parse(s) {
+  Ok(v) => v
+  Err(e) => return Err(.Bad(e))       // return / break / continue work as match arms
+}
 panic("bug")                          // programmer bugs only; also assert(cond)
 ```
 
@@ -165,6 +173,9 @@ pub view Profile(id: Int) uses net {
 test "area of empty is zero" {
   expect area(.Empty) == 0.0           // failures print every sub-expression value
 }
+test "index out of range panics" {
+  expect panics(|| [1, 2][5])          // panics(f): did f panic? (tests only)
+}
 test "reverse twice" for (xs: List<Int>) {   // property-based
   expect xs.reversed().reversed() == xs
 }
@@ -181,7 +192,7 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 
 ## Security types
 - `Url`: `url"https://x.org/s?q={q}"` percent-encodes interpolated values.
-- `fs.RelPath`: a relative path that cannot leave its directory. Check every file name that comes from input:
+- `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
   `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`. A `RelPath` reads as a `Str`.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
 - Not implemented yet: `sql"..."`, `Secret<T>`, `Html`, `aiol audit`. Validate such input by hand for now.
@@ -215,8 +226,8 @@ Str:      byte_len() -> Int · char_count() -> Int · is_empty() -> Bool · is_a
           to_upper() -> Str · to_lower() -> Str · split(sep: Str) -> List<Str>
           words() -> List<Str> · lines() -> List<Str> · replace(from: Str, to: Str) -> Str
           repeat(count: Int) -> Str · pad_start(width: Int, fill: Str) -> Str
-          pad_end(width: Int, fill: Str) -> Str · chars() -> List<Str>
-          slice(start: Int, end: Int) -> Str
+          pad_end(width: Int, fill: Str) -> Str · chars() -> List<Str> · code_points() -> List<Int>
+          Str.from_code_point(code: Int) -> Str? · slice(start: Int, end: Int) -> Str
 List:     len() -> Int · is_empty() -> Bool · get(index: Int) -> T? · first() -> T?
           last() -> T? · contains(item: T) -> Bool · index_of(item: T) -> Int? · mut push(item: T)
           mut pop() -> T? · mut insert(index: Int, item: T) · mut remove_at(index: Int) -> T
@@ -247,10 +258,12 @@ types:    type ValidationError = { message: Str } · type ParseError = { message
 use std.io  (uses io)
     io.print(text: Str) · io.eprint(text: Str) · io.read_line() -> Str? · io.read_all() -> Str
 use std.env  (uses env)
-    env.args() -> List<Str> · env.get(name: Str) -> Str? · env.exit(code: Int)
+    env.args() -> List<Str> · env.get(name: Str) -> Str? · env.exit(code: Int) -> Never
 use std.fs  (uses fs)
     fs.read_text(path: Str) -> Result<Str, Error>
     fs.write_text(path: Str, text: Str) -> Result<(), Error> · fs.exists(path: Str) -> Bool
+    fs.is_dir(path: Str) -> Bool · fs.list_dir(path: Str) -> Result<List<Str>, Error>
+    fs.create_dir(path: Str) -> Result<(), Error> · fs.remove(path: Str) -> Result<(), Error>
     enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
     type fs.RelPath = Str where … (`RelPath.parse(s)`)
     RelPath.join(rest: Str) -> Result<RelPath, ValidationError>
@@ -272,7 +285,7 @@ use std.storage  (uses storage)
 ```
 <!-- std:end -->
 Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
-Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
 
 ## A complete program
 ```aiol check
@@ -327,11 +340,12 @@ test "never more than limit" for (text: Str, limit: Int) {
 
 ## Toolchain
 ```
-aiol check --json [--target web|windows|linux|android|ios|all]   # diagnostics with ids and fixes
+aiol check --json [--target web|windows|linux|android|ios]   # diagnostics with ids and fixes
+                              # default: the targets in aiol.toml `[targets] build`
 aiol fix                      # apply auto-applicable fixes
 aiol test [--json] [--target web] [--filter F]
-aiol run [-- args]            # build and run on this machine
-aiol build --target <t>
+aiol run [-- args]            # build and run on this machine (the first `--` is not passed on)
+aiol build --target <t>       # output in dist/<t>/
 aiol explain E3001
 aiol std search "parse csv"   # look up real std APIs instead of guessing
 aiol query <symbol>           # signature, effects, doc, location

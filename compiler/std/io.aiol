@@ -1,9 +1,9 @@
 // std.io — console input and output.
 
-/// Print a line to standard output.
+/// Print `text` and a newline to standard output.
 pub extern "aiol" fn print(text: Str) uses io
 
-/// Print a line to standard error.
+/// Print `text` and a newline to standard error.
 pub extern "aiol" fn eprint(text: Str) uses io
 
 /// Read one line from standard input (without the newline); `none` at end of input.

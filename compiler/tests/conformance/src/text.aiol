@@ -114,6 +114,43 @@ test "json errors" {
   expect d.is_err()
 }
 
+fn json_msg(text: Str) -> Str {
+  let r: Result<List<Int>, json.DecodeError> = json.decode(text)
+  match r {
+    Ok(xs) => "ok {xs}"
+    Err(e) => e.message
+  }
+}
+
+test "json numbers follow the JSON grammar" {
+  expect json_msg("[1, -2, 0]") == "ok [1, -2, 0]"
+  expect json_msg("[30.0]") == "[0]: expected an integer"
+  expect json_msg("[1e1]") == "[0]: expected an integer"
+  expect json_msg("[2.5e1]") == "[0]: expected an integer"
+  expect json_msg("[020]") == "invalid JSON: expected ',' or ']' at position 2"
+  expect json_msg("[20.]") == "invalid JSON: invalid number at position 4"
+  expect json_msg("[-]") == "invalid JSON: invalid number at position 2"
+  expect json_msg("[.5]") == "invalid JSON: unexpected character at position 1"
+  expect json_msg("[1] x") == "invalid JSON: unexpected data after JSON value at position 4"
+  let f: Result<List<Float>, json.DecodeError> = json.decode("[1, 2.5, -1e2]")
+  expect f == Ok([1.0, 2.5, -100.0])
+  let s: Result<List<Str>, json.DecodeError> = json.decode(r"""["a\u00e9\ud83d\ude00", "\ud800x"]""")
+  expect s.is_ok()
+  expect s.ok().map(|xs| xs[0]) == "aé😀"
+}
+
+test "code points" {
+  expect "Aé😀".code_points() == [65, 233, 128512]
+  expect "".code_points() == []
+  expect Str.from_code_point(65) == "A"
+  expect Str.from_code_point(128512) == "😀"
+  expect Str.from_code_point(-1) == none
+  expect Str.from_code_point(0xD800) == none
+  expect Str.from_code_point(0x110000) == none
+  let shifted = "abc".code_points().map(|c| Str.from_code_point(c + 1) ?? "?")
+  expect shifted.join("") == "bcd"
+}
+
 test "refined types" {
   expect Email.parse("a@b.c").is_ok()
   expect Email.parse("a@b").is_err()

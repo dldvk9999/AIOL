@@ -189,3 +189,49 @@ test "a leading-dot line after a block is a new expression" {
   expect turn_for(1) == .Right
   expect turn_for(0) == .Left
 }
+
+fn first_word(s: Str) -> Str? {
+  let ws = s.words()
+  if ws.is_empty() { none } else { Some(ws[0]) }
+}
+
+test "Some(x) makes an optional" {
+  let a: Int? = Some(3)
+  expect a == 3
+  expect first_word("  hi there") == Some("hi")
+  expect first_word("   ") == none
+  let b = Some("x")
+  expect (b ?? "y") == "x"
+}
+
+fn sum_until_neg(xs: List<Int>) -> Result<Int, Str> {
+  var total = 0
+  for x in xs {
+    match x {
+      0 => continue
+      n if n < 0 => return Err("negative {n}")
+      100 => break
+      n => total += n
+    }
+  }
+  Ok(total)
+}
+
+test "jumps as match arms" {
+  expect sum_until_neg([1, 0, 2]) == Ok(3)
+  expect sum_until_neg([1, -4, 2]) == Err("negative -4")
+  expect sum_until_neg([1, 100, 2]) == Ok(1)
+}
+
+fn checked_div(a: Int, b: Int) -> Int {
+  if b == 0 {
+    panic("division by zero")
+  }
+  a / b
+}
+
+test "panics checks that a closure panics" {
+  expect panics(|| checked_div(1, 0))
+  expect not panics(|| checked_div(4, 2))
+  expect panics(|| [1, 2][5])
+}

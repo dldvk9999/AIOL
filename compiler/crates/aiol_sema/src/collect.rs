@@ -476,6 +476,7 @@ impl Sema {
                         "Str" => Some(Ty::Str),
                         "Bytes" => Some(Ty::Bytes),
                         "Decimal" => Some(Ty::Decimal),
+                        "Never" => Some(Ty::Never),
                         _ => None,
                     };
                     if let Some(t) = simple {

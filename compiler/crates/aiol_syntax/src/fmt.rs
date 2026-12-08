@@ -85,6 +85,11 @@ impl<'a> Fmt<'a> {
         self.comments.get(self.next_comment).filter(|c| c.span.start < before).map(|c| c.span.start)
     }
 
+    /// True if a comment not yet emitted lies inside `span`.
+    fn has_comments(&self, span: aiol_diag::Span) -> bool {
+        self.comments[self.next_comment..].iter().any(|c| c.span.start >= span.start && c.span.start < span.end)
+    }
+
     /// Emit comments that start before `pos`, each on its own line.
     fn leading_comments(&mut self, pos: u32) {
         while let Some(c) = self.comments.get(self.next_comment) {
@@ -976,6 +981,14 @@ impl<'a> Fmt<'a> {
                     }
                     self.w(" => ");
                     match &a.body.kind {
+                        // `_ => return x`: a lone jump needs no braces.
+                        ExprKind::Block(b)
+                            if b.stmts.len() == 1
+                                && matches!(b.stmts[0].kind, StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue)
+                                && !self.has_comments(b.span) =>
+                        {
+                            self.stmt(&b.stmts[0])
+                        }
                         ExprKind::Block(b) => self.block(b),
                         _ => self.expr(&a.body),
                     }

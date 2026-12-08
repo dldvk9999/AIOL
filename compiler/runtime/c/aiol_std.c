@@ -330,6 +330,19 @@ static AV rt_Str_chars(AV s) {
   }
   return l;
 }
+static AV rt_Str_code_points(AV s) {
+  AV l = aiol_list_new(STR(s)->len);
+  int64_t i = 0, n = STR(s)->len;
+  while (i < n) list_push_owned(l, AV_INT((int64_t)utf8_next(STR(s)->d, n, &i)));
+  return l;
+}
+static AV rt_Str_from_code_point(AV c) {
+  int64_t v = c.u.i;
+  if (v < 0 || v > 0x10FFFF || (v >= 0xD800 && v < 0xE000)) return AV_NONE;
+  SB b = {0};
+  sb_utf8(&b, (uint32_t)v);
+  return sb_done(&b);
+}
 static AV rt_Str_split(AV s, AV sep) {
   if (STR(sep)->len == 0) return rt_Str_chars(s);
   AV l = aiol_list_new(4);
@@ -832,8 +845,10 @@ static AV jp_string(JP* p) {
         if (!jp_hex4(p, &cp)) { p->err = "bad \\u escape"; free(b.d); return AV_UNIT; }
         if (cp >= 0xD800 && cp < 0xDC00 && p->i + 6 <= p->n && p->s[p->i] == '\\' && p->s[p->i + 1] == 'u') {
           uint32_t lo;
+          int64_t back = p->i;
           p->i += 2;
           if (jp_hex4(p, &lo) && lo >= 0xDC00 && lo < 0xE000) cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+          else p->i = back;
         }
         sb_utf8(&b, cp);
         break;
@@ -894,24 +909,41 @@ static AV jp_value(JP* p, int depth) {
   if (p->n - p->i >= 5 && memcmp(p->s + p->i, "false", 5) == 0) { p->i += 5; return AV_BOOL(0); }
   if (p->n - p->i >= 4 && memcmp(p->s + p->i, "null", 4) == 0) { p->i += 4; return AV_NONE; }
   if (c == '-' || (c >= '0' && c <= '9')) {
+    /* The JSON number grammar exactly: -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)? */
+#define JP_DIGIT (p->i < p->n && p->s[p->i] >= '0' && p->s[p->i] <= '9')
     int64_t st = p->i;
     int is_float = 0;
     if (p->s[p->i] == '-') p->i++;
-    while (p->i < p->n && p->s[p->i] >= '0' && p->s[p->i] <= '9') p->i++;
-    if (p->i < p->n && p->s[p->i] == '.') { is_float = 1; p->i++; while (p->i < p->n && p->s[p->i] >= '0' && p->s[p->i] <= '9') p->i++; }
+    if (!JP_DIGIT) { p->err = "invalid number"; return AV_UNIT; }
+    if (p->s[p->i] == '0') p->i++;
+    else while (JP_DIGIT) p->i++;
+    if (p->i < p->n && p->s[p->i] == '.') {
+      is_float = 1;
+      p->i++;
+      if (!JP_DIGIT) { p->err = "invalid number"; return AV_UNIT; }
+      while (JP_DIGIT) p->i++;
+    }
     if (p->i < p->n && (p->s[p->i] == 'e' || p->s[p->i] == 'E')) {
       is_float = 1;
       p->i++;
       if (p->i < p->n && (p->s[p->i] == '+' || p->s[p->i] == '-')) p->i++;
-      while (p->i < p->n && p->s[p->i] >= '0' && p->s[p->i] <= '9') p->i++;
+      if (!JP_DIGIT) { p->err = "invalid number"; return AV_UNIT; }
+      while (JP_DIGIT) p->i++;
     }
-    char t[64];
-    int64_t len = p->i - st < 63 ? p->i - st : 63;
-    memcpy(t, p->s + st, (size_t)len);
+#undef JP_DIGIT
+    size_t len = (size_t)(p->i - st);
+    char buf[64];
+    char* t = len < sizeof buf ? buf : malloc(len + 1);
+    memcpy(t, p->s + st, len);
     t[len] = 0;
-    double f = strtod(t, NULL);
-    if (!is_float && fabs(f) < 9007199254740992.0) return AV_INT(strtoll(t, NULL, 10));
-    return AV_FLOAT(f);
+    AV r;
+    errno = 0;
+    long long v = is_float ? 0 : strtoll(t, NULL, 10);
+    /* Integer literals stay integers (an `Int` field accepts only these); too big for 64 bits becomes a float. */
+    if (!is_float && errno != ERANGE) r = AV_INT(v);
+    else r = AV_FLOAT(strtod(t, NULL));
+    if (t != buf) free(t);
+    return r;
   }
   p->err = "unexpected character";
   return AV_UNIT;
@@ -930,7 +962,6 @@ static int jconv(AV x, int td, const char* path, AV* out) {
   switch (d->k) {
     case TD_INT:
       if (x.k == K_INT) { *out = x; return 1; }
-      if (x.k == K_FLOAT && x.u.f == floor(x.u.f) && fabs(x.u.f) < 9.2e18) { *out = AV_INT((int64_t)x.u.f); return 1; }
       return jfail(path, "expected an integer");
     case TD_FLOAT:
       if (x.k == K_FLOAT) { *out = x; return 1; }

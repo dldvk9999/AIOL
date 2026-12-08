@@ -1737,6 +1737,11 @@ impl<'c> Parser<'c> {
                 let b = self.parse_block()?;
                 let bs = b.span;
                 self.mk(ExprKind::Block(b), bs)
+            } else if matches!(self.peek(), Tok::Kw(Kw::Return) | Tok::Kw(Kw::Break) | Tok::Kw(Kw::Continue)) {
+                // `_ => return Err(e)` (as in Rust) is the block `{ return Err(e) }`.
+                let st = self.parse_stmt()?;
+                let ss = st.span;
+                self.mk(ExprKind::Block(Block { stmts: vec![st], span: ss }), ss)
             } else {
                 self.parse_expr_or_assign()
             };

@@ -168,6 +168,11 @@ impl<'a> Lexer<'a> {
                 }
             }
             let word = &self.src[start..self.pos];
+            if word == "r" && self.peek() == Some('#') {
+                if self.lex_hashed_raw(start) {
+                    return;
+                }
+            }
             if self.peek() == Some('"') {
                 if word == "r" {
                     self.lex_string(start, true, None);
@@ -462,6 +467,38 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Rust's `r#"..."#`: recovered as a raw string, with a fix to AIOL's spelling.
+    /// Returns false (consuming nothing) when no `"` follows the hashes.
+    fn lex_hashed_raw(&mut self, start: usize) -> bool {
+        let hashes = self.src[self.pos..self.end].bytes().take_while(|&b| b == b'#').count();
+        let open = self.pos + hashes;
+        if self.bytes.get(open) != Some(&b'"') {
+            return false;
+        }
+        let closer = format!("\"{}", "#".repeat(hashes));
+        let content_start = open + 1;
+        let (content_end, end) = match self.src[content_start..self.end].find(&closer) {
+            Some(i) => (content_start + i, content_start + i + closer.len()),
+            None => {
+                self.error("E0002", start, self.end, "unterminated raw string");
+                (self.end, self.end)
+            }
+        };
+        let content = self.src[content_start..content_end].to_string();
+        self.pos = end;
+        let sp = self.span(start, end);
+        let mut d = Diagnostic::error("E0016", sp, "`r#\"...\"#` is Rust syntax; AIOL raw strings are `r\"...\"` or `r\"\"\"...\"\"\"`");
+        let one_line = !content.contains('\n') && !content.contains('\r');
+        if one_line && !content.contains('"') {
+            d = d.fix(Fix::new("Use `r\"...\"`", vec![Edit { span: sp, replacement: format!("r\"{content}\"") }]));
+        } else if one_line && !content.contains("\"\"\"") && !content.ends_with('"') && !content.trim().is_empty() {
+            d = d.fix(Fix::new("Use `r\"\"\"...\"\"\"`", vec![Edit { span: sp, replacement: format!("r\"\"\"{content}\"\"\"") }]));
+        }
+        self.diags.push(d);
+        self.push(Tok::Str(vec![StrPart::Text(content)]), start);
+        true
+    }
+
     fn lex_single(&mut self, start: usize, raw: bool) -> Vec<StrPart> {
         let mut parts = Vec::new();
         let mut text = String::new();
@@ -724,6 +761,16 @@ mod tests {
             Tok::Str(parts) => assert_eq!(parts[0], StrPart::Text("a\n  b".into())),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn rust_raw_string_gets_a_fix() {
+        let r = lex("r#\"a \"b\" c\"# r##\"x\"##", FileId(0));
+        let codes: Vec<_> = r.diags.items.iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["E0016", "E0016"]);
+        assert!(matches!(&r.tokens[0].tok, Tok::Str(p) if p[0] == StrPart::Text("a \"b\" c".into())));
+        assert_eq!(r.diags.items[0].fixes[0].edits[0].replacement, "r\"\"\"a \"b\" c\"\"\"");
+        assert_eq!(r.diags.items[1].fixes[0].edits[0].replacement, "r\"x\"");
     }
 
     #[test]

@@ -1058,6 +1058,12 @@ impl<'a> L<'a> {
                 self.emit(Stmt::If(n, vec![Stmt::Panic(Operand::Str(msg))], vec![]));
                 Operand::Unit
             }
+            Callee::Some => self.expr(arg_exprs[0]),
+            Callee::Panics => {
+                let f = self.expr(arg_exprs[0]);
+                let async_variant = self.arg_suspends(arg_exprs[0]);
+                self.set_tmp(ty, Rv::CallExt { name: "panics".into(), args: vec![f], tds: vec![], awaits: async_variant, async_variant })
+            }
             Callee::Ok | Callee::Err => {
                 let at = self.ty(arg_exprs[0]);
                 let v = self.expr(arg_exprs[0]);

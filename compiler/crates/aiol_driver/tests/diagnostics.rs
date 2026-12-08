@@ -135,3 +135,33 @@ fn validated_values_read_as_their_base_type() {
     let src = "type Name = Str where self.char_count() > 1\n\npub fn f(s: Str) -> Name {\n  s\n}\n";
     assert_eq!(codes(&check(src)), ["E2001"]);
 }
+
+#[test]
+fn pilot_frictions_are_accepted() {
+    // `Some(x)` builds an optional; `return` is a match arm; `env.exit` ends a `let ... else`.
+    let src = "use std.env\n\nfn first(xs: List<Int>) -> Int? {\n  if xs.is_empty() { none } else { Some(xs[0]) }\n}\n\nfn pick(r: Result<Int, Str>) -> Int {\n  match r {\n    Ok(v) => v\n    Err(_) => return 0\n  }\n}\n\npub fn main() uses env {\n  let n = first([pick(Ok(1))]) else { env.exit(2) }\n  assert(n == 1)\n}\n";
+    assert!(check(src).is_empty(), "{:?}", check(src).iter().map(|d| &d.message).collect::<Vec<_>>());
+}
+
+#[test]
+fn panics_is_for_tests_only() {
+    let src = "fn boom() {\n  panic(\"x\")\n}\n\npub fn f() -> Bool {\n  panics(|| boom())\n}\n\ntest \"boom panics\" {\n  expect panics(|| boom())\n}\n";
+    assert_eq!(codes(&check(src)), ["E2024"]);
+}
+
+#[test]
+fn shadowing_a_module_function_is_explained() {
+    let src = "fn total(xs: List<Int>) -> Int {\n  xs.sum()\n}\n\npub fn f(xs: List<Int>) -> Int {\n  let total = total(xs)\n  total\n}\n";
+    let ds = check(src);
+    assert_eq!(codes(&ds), ["E1006"]);
+    assert!(ds[0].message.contains("would shadow a function or constant"), "{}", ds[0].message);
+    assert!(aiol_diag::explain("E1006").unwrap().rule.contains("must not reuse the name of a function"));
+}
+
+#[test]
+fn rust_raw_string_gets_a_fix() {
+    let src = "pub fn f() -> Str {\n  r#\"say \"hi\" now\"#\n}\n";
+    let after = fixed(src, "E0016");
+    assert!(after.contains("r\"\"\"say \"hi\" now\"\"\""), "{after}");
+    assert!(check(&after).is_empty(), "{:?}", check(&after));
+}

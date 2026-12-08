@@ -26,6 +26,8 @@ pub struct Options {
     pub manifest_path: Option<String>,
     /// Targets to check the effect matrix against.
     pub targets: Vec<String>,
+    /// The manifest's `[targets] build`, for advice on target errors.
+    pub manifest_targets: Vec<String>,
 }
 
 pub(crate) struct LambdaInfo {

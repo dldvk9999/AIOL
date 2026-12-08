@@ -1,0 +1,12 @@
+[package]
+name = "host"
+version = "0.1.0"
+edition = "2026"
+
+# Tests of host effects (files). Native and node only: the web target has no `fs`.
+# `cargo test` runs them in a fresh temporary directory.
+[capabilities]
+allow = ["io", "fs"]
+
+[targets]
+build = ["linux", "windows"]

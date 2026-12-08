@@ -10,6 +10,7 @@
 #else
 #include <unistd.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <dlfcn.h>
 #endif
 
@@ -54,6 +55,23 @@ static void aiol_expect_fail(const char* msg, int n, const char* const* srcs, co
   }
   g_fail_parts = parts;
   longjmp(*g_test_jmp, 1);
+}
+
+/* `panics(|| ...)` in tests: true if calling `f` panics (or fails an `expect`). */
+static AV rt_panics(AV f) {
+  jmp_buf jb;
+  jmp_buf* outer = g_test_jmp;
+  g_test_jmp = &jb;
+  int panicked = setjmp(jb) != 0;
+  if (!panicked) aiol_release(aiol_call(f, NULL));
+  g_test_jmp = outer;
+  if (panicked) {
+    free(g_fail_msg);
+    g_fail_msg = NULL;
+    if (g_fail_parts.k != K_UNIT) aiol_release(g_fail_parts);
+    g_fail_parts = AV_UNIT;
+  }
+  return AV_BOOL(panicked);
 }
 
 /* ---------------------------------------------------------------- io */
@@ -181,6 +199,107 @@ static AV rt_std_fs_exists(AV path) {
   struct stat st;
   return AV_BOOL(stat(STR(path)->d, &st) == 0);
 #endif
+}
+static int path_is_dir(const char* p) {
+#ifdef _WIN32
+  wchar_t* w = utf8_to_utf16(p);
+  DWORD a = GetFileAttributesW(w);
+  free(w);
+  return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+  struct stat st;
+  return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+#endif
+}
+static AV rt_std_fs_is_dir(AV path) { return AV_BOOL(path_is_dir(STR(path)->d)); }
+#ifdef _WIN32
+static int win_errno(DWORD e) {
+  if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_INVALID_NAME) return ENOENT;
+  if (e == ERROR_ACCESS_DENIED || e == ERROR_SHARING_VIOLATION) return EACCES;
+  if (e == ERROR_DIR_NOT_EMPTY) return ENOTEMPTY;
+  if (e == ERROR_DIRECTORY) return ENOTDIR;
+  return EIO;
+}
+#endif
+static AV rt_std_fs_list_dir(AV path) {
+  AV l = aiol_list_new(8);
+#ifdef _WIN32
+  SB pat = {0};
+  sb_add(&pat, STR(path)->d, STR(path)->len);
+  sb_add(&pat, "\\*", 2);
+  AV pv = sb_done(&pat);
+  wchar_t* w = utf8_to_utf16(STR(pv)->d);
+  aiol_release(pv);
+  WIN32_FIND_DATAW fd;
+  HANDLE h = FindFirstFileW(w, &fd);
+  free(w);
+  if (h == INVALID_HANDLE_VALUE) {
+    int e = win_errno(GetLastError());
+    aiol_release(l);
+    return fs_error(e, path);
+  }
+  do {
+    if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+    char* n = utf16_to_utf8(fd.cFileName);
+    list_push_owned(l, aiol_cstr(n));
+    free(n);
+  } while (FindNextFileW(h, &fd));
+  FindClose(h);
+#else
+  DIR* d = opendir(STR(path)->d);
+  if (!d) { aiol_release(l); return fs_error(errno, path); }
+  struct dirent* e;
+  while ((e = readdir(d))) {
+    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+    list_push_owned(l, aiol_cstr(e->d_name));
+  }
+  closedir(d);
+#endif
+  rt_List_sort(&l);
+  return ok_owned(l);
+}
+static int make_one_dir(const char* p) {
+#ifdef _WIN32
+  wchar_t* w = utf8_to_utf16(p);
+  int r = _wmkdir(w);
+  free(w);
+  return r;
+#else
+  return mkdir(p, 0777);
+#endif
+}
+/* The directory and any missing parents; fine if it already exists. */
+static AV rt_std_fs_create_dir(AV path) {
+  const char* p = STR(path)->d;
+  int64_t n = STR(path)->len;
+  char* buf = xmalloc((size_t)n + 1);
+  memcpy(buf, p, (size_t)n + 1);
+  for (int64_t i = 1; i <= n; i++) {
+    if (i < n && buf[i] != '/' && buf[i] != '\\') continue;
+    char c = buf[i];
+    buf[i] = 0;
+    if (make_one_dir(buf) != 0 && errno != EEXIST) {
+      int e = errno;
+      free(buf);
+      return fs_error(e, path);
+    }
+    buf[i] = c;
+  }
+  free(buf);
+  if (!path_is_dir(p)) return fs_error(EEXIST, path);
+  return aiol_ok(AV_UNIT);
+}
+/* A file, or an empty directory. */
+static AV rt_std_fs_remove(AV path) {
+#ifdef _WIN32
+  wchar_t* w = utf8_to_utf16(STR(path)->d);
+  BOOL ok = path_is_dir(STR(path)->d) ? RemoveDirectoryW(w) : DeleteFileW(w);
+  free(w);
+  if (!ok) return fs_error(win_errno(GetLastError()), path);
+#else
+  if (remove(STR(path)->d) != 0) return fs_error(errno, path);
+#endif
+  return aiol_ok(AV_UNIT);
 }
 
 /* ---------------------------------------------------------------- time, rand */

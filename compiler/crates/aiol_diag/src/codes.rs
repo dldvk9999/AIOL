@@ -49,6 +49,9 @@ codes! {
     "E0015" => "Keyword used as a name.",
         "Hard keywords cannot be used as variable or function names. Field and argument names may be keywords.",
         "let match = 1", "let matched = 1";
+    "E0016" => "Rust-style raw string.",
+        "AIOL raw strings are `r\"...\"` (no escapes, no interpolation), or `r\"\"\"...\"\"\"` when the text contains quotes or spans lines.",
+        "r#\"say \"hi\"\"#", "r\"\"\"say \"hi\"\"\"\"";
     // ---- E1xxx names and modules ----
     "E1001" => "Unresolved name.",
         "Every name must be defined in the current scope, the current module, or imported with `use`.",
@@ -65,9 +68,9 @@ codes! {
     "E1005" => "Naming convention violation.",
         "Types, enums, variants, interfaces and views are PascalCase; functions, variables, fields and modules are snake_case; constants are SCREAMING_SNAKE_CASE.",
         "fn fetchUser() { }", "fn fetch_user() { }";
-    "E1006" => "Name already declared in this function.",
-        "Shadowing is not allowed: every local name in a function is unique, so edits and searches are unambiguous.",
-        "let x = 1\nlet x = x + 1", "let x = 1\nlet y = x + 1";
+    "E1006" => "Name already declared (no shadowing).",
+        "Shadowing is not allowed, so edits and searches are unambiguous: a local name (`let`, parameter, pattern or closure binding) is unique in its function and must not reuse the name of a function, constant or imported module of the same file.",
+        "fn total(xs: List<Int>) -> Int { xs.sum() }\nlet total = total(xs)", "let sum = total(xs)";
     "E1007" => "Duplicate definition.",
         "A module cannot define the same name twice. There is no function overloading; use default parameter values.",
         "fn f(a: Int) {}\nfn f(a: Str) {}", "fn f_int(a: Int) {}\nfn f_str(a: Str) {}";
@@ -159,6 +162,9 @@ codes! {
     "E2023" => "Function value has the wrong number of parameters.",
         "The closure must take as many parameters as the expected function type.",
         "list.map(|a, b| a)", "list.map(|a| a)";
+    "E2024" => "Test-only builtin used outside a test.",
+        "`panics(|| ...)` checks that a closure panics; it is only available inside `test` blocks.",
+        "fn f() -> Bool { panics(|| g()) }", "test \"g panics\" { expect panics(|| g()) }";
     // ---- E3xxx effects and targets ----
     "E3001" => "Undeclared effect in a public function.",
         "Public functions and views must declare every effect they use in a `uses` clause.",

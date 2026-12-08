@@ -179,9 +179,11 @@ fn package_root(a: &Args) -> PathBuf {
     aiol_driver::find_root(&start).unwrap_or_else(|| fail(format!("no aiol.toml found at or above {}", start.display())))
 }
 
+/// `all` means the package's own `[targets] build` (every target when it lists none);
+/// the front end resolves it against the manifest.
 fn expand_targets(t: &str) -> Vec<String> {
     if t == "all" {
-        aiol_sema::TARGETS.iter().map(|s| s.to_string()).collect()
+        vec!["all".to_string()]
     } else {
         t.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
     }
@@ -250,6 +252,8 @@ fn cmd_check(a: &Args) {
 
 fn build_targets(a: &Args, comp_targets: &[String]) -> Vec<String> {
     match &a.target {
+        Some(t) if t == "all" && !comp_targets.is_empty() => comp_targets.to_vec(),
+        Some(t) if t == "all" => aiol_sema::TARGETS.iter().map(|s| s.to_string()).collect(),
         Some(t) => expand_targets(t),
         None if !comp_targets.is_empty() => comp_targets.to_vec(),
         None => vec![build::host_target().to_string()],

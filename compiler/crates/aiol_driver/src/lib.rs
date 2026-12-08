@@ -98,7 +98,8 @@ pub fn module_name(src_dir: &Path, file: &Path) -> String {
 /// Options for the front end.
 #[derive(Clone, Debug, Default)]
 pub struct FrontOptions {
-    /// Targets to check against; empty = the manifest's `[targets] build`.
+    /// Targets to check against; empty = the manifest's `[targets] build`, and so does `all`
+    /// (every target when the manifest lists none).
     pub targets: Vec<String>,
     /// Unsaved editor buffers: these texts replace the files on disk
     /// (by canonical path). New files under `src/` are picked up too.
@@ -151,8 +152,19 @@ pub fn frontend(root: &Path, opts: &FrontOptions) -> Result<Compilation, String>
         app_files.push((path.clone(), mname.clone(), fid));
         modules.push(Module { name: mname, file: pr.file, is_std: false });
     }
-    let targets = if opts.targets.is_empty() { manifest.targets.clone() } else { opts.targets.clone() };
-    let sopts = aiol_sema::Options { capabilities: manifest.capabilities.clone(), manifest_path: Some(manifest.path.display().to_string()), targets };
+    let targets = if opts.targets.is_empty() {
+        manifest.targets.clone()
+    } else if opts.targets.iter().any(|t| t == "all") {
+        if manifest.targets.is_empty() { aiol_sema::TARGETS.iter().map(|s| s.to_string()).collect() } else { manifest.targets.clone() }
+    } else {
+        opts.targets.clone()
+    };
+    let sopts = aiol_sema::Options {
+        capabilities: manifest.capabilities.clone(),
+        manifest_path: Some(manifest.path.display().to_string()),
+        targets,
+        manifest_targets: manifest.targets.clone(),
+    };
     let (program, sdiags) = aiol_sema::analyze(modules, sopts);
     diags.extend(sdiags);
     diags.sort();

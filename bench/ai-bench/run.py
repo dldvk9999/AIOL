@@ -3,6 +3,8 @@
 
   python3 run.py reference [--lang L] [--task T]       check the tasks with the reference solutions
   python3 run.py agent --lang L --agent CMD [--task T] [--runs N] [--timeout S] [--name NAME]
+  python3 run.py prepare --lang L --name NAME [--task T]... [--runs N]   workspaces for an external agent
+  python3 run.py score --name NAME                     score prepared workspaces
   python3 run.py report runs/*.json                    markdown summary
 
 Languages: aiol, python, ts, rust. See README.md for the agent command template.
@@ -139,12 +141,23 @@ def make_workspace(lang, task, ws, reference=False):
 SOURCE_EXT = (".aiol", ".py", ".ts", ".rs", ".toml")
 
 SHIM = """#!{python}
-# AI-bench shim: logs a toolchain call, snapshots the sources the first time, runs the real tool.
+# AI-bench shim: logs a toolchain call, snapshots the first attempt, runs the real tool.
 import json, os, shutil, subprocess, sys, time
-log = os.environ["AIOL_BENCH_LOG"]
-ws = os.environ["AIOL_BENCH_WS"]
-snap = os.path.join(os.path.dirname(log), "first")
 real, name, args = {real!r}, {name!r}, sys.argv[1:]
+log, ws = os.environ.get("AIOL_BENCH_LOG"), os.environ.get("AIOL_BENCH_WS")
+if not log:
+    # Installed outside a run (`run.py prepare` workspaces): find the run from the directory.
+    d = os.getcwd()
+    while True:
+        meta = os.path.join(d, ".bench", "meta.json")
+        if os.path.exists(meta):
+            ws, log = json.load(open(meta))["ws"], os.path.join(d, ".bench", "calls.jsonl")
+            break
+        if os.path.dirname(d) == d:
+            os.execv(real, [real] + args)
+        d = os.path.dirname(d)
+snap = os.path.join(os.path.dirname(log), "first")
+initial = os.path.join(os.path.dirname(log), "initial")
 
 def counted():
     # `aiol mcp`/`aiol lsp` log their own tool calls. python/node/rustc count only when they use a
@@ -157,24 +170,66 @@ def counted():
             return os.path.relpath(p, ws).split(os.sep)[0] not in ("dist", ".aiol", ".bench")
     return False
 
-if not counted():
-    os.execv(real, [real] + args)
-if not os.path.exists(snap):
-    for root, dirs, files in os.walk(ws):
-        dirs[:] = [d for d in dirs if d not in ("dist", ".aiol", "node_modules", "__pycache__", ".bench")]
-        for f in files:
+def files(top, skip):
+    out = {{}}
+    for root, dirs, names in os.walk(top):
+        dirs[:] = [d for d in dirs if d not in skip]
+        for f in names:
             if f.endswith({exts!r}):
-                src = os.path.join(root, f)
-                dst = os.path.join(snap, os.path.relpath(src, ws))
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy(src, dst)
+                out[os.path.relpath(os.path.join(root, f), top)] = os.path.join(root, f)
+    return out
+
+def snapshot():
+    # The first attempt: the sources at the first compile or run after the agent changed them
+    # (lookups such as `aiol query` before writing code do not count).
+    if os.path.exists(snap):
+        return
+    now = files(ws, ("dist", ".aiol", "node_modules", "__pycache__", ".bench", "target"))
+    before = files(initial, ()) if os.path.isdir(initial) else None
+    if before is not None and set(now) == set(before) and all(open(now[k], "rb").read() == open(before[k], "rb").read() for k in now):
+        return
+    for rel, src in now.items():
+        dst = os.path.join(snap, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(src, dst)
     os.makedirs(snap, exist_ok=True)
+
+if not counted():
+    if name == "aiol" and args and args[0] == "mcp":
+        # The MCP server logs and snapshots its own tool calls the same way.
+        os.environ["AIOL_BENCH_LOG"], os.environ["AIOL_BENCH_WS"] = log, ws
+    os.execv(real, [real] + args)
+# Calls that give the agent feedback on its code. `aiol edit` writes and then checks: snapshot after it.
+sub = args[0] if name == "aiol" and args else None
+feedback = name != "aiol" or sub in ("check", "build", "run", "test", "fix", "edit")
+if feedback and sub != "edit":
+    snapshot()
 t = time.time()
-code = subprocess.run([real] + args).returncode
+p = subprocess.run([real] + args, capture_output=True)
+sys.stdout.buffer.write(p.stdout)
+sys.stdout.flush()
+sys.stderr.buffer.write(p.stderr)
+sys.stderr.flush()
+entry = {{"tool": name, "args": args, "exit": p.returncode, "secs": round(time.time() - t, 2)}}
+if p.returncode != 0:
+    # What the agent saw: the start of the output of a failing call (diagnostics come first).
+    entry["output"] = (p.stderr + p.stdout).decode("utf-8", "replace")[:3000]
 with open(log, "a") as f:
-    f.write(json.dumps({{"tool": name, "args": args, "exit": code, "secs": round(time.time() - t, 2)}}) + "\\n")
-sys.exit(code)
+    f.write(json.dumps(entry) + "\\n")
+if sub == "edit":
+    snapshot()
+sys.exit(p.returncode)
 """
+
+
+def unshim(path):
+    """The real tool behind an installed shim (a shim must not wrap another one: calls would log twice)."""
+    try:
+        head = open(path, "rb").read(600).decode("utf-8", "replace")
+    except OSError:
+        return path
+    m = re.search(r"^real, name, args = '([^']*)'", head, re.M) if "AI-bench shim" in head else None
+    return m.group(1) if m else path
 
 
 def install_shims(shim_dir):
@@ -183,6 +238,7 @@ def install_shims(shim_dir):
     for name, real in tools.items():
         if not real:
             continue
+        real = unshim(real)
         # rustup's `rustc` is a link to `rustup`, which picks the tool by the name it was started as.
         real = os.path.abspath(real) if name == "rustc" else os.path.realpath(real)
         path = os.path.join(shim_dir, name)
@@ -243,28 +299,86 @@ def agent_env(args):
     return env
 
 
-def cmd_agent(args):
-    lang = args.lang[0]
-    name = args.name or f"{lang}-{time.strftime('%Y%m%d-%H%M%S')}"
-    out_dir = os.path.join(ROOT, "runs", name)
+def work_dir(args, name):
     # Workspaces live outside the repository, so the agent cannot stumble on the
     # reference solutions or the hidden cases next to it.
     work = os.path.abspath(args.work_dir or os.path.join(tempfile.gettempdir(), "aiol-bench", name))
     if work.startswith(REPO + os.sep):
         sys.exit("--work-dir must be outside the repository")
+    return work
+
+
+def prepare_run(lang, task, run, work):
+    """A fresh workspace with its `.bench` directory; returns (base, ws)."""
+    base = os.path.join(work, f"{task}-{run}")
+    if os.path.exists(base):
+        shutil.rmtree(base)
+    ws = os.path.join(base, task.replace("-", "_"))
+    make_workspace(lang, task, ws)
+    meta = os.path.join(base, ".bench")
+    install_shims(os.path.join(meta, "bin"))
+    # The starting sources: the first attempt is the first compile or run after they change.
+    for root, dirs, files in os.walk(ws):
+        dirs[:] = [d for d in dirs if d not in ("dist", ".aiol", "node_modules", "__pycache__", "target")]
+        for f in files:
+            if f.endswith(SOURCE_EXT):
+                dst = os.path.join(meta, "initial", os.path.relpath(os.path.join(root, f), ws))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy(os.path.join(root, f), dst)
+    os.makedirs(os.path.join(meta, "initial"), exist_ok=True)
+    json.dump({"lang": lang, "task": task, "run": run, "ws": ws, "prepared": time.time()}, open(os.path.join(meta, "meta.json"), "w"))
+    return base, ws
+
+
+def score_run(lang, task, run, base, ws, out_dir, stdout="", secs=None, timed_out=False):
+    """Score the final workspace and the first-attempt snapshot; keep both under `out_dir`."""
+    meta = os.path.join(base, ".bench")
+    log = os.path.join(meta, "calls.jsonl")
+    open(os.path.join(meta, "agent.out"), "w").write(stdout)
+    calls = [json.loads(l) for l in open(log)] if os.path.exists(log) else []
+    final = evaluate(lang, ws, task)
+    first_dir = os.path.join(meta, "first")
+    if calls and os.path.isdir(first_dir):
+        fws = os.path.join(meta, "first-ws")
+        if os.path.exists(fws):
+            shutil.rmtree(fws)
+        shutil.copytree(ws, fws, ignore=shutil.ignore_patterns("dist", ".aiol", "__pycache__"))
+        for root, _, files in os.walk(first_dir):
+            for f in files:
+                src = os.path.join(root, f)
+                shutil.copy(src, os.path.join(fws, os.path.relpath(src, first_dir)))
+        first = evaluate(lang, fws, task)
+    else:
+        first = final
+    r = {
+        "lang": lang, "task": task, "run": run, "secs": secs, "timed_out": timed_out,
+        "passed": final["passed"], "cases": final["cases"], "builds": final["builds"],
+        "security_passed": final["security_passed"], "security_cases": final["security_cases"],
+        "first_passed": first["passed"], "first_builds": first["builds"],
+        "tool_calls": len(calls), "tool_failures": sum(1 for c in calls if c["exit"] != 0),
+        "usage": usage_from(stdout), "failures": final["failures"],
+    }
+    # Keep the workspace and the logs next to the results for inspection.
+    keep = os.path.join(out_dir, f"{task}-{run}")
+    if os.path.exists(keep):
+        shutil.rmtree(keep)
+    shutil.copytree(base, keep, symlinks=True, ignore=shutil.ignore_patterns("dist", ".aiol", "__pycache__", "node_modules", "bin", "first-ws"))
+    print(f"  {task}: {r['passed']}/{r['cases']} (first attempt {r['first_passed']}), {r['tool_calls']} tool calls", file=sys.stderr)
+    return r
+
+
+def cmd_agent(args):
+    lang = args.lang[0]
+    name = args.name or f"{lang}-{time.strftime('%Y%m%d-%H%M%S')}"
+    out_dir = os.path.join(ROOT, "runs", name)
+    work = work_dir(args, name)
     os.makedirs(out_dir, exist_ok=True)
     results = []
     for task in tasks_for(args):
         for run in range(args.runs):
-            base = os.path.join(work, f"{task}-{run}")
-            if os.path.exists(base):
-                shutil.rmtree(base)
-            ws = os.path.join(base, task.replace("-", "_"))
-            make_workspace(lang, task, ws)
-            meta = os.path.join(base, ".bench")
-            shim_dir = os.path.join(meta, "bin")
-            install_shims(shim_dir)
-            log = os.path.join(meta, "calls.jsonl")
+            base, ws = prepare_run(lang, task, run, work)
+            shim_dir = os.path.join(base, ".bench", "bin")
+            log = os.path.join(base, ".bench", "calls.jsonl")
             env = dict(agent_env(args), PATH=shim_dir + os.pathsep + os.environ["PATH"], AIOL_BENCH_LOG=log, AIOL_BENCH_WS=ws, AIOL=aiol_bin())
             prompt_file = os.path.join(ws, "PROMPT.md")
             cmd = args.agent.format(workspace=shlex.quote(ws), prompt_file=shlex.quote(prompt_file), prompt=shlex.quote(open(prompt_file).read()), lang=lang, task=task)
@@ -275,38 +389,38 @@ def cmd_agent(args):
                 stdout, timed_out = p.stdout, False
             except subprocess.TimeoutExpired as e:
                 stdout, timed_out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or ""), True
-            secs = round(time.time() - t, 1)
-            open(os.path.join(meta, "agent.out"), "w").write(stdout)
-            calls = [json.loads(l) for l in open(log)] if os.path.exists(log) else []
-            final = evaluate(lang, ws, task)
-            first_dir = os.path.join(meta, "first")
-            if calls and os.path.isdir(first_dir):
-                fws = os.path.join(meta, "first-ws")
-                shutil.copytree(ws, fws, ignore=shutil.ignore_patterns("dist", ".aiol", "__pycache__"))
-                for root, _, files in os.walk(first_dir):
-                    for f in files:
-                        src = os.path.join(root, f)
-                        shutil.copy(src, os.path.join(fws, os.path.relpath(src, first_dir)))
-                first = evaluate(lang, fws, task)
-            else:
-                first = final
-            r = {
-                "lang": lang, "task": task, "run": run, "secs": secs, "timed_out": timed_out,
-                "passed": final["passed"], "cases": final["cases"], "builds": final["builds"],
-                "security_passed": final["security_passed"], "security_cases": final["security_cases"],
-                "first_passed": first["passed"], "first_builds": first["builds"],
-                "tool_calls": len(calls), "tool_failures": sum(1 for c in calls if c["exit"] != 0),
-                "usage": usage_from(stdout), "failures": final["failures"],
-            }
-            results.append(r)
-            # Keep the workspace and the logs next to the results for inspection.
-            keep = os.path.join(out_dir, f"{task}-{run}")
-            if os.path.exists(keep):
-                shutil.rmtree(keep)
-            shutil.copytree(base, keep, symlinks=True, ignore=shutil.ignore_patterns("dist", ".aiol", "__pycache__", "node_modules", "bin", "first-ws"))
-            print(f"  {task}: {r['passed']}/{r['cases']} (first attempt {r['first_passed']}), {r['tool_calls']} tool calls, {secs}s", file=sys.stderr)
+            results.append(score_run(lang, task, run, base, ws, out_dir, stdout, round(time.time() - t, 1), timed_out))
     path = os.path.join(ROOT, "runs", f"{name}.json")
     json.dump({"name": name, "lang": lang, "agent": args.agent, "results": results}, open(path, "w"), indent=1)
+    print(path)
+
+
+def cmd_prepare(args):
+    """Workspaces for an agent that cannot be started from a shell command (e.g. subagents).
+    Put `.bench/bin` of any run first on PATH, or install its shims globally: they find
+    their run from the working directory. Then `run.py score --name NAME`."""
+    lang = args.lang[0]
+    work = work_dir(args, args.name)
+    for task in tasks_for(args):
+        for run in range(args.runs):
+            base, ws = prepare_run(lang, task, run, work)
+            print(ws)
+
+
+def cmd_score(args):
+    work = work_dir(args, args.name)
+    out_dir = os.path.join(ROOT, "runs", args.name)
+    os.makedirs(out_dir, exist_ok=True)
+    results, lang = [], None
+    for base in sorted(glob.glob(os.path.join(work, "*", ".bench", "meta.json"))):
+        m = json.load(open(base))
+        lang = m["lang"]
+        calls = os.path.join(os.path.dirname(base), "calls.jsonl")
+        last = os.path.getmtime(calls) if os.path.exists(calls) else None
+        secs = round(last - m["prepared"], 1) if last else None
+        results.append(score_run(m["lang"], m["task"], m["run"], os.path.dirname(os.path.dirname(base)), m["ws"], out_dir, secs=secs))
+    path = os.path.join(ROOT, "runs", f"{args.name}.json")
+    json.dump({"name": args.name, "lang": lang, "agent": args.agent or "external", "results": results}, open(path, "w"), indent=1)
     print(path)
 
 
@@ -345,23 +459,26 @@ def cmd_report(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("reference", "agent"):
+    for c in ("reference", "agent", "prepare", "score"):
         s = sub.add_parser(c)
         s.add_argument("--lang", action="append", choices=LANGS)
         s.add_argument("--task", action="append")
-        if c == "agent":
-            s.add_argument("--agent", required=True, help="shell command; {workspace} {prompt_file} {prompt} {lang} {task} are substituted")
-            s.add_argument("--runs", type=int, default=1)
-            s.add_argument("--timeout", type=int, default=900)
-            s.add_argument("--name")
+        if c != "reference":
+            s.add_argument("--name", required=c != "agent")
             s.add_argument("--work-dir", help="where workspaces are created (default: <tmp>/aiol-bench/<name>); must be outside the repository")
+        if c in ("agent", "prepare"):
+            s.add_argument("--runs", type=int, default=1)
+        if c in ("agent", "score"):
+            s.add_argument("--agent", required=c == "agent", help="shell command; {workspace} {prompt_file} {prompt} {lang} {task} are substituted (score: a label)")
+        if c == "agent":
+            s.add_argument("--timeout", type=int, default=900)
             s.add_argument("--clean-env", action="store_true", help="drop CLAUDE*/ANTHROPIC* variables (for running an agent from inside another agent session)")
     s = sub.add_parser("report")
     s.add_argument("files", nargs="+")
     args = ap.parse_args()
-    if args.cmd == "agent" and (not args.lang or len(args.lang) != 1):
-        ap.error("agent needs exactly one --lang")
-    {"reference": cmd_reference, "agent": cmd_agent, "report": cmd_report}[args.cmd](args)
+    if args.cmd in ("agent", "prepare") and (not args.lang or len(args.lang) != 1):
+        ap.error(f"{args.cmd} needs exactly one --lang")
+    {"reference": cmd_reference, "agent": cmd_agent, "prepare": cmd_prepare, "score": cmd_score, "report": cmd_report}[args.cmd](args)
 
 
 if __name__ == "__main__":

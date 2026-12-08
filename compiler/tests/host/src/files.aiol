@@ -1,0 +1,36 @@
+// Files and directories, relative to the working directory.
+use std.fs
+
+fn tree() -> Result<List<Str>, fs.Error> uses fs {
+  fs.create_dir("t/a/b")?
+  fs.create_dir("t/a/b")?
+  fs.write_text("t/z.txt", "z")?
+  fs.write_text("t/é.txt", "é")?
+  fs.write_text("t/a/x.note", "x")?
+  fs.list_dir("t")
+}
+
+test "directories" {
+  expect tree() == Ok(["a", "z.txt", "é.txt"])
+  expect fs.is_dir("t/a")
+  expect not fs.is_dir("t/z.txt")
+  expect not fs.is_dir("missing")
+  expect fs.read_text("t/é.txt") == Ok("é")
+  expect fs.list_dir("t/a") == Ok(["b", "x.note"])
+  expect fs.remove("t/a").is_err()
+  expect fs.remove("t/a/x.note").is_ok()
+  expect fs.remove("t/a/b").is_ok()
+  expect fs.remove("t/a").is_ok()
+  expect fs.list_dir("t") == Ok(["z.txt", "é.txt"])
+  expect fs.create_dir("t/z.txt").is_err()
+  expect fs.remove("t/z.txt").is_ok()
+  expect fs.remove("t/é.txt").is_ok()
+  expect fs.remove("t").is_ok()
+  expect not fs.exists("t")
+}
+
+test "missing paths" {
+  expect fs.list_dir("missing") == Err(.NotFound(path: "missing"))
+  expect fs.remove("missing") == Err(.NotFound(path: "missing"))
+  expect fs.read_text("missing/x") == Err(.NotFound(path: "missing/x"))
+}

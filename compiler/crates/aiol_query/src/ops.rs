@@ -54,10 +54,50 @@ pub fn check(comp: &Compilation) -> Out {
     Out { text, json, is_error: false }
 }
 
+/// Methods whose owner type is `owner` (`Str`, `std.fs.RelPath`, `app.model.Stack`).
+fn methods_of<'a>(idx: &'a Index, owner: &str) -> Vec<&'a Symbol> {
+    idx.syms.iter().filter(|s| s.kind == "method" && s.path.rsplit_once('.').map(|(o, _)| o) == Some(owner)).collect()
+}
+
+fn method_lines(ms: &[&Symbol]) -> String {
+    let mut text = String::new();
+    for m in ms {
+        text.push_str(&format!("\n  {}", m.signature));
+        if let Some(first) = m.doc.as_deref().and_then(|d| d.lines().next()) {
+            text.push_str(&format!("\n      {first}"));
+        }
+    }
+    text
+}
+
+fn methods_json(ms: &[&Symbol]) -> Value {
+    json!(ms.iter().map(|m| json!({ "path": m.path, "signature": m.signature, "doc": m.doc })).collect::<Vec<_>>())
+}
+
 pub fn query(comp: &Compilation, idx: &Index, q: &str) -> Out {
     let s = match find(idx, q) {
         Ok(s) => s,
-        Err(o) => return o,
+        Err(o) => {
+            // A built-in type (`Decimal`, `Str`, `List`) has no declaration, only methods.
+            let q = q.trim();
+            let q = if q.ends_with('?') || q == "Option" { "Opt" } else { q };
+            let mut owners: Vec<&str> = idx
+                .syms
+                .iter()
+                .filter(|s| s.kind == "method")
+                .filter_map(|s| s.path.rsplit_once('.').map(|(o, _)| o))
+                .filter(|o| *o == q || o.ends_with(&format!(".{q}")))
+                .collect();
+            owners.dedup();
+            owners.sort();
+            owners.dedup();
+            if owners.len() != 1 {
+                return o;
+            }
+            let ms = methods_of(idx, owners[0]);
+            let text = format!("{}  (built-in type)\n\nmethods ({}):{}", owners[0], ms.len(), method_lines(&ms));
+            return Out::ok(text, json!({ "path": owners[0], "kind": "builtin type", "methods": methods_json(&ms) }));
+        }
     };
     let mut text = format!("{}  ({})\n{}", s.path, s.kind, s.signature);
     if !s.effects.is_empty() {
@@ -69,7 +109,15 @@ pub fn query(comp: &Compilation, idx: &Index, q: &str) -> Out {
     if !s.is_std {
         text.push_str(&format!("\n\ndefined at {}", location(comp, s.name_span).short()));
     }
-    Out::ok(text, idx.symbol_json(comp, s))
+    let mut json = idx.symbol_json(comp, s);
+    if matches!(s.kind, "type" | "enum") {
+        let ms = methods_of(idx, &s.path);
+        if !ms.is_empty() {
+            text.push_str(&format!("\n\nmethods ({}):{}", ms.len(), method_lines(&ms)));
+            json["methods"] = methods_json(&ms);
+        }
+    }
+    Out::ok(text, json)
 }
 
 pub fn refs(comp: &Compilation, idx: &Index, q: &str) -> Out {

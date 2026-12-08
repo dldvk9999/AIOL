@@ -16,6 +16,18 @@ pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses 
 /// True if a file or directory exists at `path`.
 pub extern "aiol" fn exists(path: Str) -> Bool uses fs
 
+/// True if `path` is a directory.
+pub extern "aiol" fn is_dir(path: Str) -> Bool uses fs
+
+/// The names of the files and directories in a directory, sorted (no `.` or `..`).
+pub extern "aiol" fn list_dir(path: Str) -> Result<List<Str>, Error> uses fs
+
+/// Create a directory and any missing parent directories; `Ok` if it already exists.
+pub extern "aiol" fn create_dir(path: Str) -> Result<(), Error> uses fs
+
+/// Delete a file or an empty directory.
+pub extern "aiol" fn remove(path: Str) -> Result<(), Error> uses fs
+
 /// A relative path that cannot leave its base directory: not empty, no leading `/`, no `\`, `:`
 /// or NUL, and no empty, `.` or `..` parts. Check untrusted names with `RelPath.parse(name)?`.
 pub type RelPath = Str where not self.is_empty() and not self.starts_with("/") and not self.contains("\\") and not self.contains(":") and not self.contains("\u{0}") and self.split("/").all(|p| p != "" and p != "." and p != "..")

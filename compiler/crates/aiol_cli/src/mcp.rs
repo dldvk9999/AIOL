@@ -110,10 +110,17 @@ pub fn handle(root: &Option<PathBuf>, method: &str, params: &Value) -> Result<Va
             let name = params.get("name").and_then(|v| v.as_str()).ok_or((-32602, "missing tool name".to_string()))?;
             let empty = json!({});
             let args = params.get("arguments").unwrap_or(&empty);
-            bench_snapshot();
+            // Tools that give feedback on the code; `aiol_edit` writes and then checks.
+            let feedback = matches!(name, "aiol_check" | "aiol_apply_fix" | "aiol_test" | "aiol_build");
+            if feedback {
+                bench_snapshot();
+            }
             let t = std::time::Instant::now();
             let out = call(root, name, args);
             bench_log(name, out.is_error, t.elapsed().as_secs_f64());
+            if name == "aiol_edit" {
+                bench_snapshot();
+            }
             Ok(json!({ "content": [{ "type": "text", "text": out.text }], "isError": out.is_error }))
         }
         "resources/list" => Ok(json!({ "resources": [] })),
@@ -124,32 +131,54 @@ pub fn handle(root: &Option<PathBuf>, method: &str, params: &Value) -> Result<Va
 
 /// Under AI-bench (`bench/ai-bench/run.py` sets these variables), log each
 /// tool call the way its toolchain shims log commands, and snapshot the
-/// workspace sources before the first call (the "first attempt").
+/// workspace sources as the "first attempt": at the first call that gives
+/// feedback on the code after it changed from the starting workspace
+/// (`.bench/initial`), so lookups before writing any code do not count.
 fn bench_snapshot() {
     let (Ok(log), Ok(ws)) = (std::env::var("AIOL_BENCH_LOG"), std::env::var("AIOL_BENCH_WS")) else { return };
-    let snap = Path::new(&log).parent().unwrap_or(Path::new(".")).join("first");
+    let meta = Path::new(&log).parent().unwrap_or(Path::new("."));
+    let snap = meta.join("first");
     if snap.exists() {
         return;
     }
-    fn copy(dir: &Path, ws: &Path, snap: &Path) {
+    let now = bench_sources(Path::new(&ws));
+    let initial = meta.join("initial");
+    if initial.is_dir() {
+        let before = bench_sources(&initial);
+        let same = now.len() == before.len()
+            && now.iter().all(|(rel, p)| before.get(rel).is_some_and(|q| std::fs::read(p).ok() == std::fs::read(q).ok()));
+        if same {
+            return;
+        }
+    }
+    for (rel, p) in &now {
+        let dst = snap.join(rel);
+        let _ = std::fs::create_dir_all(dst.parent().unwrap_or(&snap));
+        let _ = std::fs::copy(p, &dst);
+    }
+    let _ = std::fs::create_dir_all(&snap);
+}
+
+/// Source files under `top` by relative path (generated and tool directories skipped).
+fn bench_sources(top: &Path) -> std::collections::BTreeMap<PathBuf, PathBuf> {
+    fn walk(dir: &Path, top: &Path, out: &mut std::collections::BTreeMap<PathBuf, PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else { return };
         for e in rd.flatten() {
             let (p, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
             if p.is_dir() {
-                if !matches!(name.as_str(), "dist" | ".aiol" | "node_modules" | "__pycache__" | ".bench") {
-                    copy(&p, ws, snap);
+                if !matches!(name.as_str(), "dist" | ".aiol" | "node_modules" | "__pycache__" | ".bench" | "target") {
+                    walk(&p, top, out);
                 }
-            } else if [".aiol", ".py", ".ts", ".toml"].iter().any(|x| name.ends_with(x)) {
-                if let Ok(rel) = p.strip_prefix(ws) {
-                    let dst = snap.join(rel);
-                    let _ = std::fs::create_dir_all(dst.parent().unwrap_or(snap));
-                    let _ = std::fs::copy(&p, &dst);
+            } else if [".aiol", ".py", ".ts", ".rs", ".toml"].iter().any(|x| name.ends_with(x)) {
+                if let Ok(rel) = p.strip_prefix(top) {
+                    out.insert(rel.to_path_buf(), p.clone());
                 }
             }
         }
     }
-    copy(Path::new(&ws), Path::new(&ws), &snap);
-    let _ = std::fs::create_dir_all(&snap);
+    let mut out = std::collections::BTreeMap::new();
+    walk(top, top, &mut out);
+    out
 }
 
 fn bench_log(tool: &str, failed: bool, secs: f64) {

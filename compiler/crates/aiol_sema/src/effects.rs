@@ -280,8 +280,14 @@ impl Sema {
                 path.reverse();
                 let span = first_span.unwrap_or(self.prog.fns[main as usize].name_span);
                 let d = if is_err {
-                    Diagnostic::error("E3104", span, format!("effect `{e}` is not available on target `{t}`"))
-                        .help(format!("remove `{t}` from [targets] build, or keep `{e}` behind a separate entry point for native targets"))
+                    let help = if self.opts.manifest_targets.contains(t) {
+                        format!("remove `{t}` from [targets] build, or keep `{e}` behind a separate entry point for native targets")
+                    } else if self.opts.manifest_targets.is_empty() {
+                        format!("this package lists no [targets] build; list the targets it ships to in aiol.toml (`build = [\"linux\"]` under `[targets]`), or check without `{t}`")
+                    } else {
+                        format!("`{t}` is not in this package's [targets] build ({}), so it need not be checked or built; drop `--target {t}`", self.opts.manifest_targets.join(", "))
+                    };
+                    Diagnostic::error("E3104", span, format!("effect `{e}` is not available on target `{t}`")).help(help)
                 } else {
                     Diagnostic::warning("W3105", span, format!("effect `{e}` is limited on target `{t}`"))
                 };

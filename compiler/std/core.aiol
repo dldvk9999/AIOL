@@ -128,11 +128,11 @@ impl Str {
   pub extern "aiol" fn strip_suffix(self, suffix: Str) -> Str?
   /// Character index of the first occurrence.
   pub extern "aiol" fn index_of(self, part: Str) -> Int?
-  /// Without leading and trailing whitespace.
+  /// Without leading and trailing ASCII whitespace (space, `\t`, `\n`, `\r`, `\v`, `\f`).
   pub extern "aiol" fn trim(self) -> Str
-  /// Without leading whitespace.
+  /// Without leading ASCII whitespace.
   pub extern "aiol" fn trim_start(self) -> Str
-  /// Without trailing whitespace.
+  /// Without trailing ASCII whitespace.
   pub extern "aiol" fn trim_end(self) -> Str
   /// Uppercase copy.
   pub extern "aiol" fn to_upper(self) -> Str
@@ -140,7 +140,7 @@ impl Str {
   pub extern "aiol" fn to_lower(self) -> Str
   /// Pieces between occurrences of `sep` (an empty `sep` splits into characters).
   pub extern "aiol" fn split(self, sep: Str) -> List<Str>
-  /// Split on runs of whitespace: the words, never empty (`" a  b "` → `["a", "b"]`).
+  /// Split on runs of ASCII whitespace: the words, never empty (`" a  b "` → `["a", "b"]`).
   pub extern "aiol" fn words(self) -> List<Str>
   /// The lines, without line endings (`\n` or `\r\n`); no empty last line for a trailing newline.
   pub extern "aiol" fn lines(self) -> List<Str>
@@ -155,6 +155,11 @@ impl Str {
   pub extern "aiol" fn pad_end(self, width: Int, fill: Str) -> Str
   /// The characters (code points) as one-character strings.
   pub extern "aiol" fn chars(self) -> List<Str>
+  /// The characters as Unicode code point numbers: `"Aé".code_points()` is `[65, 233]`.
+  pub extern "aiol" fn code_points(self) -> List<Int>
+  /// The one-character string for a Unicode code point (`Str.from_code_point(65)` is `"A"`);
+  /// `none` outside 0..=0x10FFFF or for a surrogate (0xD800..=0xDFFF).
+  pub extern "aiol" fn from_code_point(code: Int) -> Str?
   /// Characters from `start` (inclusive) to `end` (exclusive), clamped to the string.
   pub extern "aiol" fn slice(self, start: Int, end: Int) -> Str
 }
@@ -204,7 +209,8 @@ impl<T> List<T> {
   pub extern "aiol" fn flat_map<U>(self, f: fn(T) -> List<U>) -> List<U>
   /// A sorted copy, ascending (stable).
   pub extern "aiol" fn sorted(self) -> List<T>
-  /// A copy sorted by `key(element)`, ascending (stable).
+  /// A copy sorted by `key(element)`, ascending (stable). Tuple keys sort by each part in turn:
+  /// `ps.sorted_by(|p| (-p.score, p.name))` is highest score first, then by name.
   pub extern "aiol" fn sorted_by<K>(self, key: fn(T) -> K) -> List<T>
   /// A copy in reverse order.
   pub extern "aiol" fn reversed(self) -> List<T>

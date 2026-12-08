@@ -190,6 +190,10 @@ pub enum Callee {
     Closure,
     Panic,
     Assert,
+    /// `Some(x)`: `x` lifted to `T?` (the same value at run time).
+    Some,
+    /// `panics(|| ...)` in tests.
+    Panics,
 }
 
 #[derive(Clone, Debug)]

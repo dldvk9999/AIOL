@@ -492,7 +492,7 @@ impl Sema {
                 let scope = &self.scopes[self.cx.module as usize];
                 if scope.values.contains_key(&ident.name) || scope.mod_aliases.contains_key(&ident.name) {
                     let what = if scope.mod_aliases.contains_key(&ident.name) { "an imported module" } else { "a function or constant of this module" };
-                    self.diags.push(Diagnostic::error("E1006", ident.span, format!("`{}` would shadow {what}", ident.name)).help("choose a different name"));
+                    self.diags.push(Diagnostic::error("E1006", ident.span, format!("`{}` would shadow {what}", ident.name)).help("choose a different name: a local cannot reuse the name of a function, constant or module of this file"));
                 }
             }
         }
@@ -1648,15 +1648,28 @@ impl Sema {
                         self.prog.tables.calls.insert(e.id, CallInfo { callee: Callee::Assert, args: vec![ArgSlot::Given(0)], param_tys: vec![Ty::Bool], mut_params: vec![false], mut_self: false });
                         return Ty::Unit;
                     }
-                    ("Some", None) => {
-                        self.diags.push(
-                            Diagnostic::error("E1001", callee.span, "there is no `Some`: a value of type `T` is used directly where `T?` is expected")
-                                .fix(Fix::new("Remove `Some(...)`", vec![Edit { span: Span::new(e.span.file, e.span.start, args.first().map(|a| a.value.span.start).unwrap_or(e.span.end)), replacement: String::new() }, Edit { span: Span::new(e.span.file, e.span.end - 1, e.span.end), replacement: String::new() }])),
-                        );
-                        for a in args {
-                            self.expr(&a.value, None);
+                    // `Some(x)` is `x` lifted to `T?`, as in patterns (a plain `x` also lifts).
+                    ("Some", None) if args.len() == 1 && args[0].name.is_none() => {
+                        let inner = match exp.map(|t| self.shallow(t)) {
+                            Some(Ty::Opt(i)) => Some(*i),
+                            _ => None,
+                        };
+                        let t = self.expr(&args[0].value, inner.as_ref());
+                        self.prog.tables.calls.insert(e.id, CallInfo { callee: Callee::Some, args: vec![ArgSlot::Given(0)], param_tys: vec![t.clone()], mut_params: vec![false], mut_self: false });
+                        return match self.shallow(&t) {
+                            Ty::Opt(_) => t,
+                            _ => Ty::opt(t),
+                        };
+                    }
+                    ("panics", None) => {
+                        if !self.cx.is_test {
+                            self.err("E2024", callee.span, "`panics(...)` is only available in tests");
                         }
-                        return Ty::Error;
+                        let r = self.fresh();
+                        let ft = Ty::Fn(Vec::new(), Box::new(r));
+                        self.builtin_args(e, args, &[ft.clone()]);
+                        self.prog.tables.calls.insert(e.id, CallInfo { callee: Callee::Panics, args: vec![ArgSlot::Given(0)], param_tys: vec![ft], mut_params: vec![false], mut_self: false });
+                        return Ty::Bool;
                     }
                     _ => {}
                 }

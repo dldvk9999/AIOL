@@ -112,6 +112,7 @@ const $rt = (() => {
   }
   function decFromJson(x) {
     if (typeof x === "string") return decParse(x);
+    if (x instanceof JNum) return Number.isFinite(Number(x.t)) ? decParse(jnumDecimalText(x)) : null;
     if (typeof x === "number" && Number.isFinite(x)) return decParse(String(x));
     return null;
   }
@@ -313,6 +314,8 @@ const $rt = (() => {
     Str_contains: (s, p) => s.includes(p),
     Str_starts_with: (s, p) => s.startsWith(p),
     Str_ends_with: (s, p) => s.endsWith(p),
+    panics: (f) => { try { f(); return false; } catch (e) { if (e instanceof AiolPanic || e instanceof ExpectFail) return true; throw e; } },
+    "panics$a": async (f) => { try { await f(); return false; } catch (e) { if (e instanceof AiolPanic || e instanceof ExpectFail) return true; throw e; } },
     Str_strip_prefix: (s, p) => (s.startsWith(p) ? s.slice(p.length) : null),
     Str_strip_suffix: (s, p) => (s.endsWith(p) ? s.slice(0, s.length - p.length) : null),
     Str_index_of: (s, p) => { const i = s.indexOf(p); return i < 0 ? null : [...s.slice(0, i)].length; },
@@ -329,6 +332,8 @@ const $rt = (() => {
     Str_pad_start: (s, w, f) => pad(s, w, f, true),
     Str_pad_end: (s, w, f) => pad(s, w, f, false),
     Str_chars: (s) => [...s],
+    Str_code_points: (s) => Array.from(s, (c) => c.codePointAt(0)),
+    Str_from_code_point: (c) => (c >= 0 && c <= 0x10ffff && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : null),
     Str_slice: (s, a, b) => { const cs = [...s]; const n = cs.length; a = Math.max(0, Math.min(a, n)); b = Math.max(a, Math.min(b, n)); return cs.slice(a, b).join(""); },
     Int_parse: (s) => (/^[+-]?\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Ok(Number(s)) : parseErr("invalid integer: " + quote(s))),
     Int_to_float: (i) => i,
@@ -475,14 +480,133 @@ const $rt = (() => {
       default: return JSON.stringify(v === undefined ? null : v);
     }
   }
+  // JSON text → generic tree, with the C runtime's grammar and messages. Numbers stay
+  // JNum (literal text) so an `Int` field can insist on an integer literal.
+  class JNum { constructor(t, int) { this.t = t; this.int = int; } }
+  class JsonSyntax extends Error { constructor(m, i) { super(m); this.at = i; } }
+  function parseJson(s) {
+    let i = 0;
+    const n = s.length;
+    const fail = (m) => { throw new JsonSyntax(m, i); };
+    const ws = () => { while (i < n) { const c = s.charCodeAt(i); if (c === 32 || c === 9 || c === 10 || c === 13) i++; else break; } };
+    const digit = () => i < n && s.charCodeAt(i) >= 48 && s.charCodeAt(i) <= 57;
+    function str() {
+      i++;
+      let out = "";
+      for (;;) {
+        let j = i;
+        while (j < n) { const c = s.charCodeAt(j); if (c === 34 || c === 92 || c < 0x20) break; j++; }
+        out += s.slice(i, j);
+        i = j;
+        if (i >= n) fail("unterminated string");
+        const c = s.charCodeAt(i++);
+        if (c === 34) return out;
+        if (c < 0x20) fail("control character in string");
+        if (i >= n) fail("unterminated string");
+        const e = s[i++];
+        switch (e) {
+          case '"': out += '"'; break;
+          case "\\": out += "\\"; break;
+          case "/": out += "/"; break;
+          case "b": out += "\b"; break;
+          case "f": out += "\f"; break;
+          case "n": out += "\n"; break;
+          case "r": out += "\r"; break;
+          case "t": out += "\t"; break;
+          case "u": {
+            const h = s.slice(i, i + 4);
+            if (!/^[0-9a-fA-F]{4}$/.test(h)) { i = Math.min(i + 4, n); fail("bad \\u escape"); }
+            i += 4;
+            out += String.fromCharCode(parseInt(h, 16));
+            break;
+          }
+          default: fail("bad escape");
+        }
+      }
+    }
+    function val(depth) {
+      ws();
+      if (depth > 512) fail("nesting too deep");
+      if (i >= n) fail("unexpected end of input");
+      const c = s[i];
+      if (c === "{") {
+        i++;
+        const o = Object.create(null);
+        ws();
+        if (s[i] === "}") { i++; return o; }
+        for (;;) {
+          ws();
+          if (s[i] !== '"') fail("expected a property name");
+          const k = str();
+          ws();
+          if (s[i] !== ":") fail("expected ':'");
+          i++;
+          o[k] = val(depth + 1);
+          ws();
+          if (s[i] === ",") { i++; continue; }
+          if (s[i] === "}") { i++; return o; }
+          fail("expected ',' or '}'");
+        }
+      }
+      if (c === "[") {
+        i++;
+        const l = [];
+        ws();
+        if (s[i] === "]") { i++; return l; }
+        for (;;) {
+          l.push(val(depth + 1));
+          ws();
+          if (s[i] === ",") { i++; continue; }
+          if (s[i] === "]") { i++; return l; }
+          fail("expected ',' or ']'");
+        }
+      }
+      if (c === '"') return str();
+      if (s.startsWith("true", i)) { i += 4; return true; }
+      if (s.startsWith("false", i)) { i += 5; return false; }
+      if (s.startsWith("null", i)) { i += 4; return null; }
+      if (c === "-" || digit()) {
+        const st = i;
+        let int = true;
+        if (c === "-") i++;
+        if (!digit()) fail("invalid number");
+        if (s[i] === "0") i++;
+        else while (digit()) i++;
+        if (s[i] === ".") { int = false; i++; if (!digit()) fail("invalid number"); while (digit()) i++; }
+        if (s[i] === "e" || s[i] === "E") {
+          int = false;
+          i++;
+          if (s[i] === "+" || s[i] === "-") i++;
+          if (!digit()) fail("invalid number");
+          while (digit()) i++;
+        }
+        return new JNum(s.slice(st, i), int);
+      }
+      fail("unexpected character");
+    }
+    const x = val(0);
+    ws();
+    if (i < n) fail("unexpected data after JSON value");
+    return x;
+  }
+  const isJObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x) && !(x instanceof JNum);
+  const jnumPlain = (x) => (x instanceof JNum ? Number(x.t) : Array.isArray(x) ? x.map(jnumPlain) : isJObj(x) ? Object.fromEntries(Object.keys(x).map((k) => [k, jnumPlain(x[k])])) : x);
+  // An integer literal within 64 bits converts exactly, like the C runtime; other numbers go through the double.
+  const INT64 = 2n ** 63n;
+  const jnumDecimalText = (x) => (x.int && BigInt(x.t) < INT64 && BigInt(x.t) >= -INT64 ? x.t : String(Number(x.t)));
   class DecodeFail extends Error {}
   function jfail(path, msg) { throw new DecodeFail(path ? path + ": " + msg : msg); }
   function jsonVal(x, t, path) {
     const d = T[t];
     const kind = typeof x;
     switch (d ? d.k : "dyn") {
-      case "int": if (kind !== "number" || !Number.isInteger(x)) jfail(path, "expected an integer"); return x;
-      case "float": if (kind !== "number") jfail(path, "expected a number"); return x;
+      case "int": {
+        if (!(x instanceof JNum) || !x.int) jfail(path, "expected an integer");
+        const v = Number(x.t);
+        if (!Number.isSafeInteger(v)) jfail(path, "integer out of range (the web target supports integers up to 2^53)");
+        return v === 0 ? 0 : v;
+      }
+      case "float": if (!(x instanceof JNum)) jfail(path, "expected a number"); return Number(x.t);
       case "bool": if (kind !== "boolean") jfail(path, "expected true or false"); return x;
       case "str": case "opaque": if (kind !== "string") jfail(path, "expected a string"); return x;
       case "decimal": { const d = decFromJson(x); if (!d) jfail(path, "expected a decimal number"); return d; }
@@ -494,7 +618,7 @@ const $rt = (() => {
       case "map": {
         const m = new Map();
         if (T[d.k2].k === "str") {
-          if (x === null || kind !== "object" || Array.isArray(x)) jfail(path, "expected an object");
+          if (!isJObj(x)) jfail(path, "expected an object");
           for (const k of Object.keys(x)) m.set(k, jsonVal(x[k], d.v, path + "." + k));
         } else {
           if (!Array.isArray(x)) jfail(path, "expected an array of [key, value] pairs");
@@ -503,11 +627,11 @@ const $rt = (() => {
         return m;
       }
       case "result":
-        if (x !== null && kind === "object" && "ok" in x) return Ok(jsonVal(x.ok, d.a, path + ".ok"));
-        if (x !== null && kind === "object" && "err" in x) return Err(jsonVal(x.err, d.b, path + ".err"));
+        if (isJObj(x) && "ok" in x) return Ok(jsonVal(x.ok, d.a, path + ".ok"));
+        if (isJObj(x) && "err" in x) return Err(jsonVal(x.err, d.b, path + ".err"));
         return jfail(path, 'expected {"ok": ...} or {"err": ...}');
       case "record": {
-        if (x === null || kind !== "object" || Array.isArray(x)) jfail(path, "expected an object");
+        if (!isJObj(x)) jfail(path, "expected an object");
         const out = { $a: d.adt };
         for (const [n, ft] of d.fields) {
           if (!(n in x) || x[n] === null) {
@@ -524,7 +648,7 @@ const $rt = (() => {
           if (i < 0 || d.variants[i][1].length) jfail(path, "unknown variant " + JSON.stringify(x));
           return { $a: d.adt, $v: i };
         }
-        if (x === null || kind !== "object") jfail(path, "expected a variant");
+        if (!isJObj(x) && !Array.isArray(x)) jfail(path, "expected a variant");
         const keys = Object.keys(x);
         if (keys.length !== 1) jfail(path, "expected one variant key");
         const i = d.variants.findIndex((v) => v[0] === keys[0]);
@@ -534,12 +658,16 @@ const $rt = (() => {
         d.variants[i][1].forEach(([n, ft], j) => { out[n] = jsonVal(Array.isArray(body) ? body[j] : body[n], ft, path + "." + keys[0] + "." + n); });
         return out;
       }
-      default: return x;
+      default: return jnumPlain(x);
     }
   }
   function decodeJson(t, text) {
     let x;
-    try { x = JSON.parse(text); } catch (e) { return Err(rec("std.json.DecodeError", { message: "invalid JSON: " + e.message })); }
+    try { x = parseJson(text); } catch (e) {
+      if (!(e instanceof JsonSyntax)) throw e;
+      const at = new TextEncoder().encode(text.slice(0, e.at)).length;
+      return Err(rec("std.json.DecodeError", { message: "invalid JSON: " + e.message + " at position " + at }));
+    }
     try { return Ok(jsonVal(x, t, "")); } catch (e) {
       if (e instanceof DecodeFail) return Err(rec("std.json.DecodeError", { message: e.message }));
       throw e;
@@ -618,6 +746,16 @@ const $rt = (() => {
     std_fs_read_text: async (p) => { try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
     std_fs_write_text: async (p, t) => { try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
     std_fs_exists: async (p) => { try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
+    std_fs_is_dir: async (p) => { try { return (await fsMod().promises.stat(p)).isDirectory(); } catch (e) { return false; } },
+    std_fs_list_dir: async (p) => { try { const xs = await fsMod().promises.readdir(p); xs.sort(cmp); return Ok(xs); } catch (e) { return fsError(e, p); } },
+    std_fs_create_dir: async (p) => { try { await fsMod().promises.mkdir(p, { recursive: true }); return Ok(undefined); } catch (e) { return fsError(e, p); } },
+    std_fs_remove: async (p) => {
+      try {
+        const f = fsMod().promises;
+        if ((await f.lstat(p)).isDirectory()) await f.rmdir(p); else await f.unlink(p);
+        return Ok(undefined);
+      } catch (e) { return fsError(e, p); }
+    },
     std_json_decode: decodeJson,
     std_json_encode: (t, v) => jsonStr(v, t),
     std_http_get: (u) => httpReq("GET", u),
