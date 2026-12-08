@@ -74,8 +74,11 @@ For each task (and run), the runner does the following:
    it is two lines on how the program is built and run (Rust: `rustc --edition 2021 -O`, no Cargo,
    no crates).
 3. It puts **shims** first on `PATH` for `aiol`, `python3`/`python`, `node` and `rustc`. Each toolchain
-   call is logged, and the workspace sources are snapshotted just before the first call: that
-   snapshot is the "first attempt".
+   call is logged. The **first attempt** is a snapshot of the sources taken at the first call that
+   compiles or runs them (`aiol check/build/run/test/fix`, after `aiol edit`, `python3`/`node`/`rustc`
+   on a workspace file, or the matching MCP tools) once they differ from the starting workspace.
+   Lookups before any code is written (`aiol query`, `std search`, `spec`) do not take it. If the
+   agent never compiles changed code, the first attempt is the final code.
 4. It runs the agent command in the workspace. The placeholders `{workspace}`, `{prompt_file}`,
    `{prompt}` (shell-quoted text), `{lang}` and `{task}` are substituted.
 5. It scores the final workspace and the first-attempt snapshot against the hidden cases.
@@ -132,11 +135,27 @@ python3 run.py report runs/*.json
 | fully solved | task runs that pass every hidden case |
 | hidden cases passed | share of all hidden cases |
 | security cases passed | share of the hidden cases marked `security` |
-| first attempt builds / hidden | the sources at the first toolchain call: do they build, and how many cases pass? |
+| first attempt builds / hidden | the sources at the first compile or run of changed code (see above): do they build, and how many cases pass? |
 | toolchain calls | logged `aiol`/`python3`/`node`/`rustc` calls (and `aiol mcp` tool calls) per task run. Running a built binary directly (`./main`, `dist/...`) is not a toolchain call |
 | failing calls | the calls that exited non-zero. For Python and TS these include the program's own intended error exits, so compare this column within one language over time rather than across languages |
 | seconds | wall time of the agent per task run |
 | tokens | input (including cache) plus output tokens, when the agent reports them |
+
+### Agents that are not shell commands
+
+Some agents cannot be started by the runner, for example subagents of an interactive session.
+Prepare their workspaces, let the agent work in them, then score them:
+
+```bash
+python3 run.py prepare --lang aiol --name pilot --task invoice --task notes   # prints the workspaces
+python3 run.py score --name pilot --agent 'subagent, AIOL card only'
+```
+
+Each workspace has its shims in `<workspace>/../.bench/bin`. Put that directory first on the
+agent's `PATH`, or install the shims globally (copy `.bench/bin/aiol` over the `aiol` on `PATH`):
+an installed shim finds its run from the working directory, and outside a prepared workspace it
+just runs the real tool. Seconds are measured from `prepare` to the last toolchain call, and
+tokens are not known, so compare those columns only between runs made the same way.
 
 To test the harness without a model, use the fake agent. It writes a broken program first and
 then copies the reference:

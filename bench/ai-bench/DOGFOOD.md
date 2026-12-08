@@ -38,12 +38,34 @@ Python references, hidden cases and AIOL references written the same way.
 | 18 | No way to pad a string (`table-format`, zero-padded times); `std search "pad a string"` found nothing | `Str.pad_start(width, fill)` / `pad_end`, counting code points; search synonyms (pad, align, leading zeros, width) |
 | 19 | `split(" ")` gives empty pieces for runs of spaces (`vending`), and nothing splits on whitespace | `Str.words()` |
 | 20 | Dropping a sign was `s.slice(1, s.char_count())` | `Str.strip_prefix(p) -> Str?` / `strip_suffix`; `rpn` and `table-format` use `s.strip_prefix("-") ?? s` |
-| 21 | `Some(x)` in an expression (Rust habit) | already E1001 with an auto-fix that removes it; it fired on the first try |
+| 21 | `Some(x)` in an expression (Rust habit) | already E1001 with an auto-fix that removes it; it fired on the first try (round 3 accepts `Some(x)`) |
 | 22 | `let x = f() else { ... }` on a `Result` failed with no fix | the error now has the auto-fix "append `.ok()`" |
 | 23 | Rust's `f()?.g()` lexes as optional chaining `?.` and failed as "`Result` has no method `g`" | a dedicated error with the auto-fix `(f()?).g()`; the card shows the form |
 | 24 | A validated type (`type Email = Str where ...`) could not be used as a `Str` and had no `Str` methods, although the design says it reads as its base type | it now does, both ways the design says: `Email` goes where `Str` is wanted, never the reverse |
 | 25 | The card listed `RelPath`, `Sql` and `Secret<T>` as if they existed; only `Url` did | `fs.RelPath` is implemented (a validated relative path; `dir.join(name)?` rejects `../x`, absolute paths, `.`/empty parts, `\`, `:` and NUL). The card now says what exists and what does not |
 | 26 | A long validation rule was printed in full in every error and in the card | messages and the card show the rule only when it is short |
+
+## Round 3: the first agent pilot
+
+Fresh subagents of an interactive Claude Code session solved 8 AIOL tasks with only the card
+(`AGENTS.md`) and the toolchain (`run.py prepare`/`score`). All 8 were fully solved, but their logs
+and reports showed where they stumbled. The pilot's "first attempt" column was not valid: agents
+ran `aiol query` or `aiol spec` before writing code, which snapshotted the template. The harness
+now snapshots at the first compile or run of changed code.
+
+| # | friction | fix |
+|---|---|---|
+| 27 | `Some(x)` in an expression, in 4 of 8 runs, although E1001 had an auto-fix | `Some(x)` is accepted: it makes a `T?` like the plain value does |
+| 28 | `return`/`break`/`continue` as a match arm: 5 errors in one run | allowed as arms; `aiol fmt` keeps them bare |
+| 29 | A local named like a function of the same file (`let total = total(xs)`): 8 errors in one run, and `aiol explain E1006` only talked about locals | the rule is in the card's golden rules, the explanation and the help text |
+| 30 | Rust raw strings `r#"..."#` caused a cascade of E0001/E0002/E0011 | one E0016 with a fix to `r"..."` or `r"""..."""` |
+| 31 | `json.decode` let an `Int` field take `30.0`, `1e1` and `2.5e1`; native also took `020` and `20.`, which the web target rejected. One agent wrote its own JSON parser to be strict | both runtimes follow the JSON number grammar with the same messages, and an `Int` field takes only an integer literal |
+| 32 | No way to turn a character into its code point or back | `Str.code_points()` and `Str.from_code_point(cp) -> Str?` |
+| 33 | `aiol check --target all` checked `web` although `aiol.toml` did not list it, and E3104's help said to remove `web` from a list it was not in (3 runs) | `all` means the package's `[targets] build`; the help says why the target was checked |
+| 34 | `aiol query Decimal` found nothing (2 runs) | a built-in type lists its methods with their first doc line; declared types list theirs too |
+| 35 | `env.exit` returned `()`, so it could not end a `let ... else` | it returns `Never` |
+| 36 | The card did not say: that `args()[0]` is the program, that `print` adds a newline, what `main` returning `Err` does, the escapes, raw strings with quotes, which characters `trim` removes, that `sorted_by` is stable and takes tuple keys, how Decimal rounds, where `aiol build` writes, that `aiol run --` eats the first `--` | the card and the std doc comments say it |
+| 37 | Round 2's open items: no directory operations, no way to test a panic | `fs.is_dir`, `list_dir`, `create_dir`, `remove` (tested on both backends in `tests/host`); `expect panics(|| f())` in tests |
 
 ## What the compiler caught in the references
 
@@ -70,10 +92,7 @@ fewer failed attempts make up for it.
 
 ## Open
 
-- `std.fs` has no directory listing, `mkdir` or delete, so a task like "notes in a folder" cannot
-  be written in AIOL yet. `notes` keeps `<name>.note` files in the current directory instead.
-- No `aiol` way to test a panic (`test ... panics`); `pad_start` with a two-character fill is only
-  checked by hand.
+- `pad_start` with a two-character fill is only checked by hand.
 - On the web target, `Decimal` keys of `Map`/`Set` compare by reference.
 - Checked, and no difference found: CRLF line endings on stdin (`read_line` strips `\r` on both
   backends) and invalid UTF-8 input (the same `char_count` on native and node).
