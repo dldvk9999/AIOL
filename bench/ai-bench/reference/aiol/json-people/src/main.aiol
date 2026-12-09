@@ -20,7 +20,7 @@ pub fn report(people: List<Person>, city: Str) -> List<Str> {
   }
   hits.map(|p| {
     let note = if p.email.is_none() { " [no email]" } else { "" }
-    "{p.name} ({p.age}){note}"
+    "${p.name} (${p.age})${note}"
   })
 }
 

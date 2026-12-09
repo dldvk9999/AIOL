@@ -42,8 +42,9 @@ STRING       = '"' { str_char | escape | interp } '"'
 RAW_STRING   = "r" '"' { any_char_except_quote } '"'
              | "r" '"""' { any_char } '"""' ;
 TAGGED       = IDENT STRING ;                          (* url"..." sql"..." — no space between *)
-interp       = "{" expr "}" ;
-escape       = "\" ( "n" | "t" | "r" | "0" | "\" | '"' | "{" | "}" | "u{" hexdigit { hexdigit } "}" ) ;
+interp       = "${" expr "}" ;                           (* "{" and "}" alone are text; "$" alone is text *)
+escape       = "\" ( "n" | "t" | "r" | "0" | "\" | '"' | "$" | "{" | "}" | "u{" hexdigit { hexdigit } "}" ) ;
+                                                         (* "\$" writes "$", so "\${" is the text "${" *)
 
 (* Comments:  "//" to end of line.   "///" doc comment, attaches to the next item.
    Triple-quoted strings: a newline right after the opening quotes is dropped,

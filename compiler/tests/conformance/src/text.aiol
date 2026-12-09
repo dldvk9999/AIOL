@@ -46,15 +46,15 @@ test "string basics" {
 }
 
 test "number formatting" {
-  expect "{0.1 + 0.2}" == "0.30000000000000004"
-  expect "{1.0}" == "1.0"
-  expect "{-0.5}" == "-0.5"
-  expect "{1e21}" == "1e21"
-  expect "{1e-7}" == "1e-7"
-  expect "{0.000001}" == "0.000001"
-  expect "{123.456}" == "123.456"
-  expect "{2.0 / 3.0}" == "0.6666666666666666"
-  expect "{7 / 2} {-7 / 2} {-7 % 3}" == "3 -3 -1"
+  expect "${0.1 + 0.2}" == "0.30000000000000004"
+  expect "${1.0}" == "1.0"
+  expect "${-0.5}" == "-0.5"
+  expect "${1e21}" == "1e21"
+  expect "${1e-7}" == "1e-7"
+  expect "${0.000001}" == "0.000001"
+  expect "${123.456}" == "123.456"
+  expect "${2.0 / 3.0}" == "0.6666666666666666"
+  expect "${7 / 2} ${-7 / 2} ${-7 % 3}" == "3 -3 -1"
   expect (2.5).round() == 3.0
   expect (-2.5).round() == -3.0
   expect (3.9).to_int() == 3
@@ -67,17 +67,17 @@ test "number formatting" {
 
 test "show nested values" {
   let m = ["k": [1, 2]]
-  expect "{m}" == "[\"k\": [1, 2]]"
+  expect "${m}" == "[\"k\": [1, 2]]"
   let e: Map<Str, Int> = [:]
-  expect "{e}" == "[:]"
-  expect "{(1, "a", true)}" == "(1, \"a\", true)"
-  expect "{Shape.Circle(radius: 1.0)}" == "Circle(radius: 1.0)"
-  expect "{Shape.Dot}" == "Dot"
+  expect "${e}" == "[:]"
+  expect "${(1, "a", true)}" == "(1, \"a\", true)"
+  expect "${Shape.Circle(radius: 1.0)}" == "Circle(radius: 1.0)"
+  expect "${Shape.Dot}" == "Dot"
   let it = Item { name: "a", qty: 1, weight: 2.0 }
-  expect "{it}" == "Item \{ name: \"a\", qty: 1, weight: 2.0, note: none }"
+  expect "${it}" == "Item { name: \"a\", qty: 1, weight: 2.0, note: none }"
   let r: Result<Int, Str> = Err("bad")
-  expect "{r}" == "Err(\"bad\")"
-  expect "{Set.from([1])}" == "Set([1])"
+  expect "${r}" == "Err(\"bad\")"
+  expect "${Set.from([1])}" == "Set([1])"
 }
 
 test "json round trip" {
@@ -117,7 +117,7 @@ test "json errors" {
 fn json_msg(text: Str) -> Str {
   let r: Result<List<Int>, json.DecodeError> = json.decode(text)
   match r {
-    Ok(xs) => "ok {xs}"
+    Ok(xs) => "ok ${xs}"
     Err(e) => e.message
   }
 }
@@ -257,7 +257,7 @@ test "validated values read as their base type" {
 }
 
 test "relative paths stay inside" {
-  expect "{under("notes", "a.txt")}" == "Ok(\"notes/a.txt\")"
+  expect "${under("notes", "a.txt")}" == "Ok(\"notes/a.txt\")"
   expect under("notes", "sub/b").is_ok()
   expect under("notes", "../x").is_err()
   expect under("notes", "a/../../x").is_err()
@@ -267,4 +267,15 @@ test "relative paths stay inside" {
   expect under("notes", "a\\..\\b").is_err()
   expect under("notes", "c:x").is_err()
   expect under("..", "a").is_err()
+}
+
+test "interpolation is dollar-brace; braces alone are text" {
+  let n = 3
+  expect "n=${n}" == "n=3"
+  expect "{n}" == "{" + "n}"
+  expect "{\"a\": ${n + 1}}" == "{\"a\": 4}"
+  expect "\${n} costs $${n}" == "$" + "{n} costs $3"
+  expect """
+    {${n}}
+    """ == "{3}"
 }

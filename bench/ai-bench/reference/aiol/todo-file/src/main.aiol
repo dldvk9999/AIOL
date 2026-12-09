@@ -36,22 +36,22 @@ pub fn apply(mut db: Db, args: List<Str>) -> Outcome {
     let id = db.next
     db.tasks.push(Task { id, text, done: false })
     db.next = id + 1
-    return .Print(lines: ["added {id}"], changed: true)
+    return .Print(lines: ["added ${id}"], changed: true)
   }
   if cmd == "done" or cmd == "remove" {
     let arg = args.get(1) else {
       return .Usage
     }
-    let index = db.tasks.enumerate().find(|p| "{p.1.id}" == arg)?.0 else {
+    let index = db.tasks.enumerate().find(|p| "${p.1.id}" == arg)?.0 else {
       return .NoTask(arg)
     }
     let id = db.tasks[index].id
     if cmd == "done" {
       db.tasks[index].done = true
-      return .Print(lines: ["done {id}"], changed: true)
+      return .Print(lines: ["done ${id}"], changed: true)
     }
     db.tasks.remove_at(index)
-    return .Print(lines: ["removed {id}"], changed: true)
+    return .Print(lines: ["removed ${id}"], changed: true)
   }
   if cmd == "list" {
     if db.tasks.is_empty() {
@@ -59,7 +59,7 @@ pub fn apply(mut db: Db, args: List<Str>) -> Outcome {
     }
     let lines = db.tasks.map(|t| {
       let mark = if t.done { "x" } else { " " }
-      "{t.id} [{mark}] {t.text}"
+      "${t.id} [${mark}] ${t.text}"
     })
     return .Print(lines: lines, changed: false)
   }
@@ -70,8 +70,8 @@ fn load() -> Result<Db, Str> uses fs {
   if not fs.exists(FILE) {
     return Ok(Db { next: 1, tasks: [] })
   }
-  let text = fs.read_text(FILE).map_err(|e| "cannot read {FILE}: {e}")?
-  json.decode(text).map_err(|e| "{FILE} is corrupt: {e.message}")
+  let text = fs.read_text(FILE).map_err(|e| "cannot read ${FILE}: ${e}")?
+  json.decode(text).map_err(|e| "${FILE} is corrupt: ${e.message}")
 }
 
 pub fn main() -> Result<(), Str> uses io, env, fs {
@@ -79,7 +79,7 @@ pub fn main() -> Result<(), Str> uses io, env, fs {
   match apply(mut db, env.args().skip(1)) {
     Print(lines, changed) => {
       if changed {
-        fs.write_text(FILE, json.encode(db)).map_err(|e| "cannot write {FILE}: {e}")?
+        fs.write_text(FILE, json.encode(db)).map_err(|e| "cannot write ${FILE}: ${e}")?
       }
       for l in lines {
         io.print(l)
@@ -90,7 +90,7 @@ pub fn main() -> Result<(), Str> uses io, env, fs {
       env.exit(2)
     }
     NoTask(arg) => {
-      io.eprint("error: no task {arg}")
+      io.eprint("error: no task ${arg}")
       env.exit(1)
     }
   }

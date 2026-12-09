@@ -44,31 +44,39 @@ fn unimported_module_gets_a_use_fix() {
 }
 
 #[test]
-fn stray_brace_is_one_error_with_an_escape_fix() {
-    let src = "pub fn main() -> Str {\n  \"(a[b]{c)\"\n}\n";
+fn unclosed_interpolation_is_one_error_with_an_escape_fix() {
+    let src = "pub fn main() -> Str {\n  \"(a[b]${c)\"\n}\n";
     let ds = check(src);
     assert_eq!(codes(&ds), ["E0002"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
     let after = fixed(src, "E0002");
-    assert!(after.contains(r#""(a[b]\{c)""#), "{after}");
+    assert!(after.contains(r#""(a[b]\${c)""#), "{after}");
     assert!(check(&after).is_empty());
 }
 
 #[test]
-fn unknown_name_in_a_string_explains_interpolation() {
-    let ds = check("pub fn main() -> Str {\n  \"{c}\"\n}\n");
-    let d = ds.iter().find(|d| d.code == "E1001").expect("E1001");
-    assert!(d.help.as_deref().unwrap_or("").contains(r"\{"), "{:?}", d.help);
+fn braces_are_text_but_a_local_name_in_them_warns() {
+    // Plain braces are text: no interpolation, no diagnostic.
+    assert!(check("pub fn main() -> Str {\n  \"(a[b]{c}) {}\"\n}\n").is_empty());
+    // `{c}` with a local `c` is probably meant as `${c}`.
+    let src = "pub fn show(c: Int) -> Str {\n  \"(a[b]{c})\"\n}\n";
+    // (`c` is also unused, since the braces do not read it.)
+    assert_eq!(codes(&check(src)), ["W2001", "W2004"]);
+    let after = fixed(src, "W2004");
+    assert!(after.contains(r#""(a[b]${c})""#), "{after}");
+    assert!(check(&after).is_empty());
+    // An escaped brace says the text is meant.
+    assert!(check("pub fn show(c: Int) -> Str {\n  \"\\{c} = ${c}\"\n}\n").is_empty());
 }
 
 #[test]
 fn optional_in_a_string_warns_with_a_default_fix() {
-    let src = "pub fn show(m: Map<Str, Int>) -> Str {\n  \"n = {m[\"a\"]}\"\n}\n";
+    let src = "pub fn show(m: Map<Str, Int>) -> Str {\n  \"n = ${m[\"a\"]}\"\n}\n";
     assert_eq!(codes(&check(src)), ["W2003"]);
     let after = fixed(src, "W2003");
-    assert!(after.contains(r#"{m["a"] ?? 0}"#), "{after}");
+    assert!(after.contains(r#"${m["a"] ?? 0}"#), "{after}");
     assert!(check(&after).is_empty());
     // A plain value or an explicit default is fine.
-    assert!(check("pub fn show(n: Int?) -> Str {\n  \"{n ?? 1} {(n ?? 2) + 1}\"\n}\n").is_empty());
+    assert!(check("pub fn show(n: Int?) -> Str {\n  \"${n ?? 1} ${(n ?? 2) + 1}\"\n}\n").is_empty());
 }
 
 #[test]

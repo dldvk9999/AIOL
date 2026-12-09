@@ -37,7 +37,7 @@ pub fn parse_amount(s: Str) -> Decimal? {
 }
 
 fn line(name: Str, balance: Decimal) -> Str {
-  "{name} {balance.to_fixed(2)}"
+  "${name} ${balance.to_fixed(2)}"
 }
 
 /// Run one command against the balances.
@@ -88,7 +88,7 @@ pub fn apply(balances: Map<Str, Decimal>, args: List<Str>) -> Result<Done, Failu
         out.push(line(name, b))
       }
     }
-    out.push("total {total.to_fixed(2)}")
+    out.push("total ${total.to_fixed(2)}")
     return Ok(Done { balances: bal, lines: out })
   }
   Err(.Invalid)
@@ -109,7 +109,7 @@ pub fn decode(text: Str) -> Map<Str, Decimal> {
 }
 
 pub fn encode(bal: Map<Str, Decimal>) -> Str {
-  bal.entries().map(|e| "{e.0} {e.1}\n").join("")
+  bal.entries().map(|e| "${e.0} ${e.1}\n").join("")
 }
 
 pub fn main() uses io, env, fs {
@@ -117,7 +117,7 @@ pub fn main() uses io, env, fs {
   match apply(decode(stored), env.args().skip(1)) {
     Ok(done) => {
       if fs.write_text(FILE, encode(done.balances)).is_err() {
-        io.eprint("error: cannot write {FILE}")
+        io.eprint("error: cannot write ${FILE}")
         env.exit(3)
       }
       for l in done.lines {

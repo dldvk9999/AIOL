@@ -46,9 +46,9 @@ pub fn totals(input: Str) -> Result<List<Str>, Int> {
   for item in qty.keys().sorted() {
     let a = amount[item] ?? 0
     total = total + a
-    out.push("{item} {qty[item] ?? 0} {a.to_fixed(2)}")
+    out.push("${item} ${qty[item] ?? 0} ${a.to_fixed(2)}")
   }
-  out.push("TOTAL {total.to_fixed(2)}")
+  out.push("TOTAL ${total.to_fixed(2)}")
   Ok(out)
 }
 
@@ -60,7 +60,7 @@ pub fn main() uses io, env {
       }
     }
     Err(n) => {
-      io.eprint("line {n}: invalid")
+      io.eprint("line ${n}: invalid")
       env.exit(1)
     }
   }

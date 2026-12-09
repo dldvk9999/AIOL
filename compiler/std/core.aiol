@@ -1,7 +1,7 @@
 // std.core — the prelude. Its public types and methods are available everywhere.
 // Bodies marked `extern "aiol"` are implemented by each target's runtime.
 
-/// A URL. Build one with `url"https://host/path?q={value}"` (values are percent-encoded).
+/// A URL. Build one with `url"https://host/path?q=${value}"` (values are percent-encoded).
 pub type Url = Opaque
 
 /// An implementation of the `net` effect. See `FakeNet`.
@@ -37,7 +37,7 @@ impl Int {
   pub extern "aiol" fn parse(text: Str) -> Result<Int, ParseError>
   /// The same number as a Float.
   pub extern "aiol" fn to_float(self) -> Float
-  /// Decimal text; `"{n}"` does the same.
+  /// Decimal text; `"${n}"` does the same.
   pub extern "aiol" fn to_str(self) -> Str
   /// Absolute value.
   pub extern "aiol" fn abs(self) -> Int
@@ -91,7 +91,7 @@ impl Decimal {
   pub extern "aiol" fn round(self, places: Int) -> Decimal
   /// Text with exactly `digits` decimals, rounding halves away from zero: `2.5d.to_fixed(2)` is `"2.50"`.
   pub extern "aiol" fn to_fixed(self, digits: Int) -> Str
-  /// Text with the decimals the value has (`"2.50"`); `"{d}"` does the same.
+  /// Text with the decimals the value has (`"2.50"`); `"${d}"` does the same.
   pub extern "aiol" fn to_str(self) -> Str
   /// The nearest Float.
   pub extern "aiol" fn to_float(self) -> Float

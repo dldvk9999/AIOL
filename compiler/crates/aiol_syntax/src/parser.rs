@@ -14,6 +14,7 @@ pub struct ParseResult {
 pub fn parse_file(src: &str, file: FileId, first_id: ExprId) -> ParseResult {
     let lexed = crate::lexer::lex(src, file);
     let comments = lexed.comments;
+    let literal_braces = lexed.literal_braces;
     let (items, pdiags, next_id) = {
         let mut p = Parser::new(lexed.tokens, file, first_id, &comments);
         let items = p.parse_items();
@@ -21,7 +22,7 @@ pub fn parse_file(src: &str, file: FileId, first_id: ExprId) -> ParseResult {
     };
     let mut diags = lexed.diags;
     diags.extend(pdiags);
-    ParseResult { file: File { file, items, comments }, diags, next_id }
+    ParseResult { file: File { file, items, comments, literal_braces }, diags, next_id }
 }
 
 /// Parse a single expression (used by tests and tools).
@@ -1511,7 +1512,7 @@ impl<'c> Parser<'c> {
                 StrPart::Interp(toks, span) => {
                     let mut sub = Parser::new(toks, self.file, self.next_id, self.comments);
                     let e = if matches!(sub.peek(), Tok::Eof) {
-                        sub.diags.push(Diagnostic::error("E0010", span, "empty interpolation `{}`").help("write `\\{\\}` for literal braces"));
+                        sub.diags.push(Diagnostic::error("E0010", span, "empty interpolation `${}`").help("write `\\${}` for the literal text `${}`"));
                         sub.mk(ExprKind::Error, span)
                     } else {
                         let e = sub.parse_expr();

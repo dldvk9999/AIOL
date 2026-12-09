@@ -90,7 +90,7 @@ agents solved all 8. Their logs and reports showed these frictions.
 
 | # | friction | fix |
 |---|---|---|
-| 42 | `"(a[b]{c})"` in a test interpolated `c`: E1001, the only AIOL first attempt that failed | open: the help says `\{`, but any string with braces is a trap. A sigil for interpolation, or a fix that escapes the brace, is a language decision |
+| 42 | `"(a[b]{c})"` in a test interpolated `c`: E1001, the only AIOL first attempt that failed | interpolation is now `${expr}`; `{` and `}` are plain text. `"{x}"` with a local `x` (the Rust/Python habit) gets W2004 with a fix to `${x}`. Every `.aiol` file, the card and the docs were migrated with a script |
 | 43 | `aiol --version` was an unknown option (2 runs); only `aiol version` worked | `--version` and `-V` print the version |
 | 44 | On the native target, `io.read_all` kept invalid UTF-8, and `chars()`/`code_points()` decoded it by the first byte only, so `"ab\xffcd ab"` lost `cd`. Node replaced the bad byte with U+FFFD, so the backends disagreed | text from stdin, files, arguments, environment, directory names and HTTP bodies is decoded the way Node does (every ill-formed sequence becomes U+FFFD); a driver test pipes the same bad bytes through both backends |
 | 45 | Not in the card: how `Int` `/` and `%` round (one agent reimplemented truncation with absolute values), how `main` shows an error value, whether `slice` counts characters or bytes | one card line each |
@@ -126,4 +126,3 @@ fewer failed attempts make up for it.
 - Checked, and no difference found: CRLF line endings on stdin (`read_line` strips `\r` on both
   backends). Invalid UTF-8 input had the same `char_count` on both, but not the same characters
   (row 44, fixed).
-- Interpolation without a sigil (row 42).

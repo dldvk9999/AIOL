@@ -85,8 +85,8 @@ fn std_search_finds_common_needs() {
 fn replace_symbol_keeps_doc_and_rejects_renames() {
     let (comp, idx) = weather();
     let s = idx.lookup("describe").unwrap();
-    let e = aiol_query::replace_symbol(&comp, s, "pub fn describe(city: Str, w: Weather) -> Str {\n\"{city}: {w.summary}\"\n}").unwrap();
-    assert!(e.new_text.contains("/// 사람이 읽을 한 줄 요약.\npub fn describe(city: Str, w: Weather) -> Str {\n  \"{city}: {w.summary}\"\n}"), "{}", e.new_text);
+    let e = aiol_query::replace_symbol(&comp, s, "pub fn describe(city: Str, w: Weather) -> Str {\n\"${city}: ${w.summary}\"\n}").unwrap();
+    assert!(e.new_text.contains("/// 사람이 읽을 한 줄 요약.\npub fn describe(city: Str, w: Weather) -> Str {\n  \"${city}: ${w.summary}\"\n}"), "{}", e.new_text);
     assert!(aiol_query::replace_symbol(&comp, s, "pub fn other() {}").is_err());
     assert!(aiol_query::replace_symbol(&comp, s, "pub type describe = { a: Int }").is_err());
     let std_sym = idx.lookup("Str.trim").unwrap();

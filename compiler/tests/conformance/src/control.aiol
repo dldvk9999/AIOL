@@ -25,9 +25,9 @@ enum Token {
 
 fn describe(t: Token) -> Str {
   match t {
-    Word(text) => "word {text}"
+    Word(text) => "word ${text}"
     Number(0) => "zero"
-    Number(value) => "number {value}"
+    Number(value) => "number ${value}"
     Comma | End => "punct"
   }
 }
@@ -80,7 +80,7 @@ test "tuple patterns" {
   var names: List<Str> = []
   for p in pairs {
     match p {
-      (1, n) => names.push("first {n}")
+      (1, n) => names.push("first ${n}")
       (_, n) => names.push(n)
     }
   }
@@ -209,7 +209,7 @@ fn sum_until_neg(xs: List<Int>) -> Result<Int, Str> {
   for x in xs {
     match x {
       0 => continue
-      n if n < 0 => return Err("negative {n}")
+      n if n < 0 => return Err("negative ${n}")
       100 => break
       n => total += n
     }
@@ -242,7 +242,7 @@ enum Saved {
 }
 
 fn saved(n: Int) -> Saved {
-  let lines = ["n {n}"]
+  let lines = ["n ${n}"]
   .Done(lines: lines, store: if n > 0 { n } else { none })
 }
 

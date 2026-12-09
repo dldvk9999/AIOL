@@ -35,6 +35,6 @@ pub type RelPath = Str where not self.is_empty() and not self.starts_with("/") a
 impl RelPath {
   /// `self/rest`, checked the same way: `dir.join(name)?` is `Err` for `../x` or `/etc/x`.
   pub fn join(self, rest: Str) -> Result<RelPath, ValidationError> {
-    RelPath.parse("{self}/{rest}")
+    RelPath.parse("${self}/${rest}")
   }
 }

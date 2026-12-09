@@ -17,6 +17,8 @@ pub struct File {
     pub file: FileId,
     pub items: Vec<Item>,
     pub comments: Vec<Comment>,
+    /// `{name}` written as literal text in strings (see `LexResult::literal_braces`).
+    pub literal_braces: Vec<(Span, String)>,
 }
 
 #[derive(Clone, Debug)]

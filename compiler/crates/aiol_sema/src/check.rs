@@ -240,10 +240,10 @@ impl Sema {
                 .fix(append_call_fix(e, "Convert with `.to_int()` (truncates toward zero)", ".to_int()"))
                 .note("use `.round()`, `.floor()` or `.ceil()` first to choose the rounding"),
             (Ty::Str, _) if !matches!(g, Ty::Opt(_)) => Diagnostic::error("E2001", e.span, format!("expected `Str`, found `{gs}`"))
-                .help("use string interpolation to turn a value into text: \"{value}\"")
+                .help("use string interpolation to turn a value into text: \"${value}\"")
                 .fix(Fix::manual(
                     "Interpolate the value",
-                    vec![Edit { span: e.span.empty_at_start(), replacement: "\"{".into() }, Edit { span: e.span.empty_at_end(), replacement: "}\"".into() }],
+                    vec![Edit { span: e.span.empty_at_start(), replacement: "\"${".into() }, Edit { span: e.span.empty_at_end(), replacement: "}\"".into() }],
                 )),
             _ => {
                 let mut d = Diagnostic::error("E2001", e.span, format!("expected `{ws}`, found `{gs}`"));
@@ -926,10 +926,12 @@ impl Sema {
             },
             ExprKind::Str(segs) => {
                 self.interp_segs(segs);
+                self.literal_braces(e.span);
                 Ty::Str
             }
             ExprKind::Tagged { tag, parts } => {
                 self.interp_segs(parts);
+                self.literal_braces(e.span);
                 match tag.name.as_str() {
                     "url" => self.prog.known.url.map(|a| Ty::Adt(a, Vec::new())).unwrap_or(Ty::Error),
                     "sql" | "html" => {
@@ -1108,17 +1110,31 @@ impl Sema {
         }
     }
 
+    /// `"{x}"` with a local `x` is literal text in AIOL, but would interpolate in Rust or Python.
+    fn literal_braces(&mut self, span: Span) {
+        let m = self.cx.module as usize;
+        let found: Vec<(Span, String)> = self.prog.modules[m]
+            .file
+            .literal_braces
+            .iter()
+            .filter(|(s, _)| s.file == span.file && s.start >= span.start && s.end <= span.end)
+            .cloned()
+            .collect();
+        for (s, name) in found {
+            if self.lookup_local(&name).is_some() {
+                self.diags.push(
+                    Diagnostic::warning("W2004", s, format!("`{{{name}}}` is literal text; to insert the value of `{name}`, write `${{{name}}}`"))
+                        .help(format!("AIOL interpolates `${{...}}`; to keep the braces as text, write `\\{{{name}}}`"))
+                        .fix(Fix::manual(format!("Interpolate `{name}`"), vec![Edit { span: s, replacement: format!("${{{name}}}") }])),
+                );
+            }
+        }
+    }
+
     fn interp_segs(&mut self, segs: &[ast::StrSeg]) {
         for s in segs {
             if let ast::StrSeg::Expr(x) = s {
-                let before = self.diags.items.len();
                 let t = self.expr(x, None);
-                // `"{c}"` meant literally is a common slip: say so on unknown names.
-                if let ExprKind::Name(id) = &x.kind {
-                    for d in self.diags.items[before..].iter_mut().filter(|d| d.code == "E1001" && d.span == x.span) {
-                        d.help = Some(format!("inside a string, `{{{}}}` inserts the value of `{}`; write `\\{{` for a literal brace", id.name, id.name));
-                    }
-                }
                 match self.shallow(&t) {
                     Ty::Fn(..) => self.err("E2018", x.span, "functions cannot be shown as text"),
                     Ty::Opt(inner) if !self.prog.modules[self.cx.module as usize].is_std => {
@@ -2401,7 +2417,7 @@ impl Sema {
                         }
                     }
                     (Ty::Str, _) | (_, Ty::Str) if op == BinOp::Add => {
-                        self.diags.push(Diagnostic::error("E2018", e.span, "`+` joins two `Str` values only").help("use string interpolation: \"{a}{b}\""));
+                        self.diags.push(Diagnostic::error("E2018", e.span, "`+` joins two `Str` values only").help("use string interpolation: \"${a}${b}\""));
                         Ty::Str
                     }
                     _ => {

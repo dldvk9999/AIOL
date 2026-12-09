@@ -545,12 +545,12 @@ fn cmd_new(a: &Args) {
         "cli" => (
             "[\"io\", \"env\"]",
             "[\"linux\", \"windows\"]",
-            "use std.io\nuse std.env\n\n/// Entry point.\npub fn main() uses io, env {\n  let name = env.args().get(1) ?? \"world\"\n  io.print(greet(name))\n}\n\n/// A greeting for `name`.\npub fn greet(name: Str) -> Str {\n  \"Hello, {name}!\"\n}\n\ntest \"greet includes the name\" {\n  expect greet(\"AIOL\") == \"Hello, AIOL!\"\n}\n",
+            "use std.io\nuse std.env\n\n/// Entry point.\npub fn main() uses io, env {\n  let name = env.args().get(1) ?? \"world\"\n  io.print(greet(name))\n}\n\n/// A greeting for `name`.\npub fn greet(name: Str) -> Str {\n  \"Hello, ${name}!\"\n}\n\ntest \"greet includes the name\" {\n  expect greet(\"AIOL\") == \"Hello, AIOL!\"\n}\n",
         ),
         "web" => (
             "[\"io\", \"net\", \"storage\"]",
             "[\"web\"]",
-            "use std.io\n\n/// Entry point. On the web target, `io.print` writes to the page.\npub fn main() uses io {\n  io.print(greet(\"web\"))\n}\n\n/// A greeting for `name`.\npub fn greet(name: Str) -> Str {\n  \"Hello, {name}!\"\n}\n\ntest \"greet includes the name\" {\n  expect greet(\"AIOL\") == \"Hello, AIOL!\"\n}\n",
+            "use std.io\n\n/// Entry point. On the web target, `io.print` writes to the page.\npub fn main() uses io {\n  io.print(greet(\"web\"))\n}\n\n/// A greeting for `name`.\npub fn greet(name: Str) -> Str {\n  \"Hello, ${name}!\"\n}\n\ntest \"greet includes the name\" {\n  expect greet(\"AIOL\") == \"Hello, AIOL!\"\n}\n",
         ),
         other => fail(format!("unknown template `{other}` (expected cli or web)")),
     };

@@ -49,7 +49,7 @@ pub type Weather = { temp_c: Float, summary: Str }
 
 /// 시그니처만 보면 다 안다: 입력, 출력, 실패 종류, 네트워크 사용.
 pub fn fetch(city: Str) -> Result<Weather, http.Error | json.DecodeError> uses net {
-  let res = http.get(url"https://api.example.com/weather?city={city}")?   // city 자동 인코딩
+  let res = http.get(url"https://api.example.com/weather?city=${city}")?   // city 자동 인코딩
   Ok(json.decode(res.body)?)
 }
 
@@ -64,7 +64,7 @@ test "응답을 디코딩한다" {
 pub view Counter() {
   state count = 0
   Column(gap: 8) {
-    Text("눌린 횟수: {count}")
+    Text("눌린 횟수: ${count}")
     Button("+1", on_click: || count += 1)
   }
 }

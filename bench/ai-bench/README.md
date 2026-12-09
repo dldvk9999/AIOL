@@ -208,7 +208,8 @@ What it shows:
 - **AIOL's one first-attempt failure** was `brackets`: a test string `"(a[b]{c})"` interpolated
   `c` (E1001). The help says to write `\{`, and the next compile passed. Any string with braces
   is a trap in AIOL, which Python's f-strings, TypeScript's template literals and Rust's
-  `format!` don't have, because there interpolation has to be asked for.
+  `format!` don't have, because there interpolation has to be asked for. Since then AIOL
+  interpolates `${expr}` and braces are text (DOGFOOD row 42).
 - **AIOL costs more.** About 23% more tokens and about 1.5× the time. No run of any language
   used less than 60.5k tokens: that is the subagent's fixed context. Above that floor, AIOL used
   roughly 12–22k tokens per task and the other languages 0–5k. The extra goes to the card

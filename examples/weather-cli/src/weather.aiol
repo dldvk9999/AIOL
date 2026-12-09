@@ -19,7 +19,7 @@ pub enum FetchError {
 /// 도시 이름으로 현재 날씨를 가져온다.
 /// city는 url 리터럴이 자동으로 퍼센트 인코딩하므로 인젝션 걱정이 없다.
 pub fn fetch(city: Str) -> Result<Weather, FetchError> uses net {
-  let res = http.get(url"https://api.example.com/v1/weather?city={city}")
+  let res = http.get(url"https://api.example.com/v1/weather?city=${city}")
     .map_err(|e| FetchError.Network(e))?
   if res.status != 200 {
     return Err(.Status(code: res.status))
@@ -29,7 +29,7 @@ pub fn fetch(city: Str) -> Result<Weather, FetchError> uses net {
 
 /// 사람이 읽을 한 줄 요약.
 pub fn describe(city: Str, w: Weather) -> Str {
-  "{city}: {w.temp_c}°C, {w.summary}"
+  "${city}: ${w.temp_c}°C, ${w.summary}"
 }
 
 test "describe는 도시·기온·요약을 한 줄로 만든다" {

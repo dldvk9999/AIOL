@@ -53,7 +53,7 @@ pub fn convert(arg: Str) -> Str? {
     }
     return to_roman(n)
   }
-  from_roman(arg).map(|v| "{v}")
+  from_roman(arg).map(|v| "${v}")
 }
 
 pub fn main() uses io, env {

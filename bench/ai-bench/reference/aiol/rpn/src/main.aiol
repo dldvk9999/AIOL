@@ -10,11 +10,11 @@ pub fn eval(tokens: List<Str>) -> Result<Int, Str> {
   var stack: List<Int> = []
   for t in tokens {
     if is_int(t) {
-      stack.push(Int.parse(t).map_err(|_| "unknown token {t}")?)
+      stack.push(Int.parse(t).map_err(|_| "unknown token ${t}")?)
       continue
     }
     if not ["+", "-", "*", "/", "%"].contains(t) {
-      return Err("unknown token {t}")
+      return Err("unknown token ${t}")
     }
     let b = stack.pop() else {
       return Err("malformed expression")
@@ -43,7 +43,7 @@ pub fn eval(tokens: List<Str>) -> Result<Int, Str> {
 pub fn main() -> Result<(), Str> uses io, env {
   let args = env.args()
   let value = eval(args.skip(1))?
-  io.print("{value}")
+  io.print("${value}")
   Ok(())
 }
 

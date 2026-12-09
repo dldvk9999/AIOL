@@ -5,12 +5,14 @@ pub struct LexResult {
     pub tokens: Vec<Token>,
     pub comments: Vec<Comment>,
     pub diags: Diagnostics,
+    /// `{name}` written as literal text in a string, with its span (sema warns if `name` is a local).
+    pub literal_braces: Vec<(Span, String)>,
 }
 
 pub fn lex(src: &str, file: FileId) -> LexResult {
     let mut lx = Lexer::new(src, file, 0, src.len(), false);
     lx.run();
-    LexResult { tokens: lx.tokens, comments: lx.comments, diags: lx.diags }
+    LexResult { tokens: lx.tokens, comments: lx.comments, diags: lx.diags, literal_braces: lx.braces }
 }
 
 struct Lexer<'a> {
@@ -23,6 +25,7 @@ struct Lexer<'a> {
     comments: Vec<Comment>,
     diags: Diagnostics,
     stack: Vec<u8>,
+    braces: Vec<(Span, String)>,
 }
 
 fn is_ident_start(c: char) -> bool {
@@ -44,6 +47,7 @@ impl<'a> Lexer<'a> {
             comments: Vec::new(),
             diags: Diagnostics::new(),
             stack: if in_parens { vec![b'('] } else { Vec::new() },
+            braces: Vec::new(),
         }
     }
 
@@ -513,7 +517,7 @@ impl<'a> Lexer<'a> {
                     break;
                 }
                 Some('\\') if !raw => self.lex_escape(&mut text),
-                Some('{') if !raw => {
+                Some('$') if !raw && self.byte_at(self.pos + 1) == b'{' => {
                     if !text.is_empty() {
                         parts.push(StrPart::Text(std::mem::take(&mut text)));
                     }
@@ -522,6 +526,9 @@ impl<'a> Lexer<'a> {
                     }
                 }
                 Some(c) => {
+                    if c == '{' && !raw {
+                        self.note_brace();
+                    }
                     text.push(c);
                     self.pos += c.len_utf8();
                 }
@@ -545,7 +552,11 @@ impl<'a> Lexer<'a> {
                 i += 2;
                 continue;
             }
-            if b == b'{' && !raw {
+            if b == b'$' && !raw && self.byte_at(i + 1) == b'{' {
+                depth += 1;
+                i += 2;
+                continue;
+            } else if b == b'{' && !raw && depth > 0 {
                 depth += 1;
             } else if b == b'}' && !raw && depth > 0 {
                 depth -= 1;
@@ -612,7 +623,7 @@ impl<'a> Lexer<'a> {
                 self.pos += 1;
             } else if c == '\\' && !raw {
                 self.lex_escape(&mut text);
-            } else if c == '{' && !raw {
+            } else if c == '$' && !raw && self.byte_at(self.pos + 1) == b'{' {
                 if !text.is_empty() {
                     parts.push(StrPart::Text(std::mem::take(&mut text)));
                 }
@@ -620,6 +631,9 @@ impl<'a> Lexer<'a> {
                     parts.push(p);
                 }
             } else {
+                if c == '{' && !raw {
+                    self.note_brace();
+                }
                 text.push(c);
                 self.pos += c.len_utf8();
             }
@@ -641,6 +655,7 @@ impl<'a> Lexer<'a> {
             Some('0') => text.push('\0'),
             Some('\\') => text.push('\\'),
             Some('"') => text.push('"'),
+            Some('$') => text.push('$'),
             Some('{') => text.push('{'),
             Some('}') => text.push('}'),
             Some('u') if self.peek() == Some('{') => {
@@ -665,10 +680,19 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// At `{` inside a string. Lexes the interpolated expression.
+    /// At a literal `{` in a string: remembers `{name}`, which other languages would interpolate.
+    fn note_brace(&mut self) {
+        let rest = &self.src[self.pos + 1..self.end];
+        let n = rest.find(|c: char| !is_ident_char(c)).unwrap_or(rest.len());
+        if n > 0 && rest[..n].starts_with(is_ident_start) && rest[n..].starts_with('}') {
+            self.braces.push((self.span(self.pos, self.pos + n + 2), rest[..n].to_string()));
+        }
+    }
+
+    /// At `${` inside a string. Lexes the interpolated expression.
     fn lex_interp(&mut self) -> Option<StrPart> {
         let open = self.pos;
-        self.pos += 1;
+        self.pos += 2;
         let inner_start = self.pos;
         let mut depth = 0;
         let mut i = self.pos;
@@ -700,20 +724,21 @@ impl<'a> Lexer<'a> {
             i += 1;
         }
         if i >= self.end || self.bytes[i] != b'}' || in_str {
-            // Most likely a literal brace such as "{": report it once, with the fix,
+            // Most likely literal text such as "${": report it once, with the fix,
             // and keep lexing the string as if it had been escaped.
             let span = self.span(open, open + 1);
             self.diags.push(
-                Diagnostic::error("E0002", span, "`{` starts an interpolation that is never closed; a literal brace is written `\\{`")
-                    .fix(Fix::new("Escape the brace", vec![Edit { span, replacement: "\\{".into() }])),
+                Diagnostic::error("E0002", span, "`${` starts an interpolation that is never closed; a literal `${` is written `\\${`")
+                    .fix(Fix::new("Escape the `$`", vec![Edit { span, replacement: "\\$".into() }])),
             );
             self.pos = open + 1;
-            return Some(StrPart::Text("{".into()));
+            return Some(StrPart::Text("$".into()));
         }
         let mut sub = Lexer::new(self.src, self.file, inner_start, i, true);
         sub.run();
         self.diags.extend(sub.diags);
         self.comments.extend(sub.comments);
+        self.braces.extend(sub.braces);
         self.pos = i + 1;
         Some(StrPart::Interp(sub.tokens, self.span(inner_start, i)))
     }
@@ -744,7 +769,7 @@ mod tests {
 
     #[test]
     fn interpolation() {
-        let t = toks("\"a{b + 1}c\"");
+        let t = toks("\"a${b + 1}c\"");
         match &t[0] {
             Tok::Str(parts) => {
                 assert_eq!(parts.len(), 3);
@@ -752,6 +777,17 @@ mod tests {
             }
             _ => panic!(),
         }
+        // Braces and a lone `$` are text; `\$` escapes the `$` of `${`.
+        let t = toks(r#""{a} $5 \${b} ${c}""#);
+        match &t[0] {
+            Tok::Str(parts) => {
+                assert_eq!(parts[0], StrPart::Text("{a} $5 ${b} ".into()));
+                assert!(matches!(&parts[1], StrPart::Interp(ts, _) if ts.len() == 2));
+            }
+            _ => panic!(),
+        }
+        let r = lex(r#""{x} ${y} {z}""#, FileId(0));
+        assert_eq!(r.literal_braces.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(), ["x", "z"]);
     }
 
     #[test]
@@ -775,9 +811,9 @@ mod tests {
 
     #[test]
     fn tagged_and_raw() {
-        let t = toks("url\"x{a}\" r\"{raw}\"");
+        let t = toks("url\"x${a}\" r\"${raw}\"");
         assert!(matches!(&t[0], Tok::Tagged(tag, _) if tag == "url"));
-        assert!(matches!(&t[1], Tok::Str(p) if p[0] == StrPart::Text("{raw}".into())));
+        assert!(matches!(&t[1], Tok::Str(p) if p[0] == StrPart::Text("${raw}".into())));
     }
 
     #[test]

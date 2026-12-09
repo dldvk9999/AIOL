@@ -18,11 +18,11 @@ pub fn products() -> List<Product> {
 
 /// `change 40 25 10 5`: the amount, then the coins, largest first.
 pub fn change_line(amount: Int) -> Str {
-  var parts = ["change {amount}"]
+  var parts = ["change ${amount}"]
   var left = amount
   for coin in COINS {
     while left >= coin {
-      parts.push("{coin}")
+      parts.push("${coin}")
       left -= coin
     }
   }
@@ -46,26 +46,26 @@ pub fn run(input: Str) -> List<Str> {
     let cmd = words[0]
     if cmd == "insert" and words.len() == 2 {
       let coin = Int.parse(words[1]).ok() ?? 0
-      if COINS.contains(coin) and words[1] == "{coin}" {
+      if COINS.contains(coin) and words[1] == "${coin}" {
         credit += coin
-        out.push("credit {credit}")
+        out.push("credit ${credit}")
       } else {
-        out.push("rejected {words[1]}")
+        out.push("rejected ${words[1]}")
       }
     } else if cmd == "select" and words.len() == 2 {
       let code = words[1]
       let left = stock[code] ?? 0
       let product = items.find(|p| p.code == code) else {
-        out.push("unknown {code}")
+        out.push("unknown ${code}")
         continue
       }
       if left == 0 {
-        out.push("sold out {code}")
+        out.push("sold out ${code}")
       } else if credit < product.price {
-        out.push("need {product.price - credit}")
+        out.push("need ${product.price - credit}")
       } else {
         stock[code] = left - 1
-        out.push("vend {product.name}")
+        out.push("vend ${product.name}")
         out.push(change_line(credit - product.price))
         credit = 0
       }
@@ -76,7 +76,7 @@ pub fn run(input: Str) -> List<Str> {
       out.push("error: unknown command")
     }
   }
-  out.push("stock " + items.map(|p| "{p.code}={stock[p.code] ?? 0}").join(" "))
+  out.push("stock " + items.map(|p| "${p.code}=${stock[p.code] ?? 0}").join(" "))
   out
 }
 

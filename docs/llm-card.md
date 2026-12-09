@@ -16,16 +16,17 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 5. No shadowing: a local name is unique in its function and must not reuse a function, constant or module name of the file (`let total = total(xs)` is an error).
 6. Logical operators are words: `and`, `or`, `not`. No `&&`, `||`, `!`.
 7. No semicolons. Blocks use braces. Indentation is not significant.
+   Strings interpolate `"${x}"` (as in Kotlin or JS), never `"{x}"`: braces alone are text.
 8. Naming is enforced: `PascalCase` types/enums/variants/views, `snake_case` functions/variables/fields, `SCREAMING_SNAKE_CASE` constants.
 9. Call functions through their module: `http.get(...)`, `weather.fetch(...)`. Only types/views may be imported by name.
 10. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
-11. Use typed literals for untrusted input: `url"...{q}"`, `sql"...{id}"`. Never build URLs/SQL by string concatenation.
+11. Use typed literals for untrusted input: `url"...${q}"`, `sql"...${id}"`. Never build URLs/SQL by string concatenation.
 12. After editing, run `aiol check --json` and apply fixes; run `aiol test`.
 
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
 - Entry point: `src/main.aiol` with `pub fn main()` (CLI/server) or `pub view Main()` (GUI app).
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"{e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.ui.{Column, Text}     // types/views by name
@@ -40,8 +41,9 @@ const MAX: Int = 10          // module-level constant
 // Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), Bytes, ()
 // Int `/` truncates toward zero, `%` has the sign of the left side: -7 / 2 == -3, -7 % 2 == -1
 // Str has no len(): use byte_len() or char_count(); slice and find count characters
-"Hello {name}"               // interpolation; escapes \n \t \r \0 \\ \" \{ \} \u{1F600}
-r"C:\raw {no interp}"        // raw: no escapes, no interpolation
+"Hello ${name}"               // interpolation is ${expr}; { and } are plain text: "{a: 1}"
+// escapes \n \t \r \0 \\ \" \$ \u{1F600}; "\${x}" is the text ${x}
+r"C:\raw\${x}"              // raw: no escapes, no interpolation
 r"""{"a": 1}"""             // triple quotes may contain `"` and newlines (common indent removed)
 [1, 2, 3]                    // List<Int>
 ["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
@@ -85,7 +87,7 @@ pub fn area(s: Shape) -> Float {
 }
 
 impl User {
-  pub fn label(self) -> Str { "{self.name}#{self.id}" }
+  pub fn label(self) -> Str { "${self.name}#${self.id}" }
   pub fn rename(mut self, name: Str) { self.name = name }   // receiver must be `var`
 }
 
@@ -148,7 +150,7 @@ pub view Counter(start: Int = 0) {
   let doubled = count * 2               // derived, recomputed automatically
 
   Column(gap: 8, padding: 16) {
-    Text("{count} / {doubled}", style: .title)
+    Text("${count} / ${doubled}", style: .title)
     Button("+1", on_click: || count += 1)
     for item in items key item.name { Text(item.name) } // `key` is required
     TextField(bind draft, placeholder: "Type...")       // two-way binding
@@ -161,7 +163,7 @@ pub view Profile(id: Int) uses net {
   match user {
     none => Spinner()
     Ok(u) => Text(u.name)
-    Err(e) => Text("Failed: {e}", color: .danger)
+    Err(e) => Text("Failed: ${e}", color: .danger)
   }
 }
 ```
@@ -192,7 +194,7 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 ```
 
 ## Security types
-- `Url`: `url"https://x.org/s?q={q}"` percent-encodes interpolated values.
+- `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values.
 - `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
   `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`. A `RelPath` reads as a `Str`.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
@@ -325,7 +327,7 @@ pub fn main() -> Result<(), fs.Error> uses io, env, fs {
   let limit = Int.parse(args.get(2) ?? "3").unwrap_or(3)
   let text = fs.read_text(path)?
   for wc in top_words(text, limit) {
-    io.print("{wc.word}: {wc.count}")
+    io.print("${wc.word}: ${wc.count}")
   }
   Ok(())
 }

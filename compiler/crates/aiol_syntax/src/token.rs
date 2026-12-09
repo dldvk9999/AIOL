@@ -3,7 +3,7 @@ use aiol_diag::Span;
 #[derive(Clone, Debug, PartialEq)]
 pub enum StrPart {
     Text(String),
-    /// Tokens of an interpolated expression and the span of `{ ... }` contents.
+    /// Tokens of an interpolated expression and the span of the `${ ... }` contents.
     Interp(Vec<Token>, Span),
 }
 

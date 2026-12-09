@@ -31,7 +31,7 @@ pub enum LoadError {
 
 /// 서버에서 사용자를 불러온다.
 pub fn fetch_user(id: Int) -> Result<User, LoadError> uses net {
-  let res = http.get(url"https://api.example.com/users/{id}")
+  let res = http.get(url"https://api.example.com/users/${id}")
     .map_err(|e| LoadError.Network(e))?
   if res.status == 404 {
     return Err(.NotFound(id))
@@ -126,8 +126,8 @@ remote                       // 예약 (Phase 6 풀스택용)
 3.14  1e-9                     // Float
 19.99d                         // Decimal (돈 계산용, 아래 4.2 참고)
 true  false                    // Bool
-"안녕 {name}"                   // Str, {} 보간
-"중괄호 출력은 \{ 이렇게 \}"
+"안녕 ${name}"                  // Str, ${} 보간
+"중괄호는 그냥 글자: {a: 1}"     // `${`만 보간. 글자 `${`는 `\${`
 r"보간 없음 {그대로}"             // raw 문자열
 """
 여러 줄 문자열
@@ -140,8 +140,8 @@ r"보간 없음 {그대로}"             // raw 문자열
 
 **타입이 있는 문자열 리터럴** (P7) — 보간 값이 자동으로 안전하게 처리된다.
 ```aiol
-url"https://api.example.com/search?q={query}"     // query는 퍼센트 인코딩됨 → Url
-sql"SELECT * FROM users WHERE id = {id}"          // id는 바인딩 파라미터가 됨 → Sql
+url"https://api.example.com/search?q=${query}"     // query는 퍼센트 인코딩됨 → Url
+sql"SELECT * FROM users WHERE id = ${id}"          // id는 바인딩 파라미터가 됨 → Sql
 ```
 
 ---
@@ -248,7 +248,7 @@ let p: Port = 8080                 // 리터럴은 컴파일 타임에 검증
 ### 6.1 함수
 ```aiol
 pub fn greet(name: Str, loud: Bool = false) -> Str {
-  let msg = "안녕, {name}"
+  let msg = "안녕, ${name}"
   if loud { msg.to_upper() } else { msg }     // 마지막 식이 반환값
 }
 
@@ -271,7 +271,7 @@ let add = |a: Int, b: Int| -> Int { a + b }
 ### 6.3 메서드
 ```aiol
 impl User {
-  pub fn display(self) -> Str { "{self.name} (#{self.id})" }
+  pub fn display(self) -> Str { "${self.name} (#${self.id})" }
   pub fn add_tag(mut self, tag: Str) { self.tags.push(tag) }   // var 수신자에만 호출 가능
   pub fn guest() -> User { User { id: 0, name: "guest" } }     // 정적 함수: User.guest()
 }
@@ -379,7 +379,7 @@ test "fetch_user는 404를 NotFound로 바꾼다" {
 ```aiol
 pub interface Area {
   fn area(self) -> Float
-  fn describe(self) -> Str { "넓이 {self.area()}" }   // 기본 구현 허용
+  fn describe(self) -> Str { "넓이 ${self.area()}" }   // 기본 구현 허용
 }
 
 impl Area for Shape {
@@ -479,7 +479,7 @@ pub view TodoApp() uses storage {
   let shown = model.visible(todos, filter)  // state가 바뀌면 자동 재계산
 
   Column(gap: 12, padding: 16) {
-    Text("할 일 ({shown.len()})", style: .title)
+    Text("할 일 (${shown.len()})", style: .title)
     Row(gap: 8) {
       TextField(bind draft, placeholder: "무엇을 할까요?")
       Button("추가", on_click: || add())
@@ -523,8 +523,8 @@ pub view WeatherCard(city: Str) uses net {
 
   match result {
     none => Spinner()
-    Ok(w) => Text("{city}: {w.temp_c}°C")
-    Err(e) => Text("불러오기 실패: {e}", color: .danger)
+    Ok(w) => Text("${city}: ${w.temp_c}°C")
+    Err(e) => Text("불러오기 실패: ${e}", color: .danger)
   }
 }
 ```
@@ -563,8 +563,8 @@ pub view Main() uses storage, net {
 
 | 타입 | 막는 것 | 사용법 |
 |---|---|---|
-| `Url` | URL 인젝션 | `url"https://x.com/search?q={q}"` — 보간 값 자동 인코딩 |
-| `Sql` | SQL 인젝션 | `db.query(sql"SELECT * FROM t WHERE id = {id}")` — 보간 값은 바인딩 파라미터 |
+| `Url` | URL 인젝션 | `url"https://x.com/search?q=${q}"` — 보간 값 자동 인코딩 |
+| `Sql` | SQL 인젝션 | `db.query(sql"SELECT * FROM t WHERE id = ${id}")` — 보간 값은 바인딩 파라미터 |
 | `Html` | XSS | UI의 `Text`는 항상 이스케이프. 원시 HTML은 `Html.unsafe_raw(s)`만 가능 |
 | `RelPath` | 경로 탈출(`../`) | `base.join(user_input)?` — 기준 디렉터리 밖이면 `Err` |
 | `Secret<T>` | 시크릿 노출 | 출력/로그/JSON 직렬화 시 `***`. 실제 값은 `.expose()`로만 |
@@ -666,7 +666,7 @@ extern "js" fn alert(msg: Str) uses ffi          // web 타깃 전용
 | Q1 | 세미콜론 없는 문장 구분의 경계 사례(여러 줄 식) | Go/Kotlin식 규칙 + 포매터가 정규화. EBNF 작성 시 확정 |
 | Q2 | 사용자 정의 효과(algebraic effects) 허용 여부 | v1은 내장 효과만. 수요 보고 v2 검토 |
 | Q3 | 앱 전역 상태 모델 (`store` 선언?) | Phase 3 UI 구현 때 결정 |
-| Q4 | 문자열 보간 `{}`가 JSON 등과 충돌 | raw 문자열 `r"..."` 제공으로 우선 해결 |
+| Q4 | 문자열 보간 `{}`가 JSON 등과 충돌 | 해결: 보간은 `${expr}`, 중괄호는 그냥 글자. 1차 비교에서 에이전트가 `"(a[b]{c})"`의 `{c}`를 보간으로 만든 사고 이후 변경. `{지역변수}`는 W2004로 `${}` 수정안 |
 | Q5 | 숫자 타입 세분화 범위 | 기본 `Int`/`Float`/`Decimal`, 나머지는 `std.num` |
 | Q6 | `Float`의 `==`(NaN 처리) | IEEE 동치 + 린트 경고 검토 |
 | Q7 | 비공개 함수 효과 추론 시 에러 메시지 위치 | 최초 발생 지점 + 호출 경로 표시 |

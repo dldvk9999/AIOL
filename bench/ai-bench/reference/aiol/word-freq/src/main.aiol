@@ -43,7 +43,7 @@ pub fn main() uses io, env {
     env.exit(2)
   }
   for c in top(io.read_all(), n) {
-    io.print("{c.word} {c.count}")
+    io.print("${c.word} ${c.count}")
   }
 }
 

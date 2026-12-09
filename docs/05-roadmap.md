@@ -129,9 +129,9 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | 에이전트 pilot | API 키 없이 대화형 세션의 서브에이전트로 실행(`run.py prepare`/`score`). 1차: AIOL 과제 8개 전부 해결. 로그에서 마찰 11건을 찾아 수정(아래). 2차: 마찰이 많던 4개를 다시 실행해 4개 모두 해결, 3개는 처음 컴파일한 코드가 숨은 케이스를 전부 통과(1차는 같은 4개 중 첫 컴파일 빌드 성공 1개). 남은 1개의 원인 2건도 수정. 과제당 1회라 비교 리포트가 아니라 마찰 찾기용([README](../bench/ai-bench/README.md#pilot-runs)) |
 | pilot 반영 | `Some(x)` 표현식 허용, match 갈래에 `return`/`break`/`continue`, `env.exit -> Never`, 테스트용 `panics(\|\| ...)`, Rust식 raw string 진단(E0016), `json.decode`를 JSON 문법대로 엄격하게(두 런타임 동일, `Int`는 정수 리터럴만), `--target all` = 패키지 타깃, `aiol query Decimal`, 중첩 패턴의 이름은 `T?` 전체를 묶음, 줄 첫 `.Variant`는 새 식, 카드 보강([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 3차) |
 | 축소 비교 | pilot에 안 쓴 과제 8개 × AIOL·Python·TypeScript·Rust × 1회 = 32회(서브에이전트, 같은 프롬프트). 정답률은 동률: 셋이 놓친 건 과제 문구에 없던 `\r\n` 케이스 하나뿐이었다(문구 수정). 첫 시도 빌드는 AIOL 7/8, 나머지 8/8(AIOL은 문자열 속 `{c}`가 보간됨). 비용은 AIOL이 토큰 약 23%, 시간 약 1.5배 더 들었다. 대부분 표준 라이브러리 조회(과제당 약 6회)와 카드 때문([README](../bench/ai-bench/README.md#first-cross-language-comparison-reduced)) |
-| 비교 반영 | `aiol --version`, 네이티브에서 잘못된 UTF-8 입력을 Node처럼 U+FFFD로 바꿈(전엔 뒤 글자를 삼키고 두 백엔드가 달랐음), 카드에 `Int` `/`·`%` 반올림, `main` 에러 출력, `slice`는 문자 단위. 문자열 보간에 시그널이 없는 문제는 언어 결정이라 열어 둠([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 4차) |
+| 비교 반영 | `aiol --version`, 네이티브에서 잘못된 UTF-8 입력을 Node처럼 U+FFFD로 바꿈(전엔 뒤 글자를 삼키고 두 백엔드가 달랐음), 카드에 `Int` `/`·`%` 반올림, `main` 에러 출력, `slice`는 문자 단위. 문자열 보간을 `${expr}`로 변경(중괄호는 그냥 글자, `"{x}"`에 지역 변수면 W2004로 `${x}` 수정안, 모든 소스·카드·문서 이전)([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 4차) |
 
-**아직 안 한 것**: 본 비교 측정. 축소판은 과제당 1회, 쉬운 과제 8개뿐이라 네 언어 모두 거의 100%였다. 정답률로는 언어를 가를 수 없었다. 어려운 과제(보안 케이스, 편집 과제 포함)로 과제당 3회 이상 돌려 `run.py report`로 리포트를 내야 Phase 2 완료 조건이 충족된다. 과제는 계획한 30개 중 16개다. 토큰 비용을 줄이려면 조회를 줄여야 한다: 자주 찾는 표준 함수를 카드에 더 싣거나, 문자열 보간 문법을 정해야 한다.
+**아직 안 한 것**: 본 비교 측정. 축소판은 과제당 1회, 쉬운 과제 8개뿐이라 네 언어 모두 거의 100%였다. 정답률로는 언어를 가를 수 없었다. 어려운 과제(보안 케이스, 편집 과제 포함)로 과제당 3회 이상 돌려 `run.py report`로 리포트를 내야 Phase 2 완료 조건이 충족된다. 과제는 계획한 30개 중 16개다. 토큰 비용을 줄이려면 조회를 줄여야 한다: 자주 찾는 표준 함수를 카드에 더 싣는다.
 
 ---
 

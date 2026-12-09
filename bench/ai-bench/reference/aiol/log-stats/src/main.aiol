@@ -37,7 +37,7 @@ pub fn summary(input: Str) -> List<Str> {
       none => skipped += 1
     }
   }
-  var out = ["requests {entries.len()}", "skipped {skipped}"]
+  var out = ["requests ${entries.len()}", "skipped ${skipped}"]
   if entries.is_empty() {
     return out
   }
@@ -46,19 +46,19 @@ pub fn summary(input: Str) -> List<Str> {
     counts[e.status] = (counts[e.status] ?? 0) + 1
   }
   for status in counts.keys().sorted() {
-    out.push("status {status} {counts[status] ?? 0}")
+    out.push("status ${status} ${counts[status] ?? 0}")
   }
   let lat = entries.map(|e| e.ms).sorted()
-  out.push("p50 {percentile(lat, 50)}")
-  out.push("p95 {percentile(lat, 95)}")
-  out.push("max {lat[lat.len() - 1]}")
+  out.push("p50 ${percentile(lat, 50)}")
+  out.push("p95 ${percentile(lat, 95)}")
+  out.push("max ${lat[lat.len() - 1]}")
   var slowest = entries[0]
   for e in entries {
     if e.ms > slowest.ms {
       slowest = e
     }
   }
-  out.push("slowest {slowest.path}")
+  out.push("slowest ${slowest.path}")
   out
 }
 

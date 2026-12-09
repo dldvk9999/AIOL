@@ -42,12 +42,12 @@ pub fn run(args: List<Str>) -> Result<List<Str>, Failure> uses fs {
     let sku = args[2]
     let qty = parse_qty(args[3])?
     if cmd == "remove" and (stock.get(sku) ?? 0) < qty {
-      return Err(.Message("not enough {sku}"))
+      return Err(.Message("not enough ${sku}"))
     }
     let delta = if cmd == "add" { qty } else { -qty }
     let updated = change(mut stock, sku, delta)
     save(stock)?
-    return Ok(["{sku} {updated}"])
+    return Ok(["${sku} ${updated}"])
   }
   if cmd == "low" and args.len() == 3 {
     let threshold = parse_threshold(args[2]) else {
@@ -57,13 +57,13 @@ pub fn run(args: List<Str>) -> Result<List<Str>, Failure> uses fs {
     if low.is_empty() {
       return Ok(["all stocked"])
     }
-    return Ok(low.map(|e| "{e.0} {e.1}"))
+    return Ok(low.map(|e| "${e.0} ${e.1}"))
   }
   if cmd == "show" {
     if stock.is_empty() {
       return Ok(["empty"])
     }
-    return Ok(stock.entries().sorted_by(|e| e.0).map(|e| "{e.0} {e.1}"))
+    return Ok(stock.entries().sorted_by(|e| e.0).map(|e| "${e.0} ${e.1}"))
   }
   Err(.Usage)
 }
@@ -72,12 +72,12 @@ fn load() -> Result<Map<Str, Int>, Failure> uses fs {
   if not fs.exists(FILE) {
     return Ok([:])
   }
-  let text = fs.read_text(FILE).map_err(|e| Failure.Message("cannot read {FILE}: {e}"))?
-  json.decode(text).map_err(|e| Failure.Message("{FILE} is corrupt: {e.message}"))
+  let text = fs.read_text(FILE).map_err(|e| Failure.Message("cannot read ${FILE}: ${e}"))?
+  json.decode(text).map_err(|e| Failure.Message("${FILE} is corrupt: ${e.message}"))
 }
 
 fn save(stock: Map<Str, Int>) -> Result<(), Failure> uses fs {
-  fs.write_text(FILE, json.encode(stock)).map_err(|e| Failure.Message("cannot write {FILE}: {e}"))
+  fs.write_text(FILE, json.encode(stock)).map_err(|e| Failure.Message("cannot write ${FILE}: ${e}"))
 }
 
 fn parse_qty(text: Str) -> Result<Int, Failure> {

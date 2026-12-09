@@ -36,7 +36,7 @@ pub view Main() uses storage {
     }
 
     Spacer()
-    Text("남은 일 {remaining}개", style: .caption)
+    Text("남은 일 ${remaining}개", style: .caption)
   }
 
   fn add() {

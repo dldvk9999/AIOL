@@ -65,7 +65,7 @@ fn invalid_utf8_input_is_replaced() {
     std::fs::write(pkg.join("aiol.toml"), "[package]\nname = \"lossy\"\nversion = \"0.1.0\"\n").unwrap();
     std::fs::write(
         pkg.join("src/main.aiol"),
-        "use std.io\nuse std.env\nuse std.fs\n\nfn show(s: Str) -> Str {\n  s.code_points().map(|c| \"{c}\").join(\",\")\n}\n\npub fn main() uses io, env, fs {\n  io.print(show(io.read_all()))\n  io.print(show(fs.read_text(\"in.txt\").unwrap_or(\"?\")))\n  io.print(show(env.args().get(1) ?? \"?\"))\n}\n",
+        "use std.io\nuse std.env\nuse std.fs\n\nfn show(s: Str) -> Str {\n  s.code_points().map(|c| \"${c}\").join(\",\")\n}\n\npub fn main() uses io, env, fs {\n  io.print(show(io.read_all()))\n  io.print(show(fs.read_text(\"in.txt\").unwrap_or(\"?\")))\n  io.print(show(env.args().get(1) ?? \"?\"))\n}\n",
     )
     .unwrap();
     // Lone continuation, truncated 3-byte sequence, overlong, surrogate, invalid lead, valid é, EOF inside a sequence.

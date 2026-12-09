@@ -29,7 +29,7 @@ codes! {
         "Number literals are decimal, 0x hex or 0b binary, optionally with `_` separators and a `d` suffix for Decimal.",
         "let n = 0x", "let n = 0xFF";
     "E0004" => "Invalid escape sequence.",
-        "Valid escapes: \\n \\t \\r \\0 \\\\ \\\" \\{ \\} \\u{XXXX}.",
+        "Valid escapes: \\n \\t \\r \\0 \\\\ \\\" \\$ \\u{XXXX}. `\\$` writes a literal `$`, so `\\${` is the text `${`.",
         "\"a\\q\"", "\"a\\n\"";
     "E0010" => "Unexpected token.",
         "The parser expected a different token here. See spec/grammar.ebnf.",
@@ -181,7 +181,7 @@ codes! {
     // ---- E5xxx security ----
     "E5001" => "Unknown string tag.",
         "Tagged literals: url\"...\" (percent-encodes interpolations), sql\"...\" (bind parameters).",
-        "foo\"x\"", "url\"https://x.com/?q={q}\"";
+        "foo\"x\"", "url\"https://x.com/?q=${q}\"";
     // ---- E9xxx implementation limits ----
     "E9001" => "Not supported yet.",
         "This language feature is designed but not implemented in this compiler version. See docs/05-roadmap.md.",
@@ -198,7 +198,10 @@ codes! {
         "price: Float", "price: Decimal";
     "W2003" => "Optional value shown as text.",
         "A `T?` inside a string interpolation prints `none` when it is missing. Give a default with `??` or unwrap it first.",
-        "\"total: {totals[name]}\"", "\"total: {totals[name] ?? 0}\"";
+        "\"total: ${totals[name]}\"", "\"total: ${totals[name] ?? 0}\"";
+    "W2004" => "Braces around a local name are literal text.",
+        "Strings interpolate `${expr}`. A plain `{name}` is printed as written, even when `name` is a variable. Write `${name}` to insert its value; to keep the braces as text, escape the first one: `\\{name}`.",
+        "\"hello {name}\"", "\"hello ${name}\"";
     "W3001" => "Declared effect is not used.",
         "Remove effects from `uses` that the function does not need.",
         "pub fn f() uses io { 1 }", "pub fn f() { 1 }";

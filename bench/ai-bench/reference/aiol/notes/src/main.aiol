@@ -34,17 +34,17 @@ pub fn main() uses io, env, fs {
   }
   match command {
     Put(name, text) => {
-      if fs.write_text("{name}.note", text).is_err() {
-        io.eprint("error: cannot write {name}.note")
+      if fs.write_text("${name}.note", text).is_err() {
+        io.eprint("error: cannot write ${name}.note")
         env.exit(1)
       }
-      io.print("saved {name}")
+      io.print("saved ${name}")
     }
     Get(name) => {
-      match fs.read_text("{name}.note") {
+      match fs.read_text("${name}.note") {
         Ok(text) => io.print(text)
         Err(_) => {
-          io.eprint("error: no note {name}")
+          io.eprint("error: no note ${name}")
           env.exit(1)
         }
       }

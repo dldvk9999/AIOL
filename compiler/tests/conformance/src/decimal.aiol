@@ -9,12 +9,12 @@ type Line = {
 }
 
 test "literals keep their decimals" {
-  expect "{19.99d}" == "19.99"
-  expect "{2.50d}" == "2.50"
-  expect "{-0.05d}" == "-0.05"
-  expect "{1_000.5d}" == "1000.5"
+  expect "${19.99d}" == "19.99"
+  expect "${2.50d}" == "2.50"
+  expect "${-0.05d}" == "-0.05"
+  expect "${1_000.5d}" == "1000.5"
   let zero: Decimal = 0
-  expect "{zero}" == "0"
+  expect "${zero}" == "0"
   expect 2.5d == 2.50d
   expect 0.1d + 0.2d == 0.3d
 }
