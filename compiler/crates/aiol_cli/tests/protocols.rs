@@ -95,3 +95,16 @@ fn lsp_reports_diagnostics_for_unsaved_text() {
     send(&mut w, &json!({"jsonrpc": "2.0", "method": "exit"}));
     assert!(p.wait().unwrap().success());
 }
+
+#[test]
+fn version_flag_and_command_agree() {
+    let run = |arg: &str| {
+        let o = Command::new(env!("CARGO_BIN_EXE_aiol")).arg(arg).output().unwrap();
+        assert!(o.status.success(), "`aiol {arg}` failed");
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let v = run("version");
+    assert!(v.starts_with("aiol "), "{v}");
+    assert_eq!(run("--version"), v);
+    assert_eq!(run("-V"), v);
+}

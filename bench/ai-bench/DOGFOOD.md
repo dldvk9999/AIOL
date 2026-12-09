@@ -83,6 +83,19 @@ fixed below. With them fixed, its first attempt compiles as written and passes 8
 | 40 | `Map.get`'s doc said `m[key]` panics, the card said it is `V?` (the card is right) | doc fixed |
 | 41 | Not in the card: whether `json.decode` needs `@derive(Json)`, how it treats missing, `null` and unknown keys, and that `Decimal` has no size limit | `json.decode`'s doc and one card line state the rules; the card's Decimal line says "exact, any size" |
 
+## Round 4: the first cross-language comparison
+
+The 8 tasks no pilot had used, once per language (see the README's comparison section). The AIOL
+agents solved all 8. Their logs and reports showed these frictions.
+
+| # | friction | fix |
+|---|---|---|
+| 42 | `"(a[b]{c})"` in a test interpolated `c`: E1001, the only AIOL first attempt that failed | open: the help says `\{`, but any string with braces is a trap. A sigil for interpolation, or a fix that escapes the brace, is a language decision |
+| 43 | `aiol --version` was an unknown option (2 runs); only `aiol version` worked | `--version` and `-V` print the version |
+| 44 | On the native target, `io.read_all` kept invalid UTF-8, and `chars()`/`code_points()` decoded it by the first byte only, so `"ab\xffcd ab"` lost `cd`. Node replaced the bad byte with U+FFFD, so the backends disagreed | text from stdin, files, arguments, environment, directory names and HTTP bodies is decoded the way Node does (every ill-formed sequence becomes U+FFFD); a driver test pipes the same bad bytes through both backends |
+| 45 | Not in the card: how `Int` `/` and `%` round (one agent reimplemented truncation with absolute values), how `main` shows an error value, whether `slice` counts characters or bytes | one card line each |
+| 46 | `log-stats` checked `\r\n` input that its text did not mention; Python, TypeScript and Rust failed it and AIOL passed only because `lines()` strips `\r` | the task says line endings are not part of the line, as `brackets` did (also in `csv-totals`, `interval-merge`, `invoice`) |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type
@@ -111,4 +124,6 @@ fewer failed attempts make up for it.
 - `pad_start` with a two-character fill is only checked by hand.
 - On the web target, `Decimal` keys of `Map`/`Set` compare by reference.
 - Checked, and no difference found: CRLF line endings on stdin (`read_line` strips `\r` on both
-  backends) and invalid UTF-8 input (the same `char_count` on native and node).
+  backends). Invalid UTF-8 input had the same `char_count` on both, but not the same characters
+  (row 44, fixed).
+- Interpolation without a sigil (row 42).

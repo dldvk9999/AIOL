@@ -181,6 +181,53 @@ In pilot 1 the first-attempt snapshot was taken at the first toolchain call, whi
 own code built in 5 of 8 runs, and in 1 of the 4 tasks repeated in pilot 2. On those 4 tasks,
 pilot 1 averaged 21 toolchain calls and 159 seconds, pilot 2 15.2 calls and 109 seconds.
 
+## First cross-language comparison (reduced)
+
+The 8 tasks that no agent pilot had used (`anagrams`, `brackets`, `csv-totals`, `interval-merge`,
+`log-stats`, `roman`, `rpn`, `word-freq`), once per task and language: 32 runs. Every run was a
+fresh subagent of one interactive Claude Code session with the same prompt (only the workspace
+path differs). Workspaces were prepared just before each batch of 2 tasks × 4 languages, so the
+seconds column is comparable. Tokens are the subagent totals the host reported (`score --usage`).
+The agents and the scoring used the AIOL compiler of commit `5ec114b` (`7fdae03` only changed
+the harness); the fixes below came after the runs.
+
+| lang | fully solved | hidden cases | first attempt builds | first attempt hidden | seconds (median) | tokens (mean) |
+|---|---|---|---|---|---|---|
+| AIOL | 8 of 8 | 100% | 7 of 8 | 92% | 86 | 77.0k |
+| Python | 7 of 8 | 99% | 8 of 8 | 99% | 53 | 62.4k |
+| TypeScript | 7 of 8 | 99% | 8 of 8 | 99% | 60 | 62.9k |
+| Rust | 7 of 8 | 99% | 8 of 8 | 99% | 55 | 63.4k |
+
+What it shows:
+
+- **Correctness is a tie.** The only case that three languages missed was `log-stats`'s `crlf`
+  case, and the task text did not say that `\r\n` ends a line. AIOL passed it because its
+  `Str.lines()` strips `\r`, not because the agent decided anything. The task text now says so,
+  as `brackets` already did (also added to `csv-totals`, `interval-merge` and `invoice`, which
+  passed anyway). Without that case all four languages solved all 8 tasks.
+- **AIOL's one first-attempt failure** was `brackets`: a test string `"(a[b]{c})"` interpolated
+  `c` (E1001). The help says to write `\{`, and the next compile passed. Any string with braces
+  is a trap in AIOL, which Python's f-strings, TypeScript's template literals and Rust's
+  `format!` don't have, because there interpolation has to be asked for.
+- **AIOL costs more.** About 23% more tokens and about 1.5× the time. No run of any language
+  used less than 60.5k tokens: that is the subagent's fixed context. Above that floor, AIOL used
+  roughly 12–22k tokens per task and the other languages 0–5k. The extra goes to the card
+  (about 4.3k tokens), to looking up the standard library (47 `aiol query`/`std search` calls
+  in 8 tasks; agents know Python's by heart) and to more checking (29 `aiol build`s: agents
+  built every listed target). No agent was misled by the card; they looked things up because
+  the card leaves some things out (four of them are in round 4 of DOGFOOD.md).
+- The toolchain-call columns of `run.py report` do not compare across languages here. Rust
+  agents ran `./main` directly, so only `rustc` was logged (1.2 calls per task). One Python
+  agent checked `roman` with a 3999-iteration shell loop through the shim (5,122 calls and
+  366 seconds, which is also why Python's mean seconds are not shown). "Failing calls" counts the
+  programs' own deliberate non-zero exits in the agents' error-case checks.
+
+This is a floor, not the comparison Phase 2 asks for: 1 run per cell, 8 easy tasks (every
+language is near 100%, so correctness can't separate them), no security cases and no edit task.
+It answers one question: on tasks the model can do in any language, does a new language cost
+the agent anything? Yes, about a fifth more tokens and half again the time, mostly in lookups.
+The frictions it found are in [DOGFOOD.md](DOGFOOD.md) (round 4).
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

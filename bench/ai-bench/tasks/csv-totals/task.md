@@ -2,6 +2,7 @@
 
 Write a command-line program that totals a CSV order list read from standard input.
 
+- Line endings (`\n` or `\r\n`) are not part of the line.
 - The first line is a header and is ignored. Blank lines (empty or only spaces) are ignored.
 - Every other line has exactly three comma-separated fields: `item,qty,price`. Surrounding spaces of each field are ignored. `item` is non-empty text without commas, `qty` is a non-negative integer, `price` is a non-negative decimal number such as `3`, `3.5` or `3.50`.
 - Output one line per distinct item, sorted by item name (byte order): `<item> <total qty> <total amount>`, where the amount is the sum of `qty * price` over the item's lines, printed with exactly two decimals (the test inputs never need rounding: no price has more than two decimals). Then a final line `TOTAL <sum of all amounts>` with two decimals.

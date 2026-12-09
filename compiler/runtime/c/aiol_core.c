@@ -153,6 +153,37 @@ static void sb_utf8(SB* b, uint32_t c) {
   else if (c < 0x10000) { t[0] = (char)(0xE0 | (c >> 12)); t[1] = (char)(0x80 | ((c >> 6) & 0x3F)); t[2] = (char)(0x80 | (c & 0x3F)); sb_add(b, t, 3); }
   else { t[0] = (char)(0xF0 | (c >> 18)); t[1] = (char)(0x80 | ((c >> 12) & 0x3F)); t[2] = (char)(0x80 | ((c >> 6) & 0x3F)); t[3] = (char)(0x80 | (c & 0x3F)); sb_add(b, t, 4); }
 }
+/* A Str from outside bytes (stdin, files, args, env): every ill-formed UTF-8 sequence becomes
+   U+FFFD, the way the JS runtime (WHATWG decoding) does, so Str is always valid UTF-8. */
+static AV aiol_text(const char* s, int64_t len) {
+  const unsigned char* u = (const unsigned char*)s;
+  int64_t i = 0;
+  while (i < len && u[i] < 0x80) i++;
+  if (i == len) return aiol_str_new(s, len);
+  SB b = {0};
+  sb_add(&b, s, i);
+  while (i < len) {
+    unsigned c = u[i];
+    if (c < 0x80) { sb_putc(&b, (char)c); i++; continue; }
+    int need = 0;
+    unsigned lo = 0x80, hi = 0xBF;
+    if (c >= 0xC2 && c <= 0xDF) need = 1;
+    else if (c >= 0xE0 && c <= 0xEF) { need = 2; if (c == 0xE0) lo = 0xA0; if (c == 0xED) hi = 0x9F; }
+    else if (c >= 0xF0 && c <= 0xF4) { need = 3; if (c == 0xF0) lo = 0x90; if (c == 0xF4) hi = 0x8F; }
+    int64_t j = i + 1;
+    int k = 0;
+    while (k < need && j < len && u[j] >= lo && u[j] <= hi) { lo = 0x80; hi = 0xBF; j++; k++; }
+    if (need && k == need) sb_add(&b, s + i, j - i);
+    else sb_utf8(&b, 0xFFFD);
+    i = j; /* a byte that broke a sequence starts the next one */
+  }
+  return sb_done(&b);
+}
+static AV sb_done_text(SB* b) {
+  AV v = aiol_text(b->d ? b->d : "", b->len);
+  free(b->d);
+  return v;
+}
 /* Decode one code point at s[*i]; advances *i. */
 static uint32_t utf8_next(const char* s, int64_t len, int64_t* i) {
   const unsigned char* u = (const unsigned char*)s;

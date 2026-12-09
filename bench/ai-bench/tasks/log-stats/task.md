@@ -2,6 +2,7 @@
 
 Write a command-line program that summarizes an access log read from standard input.
 
+- Line endings (`\n` or `\r\n`) are not part of the line.
 - Each valid line has exactly four fields separated by single spaces: `<method> <path> <status> <ms>`, where `method` is one or more uppercase ASCII letters, `path` starts with `/` and has no spaces, `status` is an integer from 100 to 599 and `ms` is a non-negative integer. Any other line (including empty lines) is skipped.
 - Output:
 

@@ -2,6 +2,7 @@
 
 Write a command-line program that merges time ranges read from standard input.
 
+- Line endings (`\n` or `\r\n`) are not part of the line.
 - Every non-blank line is a range `HH:MM-HH:MM` on a 24-hour clock. Surrounding spaces are ignored. Hours are `00` to `23` and minutes `00` to `59`, always two digits each; `24:00` is also allowed, as an end only. The start must be strictly before the end.
 - Ranges that overlap or touch (`09:00-10:00` and `10:00-11:00`) are merged into one.
 - Print the merged ranges sorted by start, one per line in the same format, then `total <H>h<MM>m` with the time they cover (`total 2h05m`, `total 0h00m`; minutes always have two digits).

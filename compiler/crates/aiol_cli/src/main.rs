@@ -114,6 +114,10 @@ fn parse_args() -> Args {
                 println!("{USAGE}");
                 exit(0);
             }
+            "-V" | "--version" if a.cmd != "run" => {
+                println!("aiol {VERSION}");
+                exit(0);
+            }
             _ if s.starts_with("--target=") => a.target = Some(s["--target=".len()..].to_string()),
             _ if s.starts_with("--filter=") => a.filter = Some(s["--filter=".len()..].to_string()),
             _ if s.starts_with('-') && a.cmd != "run" => {

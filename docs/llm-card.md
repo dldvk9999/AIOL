@@ -25,7 +25,7 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
 - Entry point: `src/main.aiol` with `pub fn main()` (CLI/server) or `pub view Main()` (GUI app).
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr and exits with status 1. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"{e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.ui.{Column, Text}     // types/views by name
@@ -38,7 +38,8 @@ let a = 1                    // immutable
 var b = 2                    // mutable (locals only)
 const MAX: Int = 10          // module-level constant
 // Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), Bytes, ()
-// Str has no len(): use byte_len() or char_count()
+// Int `/` truncates toward zero, `%` has the sign of the left side: -7 / 2 == -3, -7 % 2 == -1
+// Str has no len(): use byte_len() or char_count(); slice and find count characters
 "Hello {name}"               // interpolation; escapes \n \t \r \0 \\ \" \{ \} \u{1F600}
 r"C:\raw {no interp}"        // raw: no escapes, no interpolation
 r"""{"a": 1}"""             // triple quotes may contain `"` and newlines (common indent removed)

@@ -88,7 +88,7 @@ static AV rt_std_io_read_line(void) {
   }
   if (!any) { free(b.d); return AV_NONE; }
   if (b.len && b.d[b.len - 1] == '\r') b.len--;
-  return sb_done(&b);
+  return sb_done_text(&b);
 }
 
 static AV rt_std_io_read_all(void) {
@@ -99,7 +99,7 @@ static AV rt_std_io_read_all(void) {
   while ((n = fread(buf, 1, sizeof buf, stdin)) > 0) {
     for (size_t i = 0; i < n; i++) sb_putc(&b, buf[i]);
   }
-  return sb_done(&b);
+  return sb_done_text(&b);
 }
 
 /* ---------------------------------------------------------------- env */
@@ -133,7 +133,7 @@ static AV rt_std_env_args(void) {
   for (int i = 0; i < n; i++) { char* s = utf16_to_utf8(wv[i]); list_push_owned(l, aiol_cstr(s)); free(s); }
   LocalFree(wv);
 #else
-  for (int i = 0; i < g_argc; i++) list_push_owned(l, aiol_cstr(g_argv[i]));
+  for (int i = 0; i < g_argc; i++) list_push_owned(l, aiol_text(g_argv[i], (int64_t)strlen(g_argv[i])));
 #endif
   return l;
 }
@@ -149,7 +149,7 @@ static AV rt_std_env_get(AV name) {
   return r;
 #else
   const char* v = getenv(STR(name)->d);
-  return v ? aiol_cstr(v) : AV_NONE;
+  return v ? aiol_text(v, (int64_t)strlen(v)) : AV_NONE;
 #endif
 }
 
@@ -180,7 +180,7 @@ static AV rt_std_fs_read_text(AV path) {
   size_t n;
   while ((n = fread(buf, 1, sizeof buf, f)) > 0) sb_add(&b, buf, (int64_t)n);
   fclose(f);
-  return ok_owned(sb_done(&b));
+  return ok_owned(sb_done_text(&b));
 }
 static AV rt_std_fs_write_text(AV path, AV text) {
   FILE* f = open_file(STR(path)->d, "wb");
@@ -251,7 +251,7 @@ static AV rt_std_fs_list_dir(AV path) {
   struct dirent* e;
   while ((e = readdir(d))) {
     if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-    list_push_owned(l, aiol_cstr(e->d_name));
+    list_push_owned(l, aiol_text(e->d_name, (int64_t)strlen(e->d_name)));
   }
   closedir(d);
 #endif
@@ -435,7 +435,7 @@ static AV http_request(const char* method, AV url, AV body) {
       if (!WinHttpReadData(r, b.d + b.len, avail, &got) || got == 0) break;
       b.len += got;
     }
-    result = http_response(status, sb_done(&b));
+    result = http_response(status, sb_done_text(&b));
   }
   if (r) WinHttpCloseHandle(r);
   if (c) WinHttpCloseHandle(c);
@@ -493,7 +493,7 @@ static AV http_request(const char* method, AV url, AV body) {
   } else {
     long status = 0;
     g_curl.getinfo(c, 0x200002 /* RESPONSE_CODE */, &status);
-    result = http_response(status, sb_done(&b));
+    result = http_response(status, sb_done_text(&b));
   }
   g_curl.cleanup(c);
   return result;
