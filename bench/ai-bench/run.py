@@ -4,7 +4,7 @@
   python3 run.py reference [--lang L] [--task T]       check the tasks with the reference solutions
   python3 run.py agent --lang L --agent CMD [--task T] [--runs N] [--timeout S] [--name NAME]
   python3 run.py prepare --lang L --name NAME [--task T]... [--runs N]   workspaces for an external agent
-  python3 run.py score --name NAME                     score prepared workspaces
+  python3 run.py score --name NAME [--usage F]         score prepared workspaces
   python3 run.py report runs/*.json                    markdown summary
 
 Languages: aiol, python, ts, rust. See README.md for the agent command template.
@@ -412,13 +412,19 @@ def cmd_score(args):
     out_dir = os.path.join(ROOT, "runs", args.name)
     os.makedirs(out_dir, exist_ok=True)
     results, lang = [], None
+    usage = json.load(open(args.usage)) if args.usage else {}
     for base in sorted(glob.glob(os.path.join(work, "*", ".bench", "meta.json"))):
         m = json.load(open(base))
         lang = m["lang"]
         calls = os.path.join(os.path.dirname(base), "calls.jsonl")
         last = os.path.getmtime(calls) if os.path.exists(calls) else None
         secs = round(last - m["prepared"], 1) if last else None
-        results.append(score_run(m["lang"], m["task"], m["run"], os.path.dirname(os.path.dirname(base)), m["ws"], out_dir, secs=secs))
+        r = score_run(m["lang"], m["task"], m["run"], os.path.dirname(os.path.dirname(base)), m["ws"], out_dir, secs=secs)
+        # Token totals reported by the agent's host (e.g. a subagent's usage), keyed `<task>-<run>`.
+        total = usage.get(f'{m["task"]}-{m["run"]}')
+        if total is not None:
+            r["usage"] = {"total_tokens": total}
+        results.append(r)
     path = os.path.join(ROOT, "runs", f"{args.name}.json")
     json.dump({"name": args.name, "lang": lang, "agent": args.agent or "external", "results": results}, open(path, "w"), indent=1)
     print(path)
@@ -444,8 +450,8 @@ def cmd_report(args):
             "first_hidden": sum(r["first_passed"] for r in rs) / cases,
             "calls": sum(r["tool_calls"] for r in rs) / n,
             "fails": sum(r["tool_failures"] for r in rs) / n,
-            "secs": sum(r["secs"] for r in rs) / n,
-            "tokens": (sum(u["input_tokens"] + u["output_tokens"] for u in tok) / len(tok)) if tok else None,
+            "secs": sum(r["secs"] or 0 for r in rs) / n,
+            "tokens": (sum(u.get("total_tokens") or u["input_tokens"] + u["output_tokens"] for u in tok) / len(tok)) if tok else None,
         })
     print("| run | lang | task runs | fully solved | hidden cases passed | security cases passed | first attempt builds | first attempt hidden | toolchain calls | failing calls | seconds | tokens |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|")
@@ -470,6 +476,8 @@ def main():
             s.add_argument("--runs", type=int, default=1)
         if c in ("agent", "score"):
             s.add_argument("--agent", required=c == "agent", help="shell command; {workspace} {prompt_file} {prompt} {lang} {task} are substituted (score: a label)")
+        if c == "score":
+            s.add_argument("--usage", help='JSON file of token totals per task run, e.g. {"roman-0": 84000}')
         if c == "agent":
             s.add_argument("--timeout", type=int, default=900)
             s.add_argument("--clean-env", action="store_true", help="drop CLAUDE*/ANTHROPIC* variables (for running an agent from inside another agent session)")
