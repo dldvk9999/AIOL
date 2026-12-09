@@ -6,8 +6,8 @@ pub extern "aiol" fn print(text: Str) uses io
 /// Print `text` and a newline to standard error.
 pub extern "aiol" fn eprint(text: Str) uses io
 
-/// Read one line from standard input (without the newline); `none` at end of input.
+/// Read one line from standard input (without `\n` or `\r\n`); `none` at end of input.
 pub extern "aiol" fn read_line() -> Str? uses io
 
-/// All remaining standard input as text (`""` when there is none).
+/// All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
 pub extern "aiol" fn read_all() -> Str uses io

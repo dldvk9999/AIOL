@@ -33,7 +33,7 @@ impl Url {
 }
 
 impl Int {
-  /// Parse a decimal integer such as `"42"` or `"-7"` (no spaces).
+  /// Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   pub extern "aiol" fn parse(text: Str) -> Result<Int, ParseError>
   /// The same number as a Float.
   pub extern "aiol" fn to_float(self) -> Float
@@ -85,7 +85,7 @@ impl Float {
 /// to 20 decimals. A value keeps its decimals: `2.50d` shows as `2.50`, and
 /// equals `2.5d`.
 impl Decimal {
-  /// Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly.
+  /// Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
   pub extern "aiol" fn parse(text: Str) -> Result<Decimal, ParseError>
   /// Rounded to `places` decimals (0 to 30), halves away from zero: `2.345d.round(2)` is `2.35`.
   pub extern "aiol" fn round(self, places: Int) -> Decimal
@@ -138,11 +138,11 @@ impl Str {
   pub extern "aiol" fn to_upper(self) -> Str
   /// Lowercase copy.
   pub extern "aiol" fn to_lower(self) -> Str
-  /// Pieces between occurrences of `sep` (an empty `sep` splits into characters).
+  /// Pieces between occurrences of `sep`, empty ones kept: `"a,,b"` → `["a", "", "b"]`, `""` → `[""]` (an empty `sep` splits into characters).
   pub extern "aiol" fn split(self, sep: Str) -> List<Str>
   /// Split on runs of ASCII whitespace: the words, never empty (`" a  b "` → `["a", "b"]`).
   pub extern "aiol" fn words(self) -> List<Str>
-  /// The lines, without line endings (`\n` or `\r\n`); no empty last line for a trailing newline.
+  /// The lines, without line endings (`\n` or `\r\n`); no empty last line for a trailing newline; `""` → `[]`.
   pub extern "aiol" fn lines(self) -> List<Str>
   /// Every occurrence of `from` replaced by `to`.
   pub extern "aiol" fn replace(self, from: Str, to: Str) -> Str

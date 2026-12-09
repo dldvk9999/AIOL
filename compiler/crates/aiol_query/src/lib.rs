@@ -1269,6 +1269,33 @@ pub fn std_reference(idx: &Index) -> String {
         out.push('\n');
         emit(&mut out, "   ", items);
     }
+    // What agents looked up most in benchmark runs: their doc comments, so they need no lookup.
+    out.push_str("Behavior (from the doc comments):\n");
+    for name in CARD_NOTES {
+        let paths = [name.to_string(), format!("std.{name}"), format!("std.core.{name}")];
+        let sym = idx.syms.iter().find(|s| s.is_std && paths.contains(&s.path)).unwrap_or_else(|| panic!("CARD_NOTES names `{name}`, which std does not have"));
+        let doc = sym.doc.as_deref().unwrap_or_else(|| panic!("`{name}` has no doc comment"));
+        out.push_str(&format!("  {name}: {}\n", one_line(doc)));
+    }
     out.push_str("`mut` = changes the receiver (call it on a `var`). More: `aiol std search \"<need>\"`, `aiol query <Type.method>`.\n");
     out
 }
+
+/// Functions whose doc comment the card shows in full: the ones agents queried most.
+const CARD_NOTES: &[&str] = &[
+    "Int.parse",
+    "Decimal.parse",
+    "Decimal.round",
+    "Decimal.to_fixed",
+    "Str.is_ascii_digit",
+    "Str.split",
+    "Str.lines",
+    "Str.words",
+    "Str.trim",
+    "Str.chars",
+    "List.sorted_by",
+    "io.read_line",
+    "io.read_all",
+    "env.args",
+    "env.exit",
+];

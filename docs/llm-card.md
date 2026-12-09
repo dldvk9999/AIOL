@@ -284,6 +284,22 @@ use std.rand  (uses rand)
     rand.int(lo: Int, hi: Int) -> Int · rand.float() -> Float
 use std.storage  (uses storage)
     storage.load<T>(key: Str) -> T? · storage.save<T>(key: Str, value: T)
+Behavior (from the doc comments):
+  Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
+  Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
+  Decimal.round: Rounded to `places` decimals (0 to 30), halves away from zero: `2.345d.round(2)` is `2.35`.
+  Decimal.to_fixed: Text with exactly `digits` decimals, rounding halves away from zero: `2.5d.to_fixed(2)` is `"2.50"`.
+  Str.is_ascii_digit: True if the string is non-empty and every character is `0`-`9`.
+  Str.split: Pieces between occurrences of `sep`, empty ones kept: `"a,,b"` → `["a", "", "b"]`, `""` → `[""]` (an empty `sep` splits into characters).
+  Str.lines: The lines, without line endings (`\n` or `\r\n`); no empty last line for a trailing newline; `""` → `[]`.
+  Str.words: Split on runs of ASCII whitespace: the words, never empty (`" a b "` → `["a", "b"]`).
+  Str.trim: Without leading and trailing ASCII whitespace (space, `\t`, `\n`, `\r`, `\v`, `\f`).
+  Str.chars: The characters (code points) as one-character strings.
+  List.sorted_by: A copy sorted by `key(element)`, ascending (stable). Tuple keys sort by each part in turn: `ps.sorted_by(|p| (-p.score, p.name))` is highest score first, then by name.
+  io.read_line: Read one line from standard input (without `\n` or `\r\n`); `none` at end of input.
+  io.read_all: All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
+  env.args: Command-line arguments; index 0 is the program itself, so the first user argument is `args.get(1)`.
+  env.exit: End the program now with exit status `code` (0 means success); never returns, so it can end a `let ... else` block. Output printed so far is flushed.
 `mut` = changes the receiver (call it on a `var`). More: `aiol std search "<need>"`, `aiol query <Type.method>`.
 ```
 <!-- std:end -->
