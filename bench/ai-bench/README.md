@@ -229,6 +229,42 @@ It answers one question: on tasks the model can do in any language, does a new l
 the agent anything? Yes, about a fifth more tokens and half again the time, mostly in lookups.
 The frictions it found are in [DOGFOOD.md](DOGFOOD.md) (round 4).
 
+## Full comparison
+
+The 8 pilot tasks (`bank-ledger`, `invoice`, `notes`, `vending`, `inventory-edit`,
+`json-people`, `table-format`, `todo-file`; 11 security cases and the edit task among them),
+3 runs per task and language: 96 runs, each a fresh subagent with the same prompt as the reduced
+comparison. Workspaces were prepared just before each task's 12 runs. Raw results and the
+host-reported token totals are in [results/full-2026-12-09](results/full-2026-12-09). The agents
+and the scoring used the compiler of commit `dba7b8b`; the fixes in DOGFOOD round 5 came after.
+
+| lang | fully solved | hidden cases | security cases | first attempt builds | first attempt hidden | tokens (mean) |
+|---|---|---|---|---|---|---|
+| AIOL | 24 of 24 | 100% | 100% | 22 of 24 | 92.5% | 47.8k |
+| Python | 22 of 24 | 99.3% | 100% | 24 of 24 | 99.3% | 37.3k |
+| TypeScript | 21 of 24 | 98.9% | 100% | 24 of 24 | 98.9% | 37.9k |
+| Rust | 22 of 24 | 99.3% | 100% | 24 of 24 | 99.3% | 39.0k |
+
+What it shows:
+
+- **Correctness is still a tie.** Every run any language lost was one `vending` case whose
+  input had a line holding only a tab, while the task text spoke of spaces only. AIOL passed it
+  because `Str.words()` splits on any whitespace, as with `\r\n` in the reduced comparison. The
+  text is fixed (DOGFOOD row 50). Without that case every language solved all 24 runs, every
+  security case and the edit task.
+- **AIOL's two failed first builds** were both Rust habits the parser did not accept:
+  `let Some(x) = opt else` and `json.decode<T>(...)` (rows 47 and 48, both fixed). Each was
+  fixed on the next compile.
+- **AIOL still costs more:** about 27% more tokens per run (the subagent floor was lower this
+  time, about 36k). The extra is the card plus lookups, as before.
+- Seconds are not shown: Rust agents ran `./main` directly, so for some Rust runs the last
+  logged toolchain call (which ends the timer) was the first build.
+
+What Phase 2 asked to settle, "is AIOL more correct?", has no answer from these tasks: every
+language gets them right. The measurable difference is cost and first-attempt friction, and
+both point at the same thing: habits from other languages. The next step is to absorb those
+habits (rows 47–49) and re-run the runs that hit them.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

@@ -1,0 +1,85 @@
+{
+ "name": "full-b2b-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "vending",
+   "run": 0,
+   "secs": 50.0,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37273
+   },
+   "failures": [
+    {
+     "case": "spaces and blank lines",
+     "args": [],
+     "expected": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "expected_exit": 0,
+     "got": "credit 25\nerror: unknown command\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "rust",
+   "task": "vending",
+   "run": 1,
+   "secs": 49.5,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37142
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "vending",
+   "run": 2,
+   "secs": 50.0,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37323
+   },
+   "failures": [
+    {
+     "case": "spaces and blank lines",
+     "args": [],
+     "expected": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "expected_exit": 0,
+     "got": "credit 25\nerror: unknown command\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

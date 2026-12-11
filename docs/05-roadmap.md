@@ -110,7 +110,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 > 이 단계에서 문법이 바뀔 수 있다. 그래서 UI·모바일보다 먼저 한다. 사용자가 많아진 뒤에 문법을 바꾸면 비싸다.
 
-### Phase 2 진행 결과 (툴체인·AIOL pilot·축소 비교 완료, 본 비교 측정 대기)
+### Phase 2 진행 결과 (툴체인·pilot·축소 비교·본 비교 완료, 마찰 반영 후 재측정 대기)
 
 | 영역 | 상태 |
 |---|---|
@@ -130,8 +130,10 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | pilot 반영 | `Some(x)` 표현식 허용, match 갈래에 `return`/`break`/`continue`, `env.exit -> Never`, 테스트용 `panics(\|\| ...)`, Rust식 raw string 진단(E0016), `json.decode`를 JSON 문법대로 엄격하게(두 런타임 동일, `Int`는 정수 리터럴만), `--target all` = 패키지 타깃, `aiol query Decimal`, 중첩 패턴의 이름은 `T?` 전체를 묶음, 줄 첫 `.Variant`는 새 식, 카드 보강([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 3차) |
 | 축소 비교 | pilot에 안 쓴 과제 8개 × AIOL·Python·TypeScript·Rust × 1회 = 32회(서브에이전트, 같은 프롬프트). 정답률은 동률: 셋이 놓친 건 과제 문구에 없던 `\r\n` 케이스 하나뿐이었다(문구 수정). 첫 시도 빌드는 AIOL 7/8, 나머지 8/8(AIOL은 문자열 속 `{c}`가 보간됨). 비용은 AIOL이 토큰 약 23%, 시간 약 1.5배 더 들었다. 대부분 표준 라이브러리 조회(과제당 약 6회)와 카드 때문([README](../bench/ai-bench/README.md#first-cross-language-comparison-reduced)) |
 | 비교 반영 | `aiol --version`, 네이티브에서 잘못된 UTF-8 입력을 Node처럼 U+FFFD로 바꿈(전엔 뒤 글자를 삼키고 두 백엔드가 달랐음), 카드에 `Int` `/`·`%` 반올림, `main` 에러 출력, `slice`는 문자 단위. 문자열 보간을 `${expr}`로 변경(중괄호는 그냥 글자, `"{x}"`에 지역 변수면 W2004로 `${x}` 수정안, 모든 소스·카드·문서 이전)([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 4차) |
+| 본 비교 | pilot 과제 8개(보안 케이스 11개, 편집 과제 포함) × 4언어 × 3회 = 96회. 정답은 AIOL 24/24, 나머지 21~22/24인데 놓친 건 전부 vending의 탭만 있는 줄 케이스(과제 문구 버그, 수정). 그걸 빼면 4언어 전부 24/24, 보안 케이스 100%. 첫 시도 빌드는 AIOL 22/24(둘 다 Rust 습관 문법), 토큰은 AIOL이 약 27% 더 듦([README](../bench/ai-bench/README.md#full-comparison)) |
+| 본 비교 반영 | `let Some(x) = opt else` 허용(= `let x = opt else`), `f<T>(...)`는 에러 하나 + 수정 안내로 복구, 카드에 `-> Never` 헬퍼와 타입 주석으로 decode, vending 문구 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 5차) |
 
-**아직 안 한 것**: 본 비교 측정. 축소판은 과제당 1회, 쉬운 과제 8개뿐이라 네 언어 모두 거의 100%였다. 정답률로는 언어를 가를 수 없었다. 어려운 과제(보안 케이스, 편집 과제 포함)로 과제당 3회 이상 돌려 `run.py report`로 리포트를 내야 Phase 2 완료 조건이 충족된다. 과제는 계획한 30개 중 16개다. 토큰 비용을 줄이려면 조회를 줄여야 한다: 자주 찾는 표준 함수를 카드에 더 싣는다.
+**아직 안 한 것**: 5차 수정 뒤 재측정(마찰 난 json-people·todo-file 위주). 정답률로는 여전히 언어가 안 갈린다: 이 과제들은 모델이 어느 언어로든 푼다. 차이는 비용(토큰 +27%)과 첫 시도 마찰이고, 둘 다 다른 언어 습관에서 온다. 과제는 계획한 30개 중 16개라 더 어려운 과제가 필요하다.
 
 ---
 
@@ -201,8 +203,8 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 ## 바로 다음 할 일
 
-1. **AI-bench 비교 측정**: 서브에이전트(`run.py prepare`/`score`, API 키 불필요)로 AIOL, Python, TypeScript, Rust를 과제당 3회 이상 실행하고 `run.py report`로 리포트 발행. 셸에서 띄울 수 있는 에이전트가 있으면 `run.py agent`도 된다.
-2. 결과에 따라 **언어·툴 수정 후 재측정**: 첫 시도 빌드 실패의 상위 원인을 진단·자동 수정안·카드로 흡수.
+1. **재측정**: 5차 수정 반영한 컴파일러로 json-people·todo-file을 4언어 × 3회 다시 돌려 첫 시도 빌드가 오르는지 확인(`run.py prepare`/`score --usage`, 과제 하나씩 12런).
+2. **비용 줄이기**: AIOL 토큰 +27%의 원인(카드·조회)을 줄이고, 모델이 어느 언어로든 푸는 쉬운 과제 대신 정답률이 갈리는 어려운 과제 추가.
 3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음.
 4. AI-bench 확장: 과제 30개(서버·HTTP 클라이언트 과제는 가짜 네트워크로), 다른 에이전트.
 5. 그다음 Phase 3(UI).

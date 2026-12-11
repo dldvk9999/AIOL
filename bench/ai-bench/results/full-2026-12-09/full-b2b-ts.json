@@ -1,0 +1,94 @@
+{
+ "name": "full-b2b-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "vending",
+   "run": 0,
+   "secs": 48.7,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37216
+   },
+   "failures": [
+    {
+     "case": "spaces and blank lines",
+     "args": [],
+     "expected": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "expected_exit": 0,
+     "got": "credit 25\nerror: unknown command\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "ts",
+   "task": "vending",
+   "run": 1,
+   "secs": 50.0,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37326
+   },
+   "failures": [
+    {
+     "case": "spaces and blank lines",
+     "args": [],
+     "expected": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "expected_exit": 0,
+     "got": "credit 25\nerror: unknown command\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "ts",
+   "task": "vending",
+   "run": 2,
+   "secs": 49.3,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37283
+   },
+   "failures": [
+    {
+     "case": "spaces and blank lines",
+     "args": [],
+     "expected": "credit 25\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "expected_exit": 0,
+     "got": "credit 25\nerror: unknown command\ncredit 225\nvend chips\nchange 105 100 5\nstock A1=2 A2=1 B1=2\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

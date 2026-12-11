@@ -1,0 +1,67 @@
+{
+ "name": "full-b3a-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": 49.9,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 37392
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "inventory-edit",
+   "run": 1,
+   "secs": 50.1,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 37450
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "inventory-edit",
+   "run": 2,
+   "secs": 50.7,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 37393
+   },
+   "failures": []
+  }
+ ]
+}

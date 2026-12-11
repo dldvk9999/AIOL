@@ -1,0 +1,67 @@
+{
+ "name": "full-b3a-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": 62.7,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 46911
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 1,
+   "secs": 62.0,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 46749
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 2,
+   "secs": 66.2,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 14,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 47396
+   },
+   "failures": []
+  }
+ ]
+}

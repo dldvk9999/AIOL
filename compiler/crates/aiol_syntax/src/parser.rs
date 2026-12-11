@@ -978,7 +978,18 @@ impl<'c> Parser<'c> {
         let kind = match self.peek().clone() {
             Tok::Kw(Kw::Let) => {
                 self.bump();
-                let pat = self.parse_let_pat()?;
+                // `let Some(x) = opt else { ... }` (Rust habit) means the same as
+                // `let x = opt else { ... }`: unwrap the `Some` wrapper here.
+                let some_wrapped = self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen);
+                let pat = if some_wrapped {
+                    self.bump();
+                    self.bump();
+                    let p = self.parse_let_pat()?;
+                    self.expect(Tok::RParen, "`)`")?;
+                    p
+                } else {
+                    self.parse_let_pat()?
+                };
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
                 self.expect(Tok::Eq, "`=`")?;
                 let value = self.parse_expr();
@@ -988,6 +999,9 @@ impl<'c> Parser<'c> {
                 } else {
                     None
                 };
+                if some_wrapped && else_block.is_none() {
+                    return Err(self.error_here("`else { ... }` after `let Some(..) = ...`"));
+                }
                 StmtKind::Let { pat, ty, value, else_block }
             }
             Tok::Kw(Kw::Var) => {
@@ -1207,8 +1221,51 @@ impl<'c> Parser<'c> {
         })
     }
 
+    /// At `<`: if the tokens up to the matching `>` look like type arguments and a `(`
+    /// follows, how many tokens `<...>` spans.
+    fn type_args_len(&self) -> Option<usize> {
+        if !matches!(self.peek(), Tok::Lt) {
+            return None;
+        }
+        let mut depth = 0usize;
+        let mut i = 0usize;
+        loop {
+            match self.peek_n(i) {
+                Tok::Lt => depth += 1,
+                Tok::Gt => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return if matches!(self.peek_n(i + 1), Tok::LParen) && i > 1 { Some(i + 1) } else { None };
+                    }
+                }
+                Tok::Ident(_) | Tok::Comma | Tok::Dot | Tok::Question => {}
+                _ => return None,
+            }
+            i += 1;
+            if i > 32 {
+                return None;
+            }
+        }
+    }
+
     fn parse_cmp(&mut self) -> PResult<Expr> {
         let lhs = self.parse_coalesce()?;
+        if let Some(n) = self.type_args_len() {
+            // `f<T>(x)`, a Rust/TS habit: report it once, then read it as `f(x)` so the
+            // rest of the file checks normally.
+            let sp = self.span();
+            for _ in 0..n {
+                self.bump();
+            }
+            let sp = sp.to(self.prev_span());
+            self.diags.push(
+                Diagnostic::error("E0010", sp, "AIOL has no explicit type arguments like `f<T>(...)`")
+                    .help("annotate the variable instead: `let x: T = f(...)` (for JSON: `let s: Store = json.decode(text)?`)"),
+            );
+            let (args, _) = self.parse_args()?;
+            let span = lhs.span.to(self.prev_span());
+            return Ok(self.mk(ExprKind::Call { callee: Box::new(lhs), args, trailing: None, multiline: false }, span));
+        }
         if let Some(op) = self.cmp_op() {
             self.bump();
             self.skip_nl();
@@ -1217,8 +1274,7 @@ impl<'c> Parser<'c> {
             if self.cmp_op().is_some() {
                 let sp = self.span();
                 self.diags.push(
-                    Diagnostic::error("E0010", sp, "comparison operators cannot be chained")
-                        .help("use `a < b and b < c`"),
+                    Diagnostic::error("E0010", sp, "comparison operators cannot be chained").help("use `a < b and b < c`"),
                 );
             }
             return Ok(e);

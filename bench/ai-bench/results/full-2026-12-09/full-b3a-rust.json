@@ -1,0 +1,67 @@
+{
+ "name": "full-b3a-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": 51.3,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 38235
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "inventory-edit",
+   "run": 1,
+   "secs": 52.2,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 38312
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "inventory-edit",
+   "run": 2,
+   "secs": 51.2,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37806
+   },
+   "failures": []
+  }
+ ]
+}

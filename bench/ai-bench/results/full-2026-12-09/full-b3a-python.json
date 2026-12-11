@@ -1,0 +1,67 @@
+{
+ "name": "full-b3a-python",
+ "lang": "python",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "python",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": 51.2,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 37129
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "inventory-edit",
+   "run": 1,
+   "secs": 49.5,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 36978
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "inventory-edit",
+   "run": 2,
+   "secs": null,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37013
+   },
+   "failures": []
+  }
+ ]
+}

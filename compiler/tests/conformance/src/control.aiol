@@ -271,3 +271,23 @@ test "a top-level name still unwraps" {
   }
   expect r == 4
 }
+
+fn first_or_minus(xs: List<Int>) -> Int {
+  let Some(x) = xs.first() else { return -1 }
+  x
+}
+
+fn never_helper() -> Never {
+  panic("unreachable in tests")
+}
+
+fn checked(xs: List<Int>) -> Int {
+  let x = xs.first() else { never_helper() }
+  x
+}
+
+test "let Some(x) = opt else is let x = opt else" {
+  expect first_or_minus([7, 8]) == 7
+  expect first_or_minus([]) == -1
+  expect checked([3]) == 3
+}

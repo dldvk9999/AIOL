@@ -1,0 +1,67 @@
+{
+ "name": "full-b4b-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 87.0,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 42913
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 60.2,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 38618
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 68.1,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 39954
+   },
+   "failures": []
+  }
+ ]
+}

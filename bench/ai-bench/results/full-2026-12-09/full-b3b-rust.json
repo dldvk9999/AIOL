@@ -1,0 +1,67 @@
+{
+ "name": "full-b3b-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 0,
+   "secs": 72.5,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 40312
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 1,
+   "secs": 96.1,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 44026
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 2,
+   "secs": 93.1,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 43723
+   },
+   "failures": []
+  }
+ ]
+}

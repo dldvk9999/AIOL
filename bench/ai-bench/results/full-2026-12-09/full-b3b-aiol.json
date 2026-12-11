@@ -1,0 +1,67 @@
+{
+ "name": "full-b3b-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "json-people",
+   "run": 0,
+   "secs": 64.7,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 17,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 46944
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "json-people",
+   "run": 1,
+   "secs": 68.9,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 22,
+   "tool_failures": 16,
+   "usage": {
+    "total_tokens": 48645
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "json-people",
+   "run": 2,
+   "secs": 62.9,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 46986
+   },
+   "failures": []
+  }
+ ]
+}

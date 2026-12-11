@@ -1,0 +1,127 @@
+{
+ "name": "full-b1-python",
+ "lang": "python",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "python",
+   "task": "bank-ledger",
+   "run": 0,
+   "secs": 92.1,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 15,
+   "usage": {
+    "total_tokens": 38001
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "bank-ledger",
+   "run": 1,
+   "secs": 102.4,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 20,
+   "tool_failures": 11,
+   "usage": {
+    "total_tokens": 39593
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "bank-ledger",
+   "run": 2,
+   "secs": 92.0,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 20,
+   "tool_failures": 12,
+   "usage": {
+    "total_tokens": 37816
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "invoice",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37670
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "invoice",
+   "run": 1,
+   "secs": 92.2,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 37758
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "invoice",
+   "run": 2,
+   "secs": 90.8,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 37675
+   },
+   "failures": []
+  }
+ ]
+}

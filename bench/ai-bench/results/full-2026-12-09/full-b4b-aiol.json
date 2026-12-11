@@ -1,0 +1,67 @@
+{
+ "name": "full-b4b-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 74.3,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 47685
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 60.3,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 47658
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 66.5,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 5,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 51449
+   },
+   "failures": []
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "name": "full-b3b-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "json-people",
+   "run": 0,
+   "secs": 63.4,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 38813
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "json-people",
+   "run": 1,
+   "secs": 57.7,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 38040
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "json-people",
+   "run": 2,
+   "secs": 50.9,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 37027
+   },
+   "failures": []
+  }
+ ]
+}

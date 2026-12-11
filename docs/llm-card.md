@@ -26,7 +26,7 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
 - Entry point: `src/main.aiol` with `pub fn main()` (CLI/server) or `pub view Main()` (GUI app).
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). `env.args()[0]` is the program; `io.print` adds a newline.
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits can say so: `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }`, and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.ui.{Column, Text}     // types/views by name
@@ -109,7 +109,8 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
 }
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
 let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
-let n = maybe_num else { return Err(.Missing) }
+let n = maybe_num else { return Err(.Missing) }   // `let Some(n) = maybe_num else` works too
+let people: List<Person> = json.decode(text)?        // no `f<T>(...)`: annotate the variable
 let v = match parse(s) {
   Ok(v) => v
   Err(e) => return Err(.Bad(e))       // return / break / continue work as match arms

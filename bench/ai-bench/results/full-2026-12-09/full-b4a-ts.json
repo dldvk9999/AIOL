@@ -1,0 +1,67 @@
+{
+ "name": "full-b4a-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "table-format",
+   "run": 0,
+   "secs": 49.8,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 36606
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "table-format",
+   "run": 1,
+   "secs": 60.5,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 38262
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "table-format",
+   "run": 2,
+   "secs": 56.7,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37773
+   },
+   "failures": []
+  }
+ ]
+}

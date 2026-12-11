@@ -1,0 +1,67 @@
+{
+ "name": "full-b2b-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "vending",
+   "run": 0,
+   "secs": 52.9,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 46452
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "vending",
+   "run": 1,
+   "secs": 52.2,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 46377
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "vending",
+   "run": 2,
+   "secs": 54.7,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 46755
+   },
+   "failures": []
+  }
+ ]
+}

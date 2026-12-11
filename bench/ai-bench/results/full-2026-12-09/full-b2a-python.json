@@ -1,0 +1,67 @@
+{
+ "name": "full-b2-python",
+ "lang": "python",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "python",
+   "task": "notes",
+   "run": 0,
+   "secs": 47.6,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 8,
+   "usage": {
+    "total_tokens": 37038
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "notes",
+   "run": 1,
+   "secs": 46.7,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 9,
+   "usage": {
+    "total_tokens": 36551
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "notes",
+   "run": 2,
+   "secs": 46.9,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 17,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 36715
+   },
+   "failures": []
+  }
+ ]
+}

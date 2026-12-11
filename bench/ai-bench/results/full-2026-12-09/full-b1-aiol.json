@@ -1,0 +1,127 @@
+{
+ "name": "full-b1-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "bank-ledger",
+   "run": 0,
+   "secs": 119.7,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 51512
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "bank-ledger",
+   "run": 1,
+   "secs": 100.9,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 48129
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "bank-ledger",
+   "run": 2,
+   "secs": 114.2,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 51112
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 0,
+   "secs": 102.2,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 47710
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 1,
+   "secs": 100.0,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 47295
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 2,
+   "secs": 102.6,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 47543
+   },
+   "failures": []
+  }
+ ]
+}

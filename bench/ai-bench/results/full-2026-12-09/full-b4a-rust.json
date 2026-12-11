@@ -1,0 +1,67 @@
+{
+ "name": "full-b4a-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "table-format",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37313
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "table-format",
+   "run": 1,
+   "secs": 52.2,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37125
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "table-format",
+   "run": 2,
+   "secs": null,
+   "timed_out": false,
+   "passed": 10,
+   "cases": 10,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 10,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 37066
+   },
+   "failures": []
+  }
+ ]
+}

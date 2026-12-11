@@ -1,0 +1,67 @@
+{
+ "name": "full-b4b-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 54.7,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 37424
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 63.6,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 39147
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 55.1,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 37719
+   },
+   "failures": []
+  }
+ ]
+}

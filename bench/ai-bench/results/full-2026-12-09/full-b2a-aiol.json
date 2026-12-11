@@ -1,0 +1,67 @@
+{
+ "name": "full-b2-aiol",
+ "lang": "aiol",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 0,
+   "secs": 57.5,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 48130
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 1,
+   "secs": 58.9,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 48062
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 2,
+   "secs": 56.0,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 47568
+   },
+   "failures": []
+  }
+ ]
+}

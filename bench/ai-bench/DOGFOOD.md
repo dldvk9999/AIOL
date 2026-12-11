@@ -96,6 +96,18 @@ agents solved all 8. Their logs and reports showed these frictions.
 | 45 | Not in the card: how `Int` `/` and `%` round (one agent reimplemented truncation with absolute values), how `main` shows an error value, whether `slice` counts characters or bytes | one card line each |
 | 46 | `log-stats` checked `\r\n` input that its text did not mention; Python, TypeScript and Rust failed it and AIOL passed only because `lines()` strips `\r` | the task says line endings are not part of the line, as `brackets` did (also in `csv-totals`, `interval-merge`, `invoice`) |
 
+## Round 5: the full comparison
+
+The 8 pilot tasks, 3 runs per task and language (see the README's full comparison section). The
+AIOL agents solved all 24 runs; 2 first attempts did not build. Their logs and reports showed:
+
+| # | friction | fix |
+|---|---|---|
+| 47 | `let Some(city) = args.get(1) else {...}` (Rust habit): E0010 "expected `=`, found `(`" plus knock-on E1001/W2001. Two runs, `json-people` and `todo-file`, one of the two failed first builds each | `let Some(p) = e else {...}` is accepted and means `let p = e else {...}` (the formatter writes the short form); it still needs the `else` block. Conformance test on both backends |
+| 48 | `json.decode<Store>(text)` (Rust/TS habit) read as `json.decode < Store > (text)`: "comparison operators cannot be chained" and three knock-on errors | the parser recognises `f<T>(...)`, reports one E0010 "AIOL has no explicit type arguments" with the fix (annotate the variable), and reads the call as `f(...)` so nothing else breaks. The card shows `let people: List<Person> = json.decode(text)?` |
+| 49 | Not in the card: whether a helper that always calls `env.exit` may be declared `-> Never` (three runs guessed; one hit E2001 when its `()` helper ended a `let ... else`) | one card line with a `fn usage() -> Never` example |
+| 50 | `vending` checked a line holding only a tab as blank, but its text said only "spaces". Python, TypeScript and Rust failed it in 7 of 9 runs; AIOL passed because `Str.words()` splits on any whitespace | the task says surrounding whitespace (spaces, tabs, a trailing `\r`) is ignored and blank means empty or only whitespace |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

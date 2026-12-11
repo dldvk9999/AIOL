@@ -4,7 +4,7 @@ Write a command-line vending machine. It reads commands from standard input, one
 
 The machine sells `A1` cola for 150, `A2` chips for 120 and `B1` gum for 65 (prices in cents). Each item starts with a stock of 2. It accepts coins of 5, 10, 25, 100 and 200 cents.
 
-A command is a word followed by its arguments, separated by one or more spaces. Surrounding spaces are ignored and blank lines print nothing.
+A command is a word followed by its arguments, separated by one or more spaces. Surrounding whitespace (spaces, tabs, a trailing `\r`) is ignored, and blank lines (empty or only whitespace) print nothing.
 
 - `insert <coin>` adds the coin to the credit and prints `credit <credit>`. Anything other than an accepted coin prints `rejected <coin>` (the text as given) and leaves the credit unchanged.
 - `select <code>` prints `unknown <code>` for a code that is not sold, `sold out <code>` for an item with no stock left, and `need <missing cents>` when the credit is less than the price. Otherwise the machine vends: the stock goes down by one, it prints `vend <name>` (`cola`, `chips` or `gum`), then the change line for `credit − price`, and the credit becomes 0.

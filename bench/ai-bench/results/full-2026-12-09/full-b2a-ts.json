@@ -1,0 +1,67 @@
+{
+ "name": "full-b2-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "notes",
+   "run": 0,
+   "secs": 47.0,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 36698
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "notes",
+   "run": 1,
+   "secs": 46.1,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 9,
+   "usage": {
+    "total_tokens": 36616
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "notes",
+   "run": 2,
+   "secs": 45.7,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 36633
+   },
+   "failures": []
+  }
+ ]
+}
