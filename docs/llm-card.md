@@ -65,6 +65,7 @@ pub type User = {
 }
 let u = User { id: 1, name: "kim" }
 let v = User { ...u, name: "lee" }
+let w = User { id, name }             // shorthand for `id: id, name: name`
 
 pub enum Shape {
   Circle(radius: Float)
@@ -101,7 +102,7 @@ let doubled = xs.map(|x| x * 2).filter(|x| x > 10)
 let add = |a: Int, b: Int| -> Int { a + b }
 
 pub fn largest<T: Ord>(xs: List<T>) -> T? { ... }
-let m: Map<Str, Int> = [:]   // no explicit type args in expressions: annotate the variable
+let m: Map<Str, Int> = [:]   // a literal or type takes its type from the variable; a generic fn also takes `f<T>(...)`
 ```
 
 ## Errors
@@ -113,7 +114,8 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
 let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
 let n = maybe_num else { return Err(.Missing) }   // `let Some(n) = maybe_num else` works too; `let Ok(v) = res else` = `let v = res.ok() else`
-let people: List<Person> = json.decode(text)?        // no `f<T>(...)`: annotate the variable
+let people = json.decode<List<Person>>(text)?       // or `let people: List<Person> = json.decode(text)?`
+let text = fs.read_text(path).unwrap_or_else(|e| fail("${e}"))   // `fail` is a `-> Never` helper
 let v = match parse(s) {
   Ok(v) => v
   Err(e) => return Err(.Bad(e))       // return / break / continue work as match arms
@@ -155,7 +157,7 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values.
 - `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
-  `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`. A `RelPath` reads as a `Str`.
+  `RelPath.parse("${name}.txt")?` (in the current directory) or `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`; `.` is not a `RelPath`. A `RelPath` reads as a `Str`.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
 
 ## Standard library
@@ -205,8 +207,7 @@ T?:       is_some() -> Bool · is_none() -> Bool · map<U>(f: fn(T) -> U) -> U?
 Result:   is_ok() -> Bool · is_err() -> Bool · ok() -> T? · err() -> E?
           map<U>(f: fn(T) -> U) -> Result<U, E> · map_err<F>(f: fn(E) -> F) -> Result<T, F>
           and_then<U>(f: fn(T) -> Result<U, E>) -> Result<U, E> · unwrap_or(default: T) -> T
-FakeNet:  FakeNet.respond(status: Int, body: Str) -> NetProvider
-Url:      Url.parse(text: Str) -> Result<Url, ParseError> · to_str() -> Str
+          unwrap_or_else(f: fn(E) -> T) -> T
 types:    type ValidationError = { message: Str } · type ParseError = { message: Str }
 use std.io  (uses io)
     io.print(text: Str) · io.eprint(text: Str) · io.read_line() -> Str? · io.read_all() -> Str
@@ -223,17 +224,7 @@ use std.fs  (uses fs)
 use std.json
     json.decode<T>(text: Str) -> Result<T, DecodeError> · json.encode<T>(value: T) -> Str
     type json.DecodeError = { message: Str }
-use std.http  (uses net)
-    http.get(url: Url) -> Result<Response, Error>
-    http.post(url: Url, body: Str) -> Result<Response, Error>
-    type http.Response = { status: Int, body: Str }
-    enum http.Error { Network(message: Str), Timeout }
-use std.time  (uses time)
-    time.now_ms() -> Int · time.sleep_ms(ms: Int)
-use std.rand  (uses rand)
-    rand.int(lo: Int, hi: Int) -> Int · rand.float() -> Float
-use std.storage  (uses storage)
-    storage.load<T>(key: Str) -> T? · storage.save<T>(key: Str, value: T)
+Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · Url · FakeNet
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
@@ -264,13 +255,13 @@ use std.io
 use std.env
 use std.fs
 
-pub type WordCount = {
+type WordCount = {
   word: Str
   count: Int
 }
 
 /// The `limit` most frequent words, most frequent first.
-pub fn top_words(text: Str, limit: Int) -> List<WordCount> {
+fn top_words(text: Str, limit: Int) -> List<WordCount> {
   var counts: Map<Str, Int> = [:]
   for line in text.lines() {
     for raw in line.split(" ") {

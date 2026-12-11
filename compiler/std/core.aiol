@@ -304,4 +304,6 @@ impl<T, E> Result<T, E> {
   pub extern "aiol" fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>
   /// The `Ok` value, or `default`.
   pub extern "aiol" fn unwrap_or(self, default: T) -> T
+  /// The `Ok` value, or `f` of the error: `fs.read_text(p).unwrap_or_else(|e| fail("${e}"))` with a `-> Never` helper.
+  pub extern "aiol" fn unwrap_or_else(self, f: fn(E) -> T) -> T
 }

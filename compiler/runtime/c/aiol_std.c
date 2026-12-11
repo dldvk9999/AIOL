@@ -664,6 +664,7 @@ static AV rt_Result_map(AV r, AV f) { return REC(r)->tag == 0 ? ok_owned(call1(f
 static AV rt_Result_map_err(AV r, AV f) { return REC(r)->tag != 0 ? err_owned(call1(f, REC(r)->f[0])) : aiol_rt(r); }
 static AV rt_Result_and_then(AV r, AV f) { return REC(r)->tag == 0 ? call1(f, REC(r)->f[0]) : aiol_rt(r); }
 static AV rt_Result_unwrap_or(AV r, AV d) { return aiol_rt(REC(r)->tag == 0 ? REC(r)->f[0] : d); }
+static AV rt_Result_unwrap_or_else(AV r, AV f) { return REC(r)->tag == 0 ? aiol_rt(REC(r)->f[0]) : call1(f, REC(r)->f[0]); }
 
 /* ---------------------------------------------------------------- Url / FakeNet */
 static AV rt_std_core_Url_parse(AV s) {

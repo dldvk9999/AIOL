@@ -757,8 +757,18 @@ impl<'a> Fmt<'a> {
                 self.w(if *optional { "?." } else { "." });
                 self.w(&name.name);
             }
-            ExprKind::Call { callee, args, trailing, .. } => {
+            ExprKind::Call { callee, type_args, args, trailing, .. } => {
                 self.expr(callee);
+                if !type_args.is_empty() {
+                    self.w("<");
+                    for (i, t) in type_args.iter().enumerate() {
+                        if i > 0 {
+                            self.w(", ");
+                        }
+                        self.ty(t);
+                    }
+                    self.w(">");
+                }
                 let close = trailing.as_ref().map(|t| t.span.start).unwrap_or(e.span.end);
                 let multiline = !args.is_empty() && self.has_newline(callee.span.end, args[0].span.start)
                     || args.len() > 1 && self.has_newline(args[0].span.end, args.last().unwrap().span.start) && self.has_newline(args.last().unwrap().span.end, close);

@@ -151,6 +151,8 @@ test "results helpers" {
   expect bad.map_err(|e| e.char_count()) == Err(2)
   expect ok.and_then(|x| if x > 1 { Ok(x) } else { Err("small") }) == Ok(2)
   expect bad.unwrap_or(7) == 7
+  expect bad.unwrap_or_else(|e| e.char_count()) == 2
+  expect ok.unwrap_or_else(|_| 0) == 2
   expect ok.ok() == 2
   expect bad.err() == "no"
   expect none_or(1).ok_or("missing") == Ok(1)
@@ -300,4 +302,16 @@ fn parsed_or_zero(s: Str) -> Int {
 test "let Ok(x) = res else is let x = res.ok() else" {
   expect parsed_or_zero("42") == 42
   expect parsed_or_zero("x") == 0
+}
+
+fn first_of<T>(xs: List<T>) -> T? {
+  xs.get(0)
+}
+
+test "explicit type arguments" {
+  expect first_of<Int>([4, 5]) == 4
+  let ok = Int.parse("7").map<Str>(|x| "${x}!")
+  expect ok == Ok("7!")
+  let n = 3
+  expect n < 5 and n > 1
 }

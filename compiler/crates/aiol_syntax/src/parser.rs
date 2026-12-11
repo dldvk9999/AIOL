@@ -999,7 +999,7 @@ impl<'c> Parser<'c> {
                     let sp = value.span;
                     let name = Ident { name: "ok".into(), span: sp };
                     let field = self.mk(ExprKind::Field { base: Box::new(value), name, optional: false }, sp);
-                    value = self.mk(ExprKind::Call { callee: Box::new(field), args: Vec::new(), trailing: None, multiline: false }, sp);
+                    value = self.mk(ExprKind::Call { callee: Box::new(field), type_args: Vec::new(), args: Vec::new(), trailing: None, multiline: false }, sp);
                 }
                 let else_block = if self.at_kw(Kw::Else) {
                     self.bump();
@@ -1260,20 +1260,20 @@ impl<'c> Parser<'c> {
     fn parse_cmp(&mut self) -> PResult<Expr> {
         let lhs = self.parse_coalesce()?;
         if let Some(n) = self.type_args_len() {
-            // `f<T>(x)`, a Rust/TS habit: report it once, then read it as `f(x)` so the
-            // rest of the file checks normally.
+            // Type arguments on a callee that is not a function path (`(f)<T>(x)`): report
+            // it once, then read it as `f(x)` so the rest of the file checks normally.
             let sp = self.span();
             for _ in 0..n {
                 self.bump();
             }
             let sp = sp.to(self.prev_span());
             self.diags.push(
-                Diagnostic::error("E0010", sp, "AIOL has no explicit type arguments like `f<T>(...)`")
-                    .help("annotate the variable instead: `let x: T = f(...)` (for JSON: `let s: Store = json.decode(text)?`)"),
+                Diagnostic::error("E0010", sp, "type arguments go right after a function name: `f<T>(...)`")
+                    .help("or annotate the variable: `let x: T = f(...)`"),
             );
             let (args, _) = self.parse_args()?;
             let span = lhs.span.to(self.prev_span());
-            return Ok(self.mk(ExprKind::Call { callee: Box::new(lhs), args, trailing: None, multiline: false }, span));
+            return Ok(self.mk(ExprKind::Call { callee: Box::new(lhs), type_args: Vec::new(), args, trailing: None, multiline: false }, span));
         }
         if let Some(op) = self.cmp_op() {
             self.bump();
@@ -1459,6 +1459,20 @@ impl<'c> Parser<'c> {
                     let span = e.span.to(name.span);
                     e = self.mk(ExprKind::Field { base: Box::new(e), name, optional }, span);
                 }
+                Tok::Lt if matches!(&e.kind, ExprKind::Name(n) if !is_pascal(&n.name)) || matches!(&e.kind, ExprKind::Field { name, .. } if !is_pascal(&name.name)) => {
+                    // `f<T>(x)` / `json.decode<Store>(text)`: explicit type arguments of a
+                    // generic function. Anything else after `<` is a comparison.
+                    if self.type_args_len().is_none() {
+                        return Ok(e);
+                    }
+                    self.bump();
+                    let type_args = self.parse_type_list(Tok::Gt)?;
+                    self.expect(Tok::Gt, "`>`")?;
+                    let (args, _) = self.parse_args()?;
+                    let multiline = self.call_is_multiline(&args, e.span.end);
+                    let span = e.span.to(self.prev_span());
+                    e = self.mk(ExprKind::Call { callee: Box::new(e), type_args, args, trailing: None, multiline }, span);
+                }
                 Tok::LParen => {
                     let (args, _) = self.parse_args()?;
                     let multiline = self.call_is_multiline(&args, e.span.end);
@@ -1476,7 +1490,7 @@ impl<'c> Parser<'c> {
                             trailing = Some(Box::new(l));
                         }
                     }
-                    e = self.mk(ExprKind::Call { callee: Box::new(e), args, trailing, multiline }, span);
+                    e = self.mk(ExprKind::Call { callee: Box::new(e), type_args: Vec::new(), args, trailing, multiline }, span);
                 }
                 Tok::LBrack => {
                     self.bump();

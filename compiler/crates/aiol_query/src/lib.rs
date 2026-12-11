@@ -1193,9 +1193,29 @@ fn short_sig(sig: &str, owner: Option<&str>) -> String {
     }
 }
 
+/// Which part of the standard library [`std_reference`] shows.
+#[derive(Clone, Copy, PartialEq)]
+pub enum StdView<'a> {
+    /// Everything: `aiol spec std`.
+    Full,
+    /// The LLM card: everything but [`ON_DEMAND`], which one line names.
+    Card,
+    /// One module (`http`) or type (`Url`): `aiol spec std <name>`.
+    Only(&'a str),
+}
+
+/// Modules and types the card only names (docs/06-token-budget.md, T3): no benchmark
+/// program used them (0 of 36), and an agent that needs one runs `aiol spec std <name>`.
+pub const ON_DEMAND: &[&str] = &["std.http", "std.time", "std.rand", "std.storage", "Url", "FakeNet"];
+
 /// The standard library as a compact reference, generated from `std/*.aiol`.
-/// This is the "Standard library" section of the LLM card.
-pub fn std_reference(idx: &Index) -> String {
+/// `StdView::Card` is the "Standard library" section of the LLM card.
+pub fn std_reference(idx: &Index, view: StdView) -> String {
+    let shows = |name: &str| match view {
+        StdView::Full => true,
+        StdView::Card => !ON_DEMAND.contains(&name),
+        StdView::Only(n) => name == n || name.strip_prefix("std.") == Some(n),
+    };
     let mut out = String::new();
     fn emit(out: &mut String, head: &str, items: Vec<String>) {
         let width = 100;
@@ -1232,13 +1252,13 @@ pub fn std_reference(idx: &Index) -> String {
     let builtin = ["Int", "Float", "Decimal", "Str", "List", "Map", "Set", "Opt", "Result"];
     owners.sort_by_key(|o| builtin.iter().position(|b| b == o).unwrap_or(builtin.len()));
     let head_w = owners.iter().map(|o| o.len()).max().unwrap_or(4).max(8) + 1;
-    for o in &owners {
+    for o in owners.iter().filter(|o| shows(o)) {
         let shown = if o == "Opt" { "T?" } else { o.as_str() };
         let items: Vec<String> = core.iter().filter(|s| s.kind == "method" && owner_of(s) == *o).map(|s| short_sig(&s.signature, Some(shown))).collect();
         emit(&mut out, &format!("{:<head_w$}", format!("{shown}:")), items);
     }
     let types: Vec<String> = core.iter().filter(|s| matches!(s.kind, "type" | "enum") && !s.signature.contains("Opaque")).map(|s| compact_decl(&s.signature)).collect();
-    if !types.is_empty() {
+    if !types.is_empty() && !matches!(view, StdView::Only(_)) {
         emit(&mut out, &format!("{:<head_w$}", "types:"), types);
     }
     // Modules.
@@ -1246,8 +1266,18 @@ pub fn std_reference(idx: &Index) -> String {
     mods.dedup();
     let mut seen = HashSet::new();
     mods.retain(|m| seen.insert(*m));
+    let mut on_demand = Vec::new();
     for m in mods {
         let syms: Vec<&Symbol> = idx.syms.iter().filter(|s| s.module == m && s.is_pub && s.kind != "variant").collect();
+        if !shows(m) {
+            if view == StdView::Card {
+                let fns: Vec<&str> = syms.iter().filter(|s| s.kind == "fn").map(|s| s.name.as_str()).collect();
+                let effects: BTreeSet<&str> = syms.iter().flat_map(|s| s.effects.iter().map(String::as_str)).collect();
+                let uses = if effects.is_empty() { String::new() } else { format!(", uses {}", effects.into_iter().collect::<Vec<_>>().join(" ")) };
+                on_demand.push(format!("{} ({}{uses})", m.trim_start_matches("std."), fns.join("/")));
+            }
+            continue;
+        }
         let effects: BTreeSet<&str> = syms.iter().flat_map(|s| s.effects.iter().map(String::as_str)).collect();
         let short = m.trim_start_matches("std.");
         let mut items: Vec<String> = syms.iter().filter(|s| s.kind == "fn").map(|s| format!("{short}.{}", short_sig(&s.signature, None).split(" uses ").next().unwrap_or(""))).collect();
@@ -1268,6 +1298,13 @@ pub fn std_reference(idx: &Index) -> String {
         out.push_str(&head);
         out.push('\n');
         emit(&mut out, "   ", items);
+    }
+    if matches!(view, StdView::Only(_)) {
+        return out;
+    }
+    if view == StdView::Card {
+        on_demand.extend(ON_DEMAND.iter().filter(|n| !n.starts_with("std.")).map(|n| n.to_string()));
+        out.push_str(&format!("Also in std, listed by `aiol spec std <name>`: {}\n", on_demand.join(" · ")));
     }
     // What agents looked up most in benchmark runs: their doc comments, so they need no lookup.
     out.push_str("Behavior (from the doc comments):\n");

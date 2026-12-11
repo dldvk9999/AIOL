@@ -295,6 +295,22 @@ What is left of the gap is mostly the card itself and code length: AIOL agents a
 tests per task, Python agents none. The rules for keeping it down are in
 [docs/06-token-budget.md](../../docs/06-token-budget.md).
 
+### Language design stages 1–3 and 5
+
+Same session, 4 tasks (`invoice`, `notes`, `todo-file`, `json-people`) × 2 runs per arm
+([results/design-2026-12-11](results/design-2026-12-11)): the round-6 card, then DOGFOOD rows 58–59
+(card examples, `unwrap_or_else`), then rows 60–61 as well (`f<T>(...)`, two-tier std list).
+
+| run | fully solved | first attempt builds | first attempt hidden | toolchain calls | lookups | tokens (mean) |
+|---|---|---|---|---|---|---|
+| round-6 card | 8 of 8 | 8 of 8 | 92 of 98 | 5.9 | 0.25 | 60.8k |
+| rows 58–59 | 8 of 8 | 8 of 8 | 98 of 98 | 5.8 | 0 | 60.4k |
+| rows 58–61 | 8 of 8 | 8 of 8 | 92 of 98 | 6.9 | 0.5 | 60.6k |
+
+Token differences are within ±0.4%, which is noise at this size. The code changed as intended
+(`pub` items 48 → 10, `unwrap_or_else` and type arguments used) and the card shrank from 5.8k to
+5.7k tokens. Both 92-of-98 rows are one `notes` run each that used `RelPath.parse(".")` (row 62).
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

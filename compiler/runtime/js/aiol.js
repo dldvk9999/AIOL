@@ -426,6 +426,7 @@ const $rt = (() => {
     Result_map_err: (r, f) => (r.ok ? r : Err(f(r.v))),
     Result_and_then: (r, f) => (r.ok ? f(r.v) : r),
     Result_unwrap_or: (r, d) => (r.ok ? r.v : d),
+    Result_unwrap_or_else: (r, f) => (r.ok ? r.v : f(r.v)),
   };
   // Async variants for closures that may suspend.
   const CA = {
@@ -443,6 +444,7 @@ const $rt = (() => {
     "Result_map$a": async (r, f) => (r.ok ? Ok(await f(r.v)) : r),
     "Result_map_err$a": async (r, f) => (r.ok ? r : Err(await f(r.v))),
     "Result_and_then$a": async (r, f) => (r.ok ? await f(r.v) : r),
+    "Result_unwrap_or_else$a": async (r, f) => (r.ok ? r.v : await f(r.v)),
   };
 
   // ---------------------------------------------------------------- url

@@ -142,7 +142,7 @@ fn std_section_is_generated() {
     std::fs::write(dir.join("src/main.aiol"), "pub fn main() {}\n").unwrap();
     let comp = aiol_driver::frontend(&dir.canonicalize().unwrap(), &Default::default()).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
-    let generated = aiol_query::std_reference(&aiol_query::Index::build(&comp));
+    let generated = aiol_query::std_reference(&aiol_query::Index::build(&comp), aiol_query::StdView::Card);
     if card[fence..end] != generated {
         if std::env::var("AIOL_BLESS").is_ok() {
             std::fs::write(&path, format!("{}{}{}", &card[..fence], generated, &card[end..])).unwrap();

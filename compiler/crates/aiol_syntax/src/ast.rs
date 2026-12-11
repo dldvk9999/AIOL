@@ -454,7 +454,8 @@ pub enum ExprKind {
     /// `.Active` — enum member resolved from the expected type.
     ImplicitMember(Ident),
     Field { base: Box<Expr>, name: Ident, optional: bool },
-    Call { callee: Box<Expr>, args: Vec<Arg>, trailing: Option<Box<Expr>>, multiline: bool },
+    /// `f(x)`; `type_args` holds explicit type arguments as in `json.decode<Store>(text)`.
+    Call { callee: Box<Expr>, type_args: Vec<TypeExpr>, args: Vec<Arg>, trailing: Option<Box<Expr>>, multiline: bool },
     Index { base: Box<Expr>, index: Box<Expr> },
     Try(Box<Expr>),
     Unary { op: UnOp, expr: Box<Expr> },

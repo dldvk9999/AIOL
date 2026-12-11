@@ -173,3 +173,17 @@ fn rust_raw_string_gets_a_fix() {
     assert!(after.contains("r\"\"\"say \"hi\" now\"\"\""), "{after}");
     assert!(check(&after).is_empty(), "{:?}", check(&after));
 }
+
+#[test]
+fn explicit_type_arguments_bind_the_generics() {
+    // `json.decode<T>(...)` (the Rust/TS habit, DOGFOOD row 48) is a call with type arguments.
+    let src = "use std.io\nuse std.json\n\ntype P = { name: Str }\n\npub fn main() -> Result<(), json.DecodeError> uses io {\n  let ps = json.decode<List<P>>(\"[]\")?\n  io.print(\"${ps.len()}\")\n  Ok(())\n}\n";
+    assert!(check(src).is_empty(), "{:?}", check(src).iter().map(|d| &d.message).collect::<Vec<_>>());
+    // The given types are checked like an annotation.
+    let wrong = "use std.json\n\npub fn main() {\n  let _n: Int = json.decode<Str>(\"1\").unwrap_or(\"\")\n}\n";
+    assert_eq!(codes(&check(wrong)), ["E2001"]);
+    // Arity.
+    let ds = check("fn id(x: Int) -> Int {\n  x\n}\n\npub fn main() {\n  let _x = id<Int>(1)\n}\n");
+    assert_eq!(codes(&ds), ["E2016"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    assert!(ds[0].message.contains("takes 0 type arguments, but 1 was given"), "{}", ds[0].message);
+}

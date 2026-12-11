@@ -35,7 +35,7 @@ queries (for agents; all take --json and -C <package dir>):
   mcp                               serve the tools above over MCP (stdio)
   lsp                               language server (stdio)
   spec [--llm]                      print the language card for AI agents
-  spec std                          print the standard library reference
+  spec std [<module|type>]          print the standard library reference (or one part)
   doctor                            show available toolchains
   version";
 
@@ -150,7 +150,7 @@ fn main() {
         "fmt" => cmd_fmt(&a),
         "fix" => cmd_fix(&a),
         "explain" => cmd_explain(&a),
-        "spec" if a.positional.first().map(String::as_str) == Some("std") => cmd_spec_std(),
+        "spec" if a.positional.first().map(String::as_str) == Some("std") => cmd_spec_std(a.positional.get(1).map(String::as_str)),
         "spec" => println!("{}", llm_card()),
         "doctor" => cmd_doctor(),
         "query" | "refs" | "callers" | "context" | "edit" => cmd_query(&a),
@@ -183,9 +183,19 @@ fn llm_card() -> String {
 }
 
 /// `aiol spec std`: the generated standard library reference.
-fn cmd_spec_std() {
+fn cmd_spec_std(name: Option<&str>) {
     let comp = aiol_query::ops::load(&std_only_package()).unwrap_or_else(|e| fail(e));
-    print!("{}", aiol_query::std_reference(&aiol_query::Index::build(&comp)));
+    let idx = aiol_query::Index::build(&comp);
+    match name {
+        None => print!("{}", aiol_query::std_reference(&idx, aiol_query::StdView::Full)),
+        Some(n) => {
+            let out = aiol_query::std_reference(&idx, aiol_query::StdView::Only(n));
+            if out.is_empty() {
+                fail(format!("std has no module or type `{n}` (try `http`, `time`, `rand`, `storage`, `Url`, `FakeNet`)"));
+            }
+            print!("{out}");
+        }
+    }
 }
 
 // ------------------------------------------------------------------ helpers

@@ -957,7 +957,21 @@ impl Sema {
                 self.unit_variant_value(e, adt, args, name)
             }
             ExprKind::Field { base, name, optional } => self.field_expr(e, base, name, *optional),
-            ExprKind::Call { callee, args, trailing, .. } => self.call_expr(e, callee, args, trailing.as_deref(), exp),
+            ExprKind::Call { callee, type_args, args, trailing, .. } => {
+                if !type_args.is_empty() {
+                    let m = self.cx.module;
+                    let gens = self.cx.generics.clone();
+                    let st = self.cx.self_ty.clone();
+                    let tys: Vec<Ty> = type_args.iter().map(|t| self.resolve_type(t, m, &gens, st.as_ref())).collect();
+                    let sp = type_args[0].span.to(type_args.last().unwrap().span);
+                    self.explicit_targs.insert(e.id, (tys, sp));
+                }
+                let t = self.call_expr(e, callee, args, trailing.as_deref(), exp);
+                if let Some((_, sp)) = self.explicit_targs.remove(&e.id) {
+                    self.err("E2016", sp, "only a generic function takes type arguments");
+                }
+                t
+            }
             ExprKind::Index { base, index } => {
                 let bt = self.expr(base, None);
                 match self.shallow(&bt) {
@@ -1820,6 +1834,19 @@ impl Sema {
         let def = self.prog.fns[f as usize].clone();
         let sig = def.sig.clone();
         let targs: Vec<Ty> = sig.generics.iter().map(|_| self.fresh()).collect();
+        if let Some((given, sp)) = self.explicit_targs.remove(&e.id) {
+            // Type arguments bind the function's own generics, which follow those of its impl.
+            let own = def.own_generics.min(sig.generics.len());
+            if given.len() != own {
+                let s = if own == 1 { "" } else { "s" };
+                let were = if given.len() == 1 { "was" } else { "were" };
+                self.err("E2016", sp, format!("`{}` takes {own} type argument{s}, but {} {were} given", def.name, given.len()));
+            } else {
+                for (t, g) in targs[sig.generics.len() - own..].iter().zip(&given) {
+                    self.unify(t, g);
+                }
+            }
+        }
         let mut mut_self = false;
         let is_method = matches!(recv, Recv::Value(..));
         match recv {

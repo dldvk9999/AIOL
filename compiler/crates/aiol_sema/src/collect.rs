@@ -312,6 +312,7 @@ impl Sema {
             reflect: false,
             self_ty: None,
             default_exprs: sig.params.iter().filter(|p| !p.is_self).map(|p| p.default.as_ref().map(|d| d.id)).collect(),
+            own_generics: sig.generics.len(),
             direct_effects: Vec::new(),
             calls: Vec::new(),
             indirect_calls: false,

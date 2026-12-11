@@ -116,6 +116,8 @@ pub struct FnDef {
     /// For methods: the receiver type as written in the `impl` (in terms of the generics).
     pub self_ty: Option<Ty>,
     pub default_exprs: Vec<Option<ExprId>>,
+    /// Generics the function declares itself (`sig.generics` starts with those of its `impl`).
+    pub own_generics: usize,
     // ---- computed by checking ----
     pub direct_effects: Vec<(String, Span)>,
     pub calls: Vec<(FnId, Span)>,

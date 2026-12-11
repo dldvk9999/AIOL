@@ -124,6 +124,11 @@ Python as the floor) looked at where the extra goes. The rules that came out of 
 | 55 | Agents looked up what the card already showed (3.3 lookups per run), most often `fs.write_text` (does it add a newline?) and "print without newline" | the std list ends with "this is all of std"; `fs.write_text` and `io.print` say what they do with newlines; `std search` shows 5 hits instead of 8. Lookups fell to 0–0.6 per run |
 | 56 | Plain `aiol build` (as the intermediate card suggested) failed on the windows target without zig in 5 of 12 runs | the card shows `aiol build --target <t>` again |
 | 57 | The card still showed `"{opt ?? 0}"` from before `${}` interpolation (row 42) | `"${opt ?? 0}"` |
+| 58 | 12 of 16 runs wrote `match r { Ok(x) => x  Err(e) => fail(...) }` (4 lines) two or three times each to unwrap a `Result` or exit | `Result.unwrap_or_else(f)`; the card shows it with a `-> Never` helper. Conformance test on both backends. `Err(e) =>` arms fell from 11 to 6 in 8 runs |
+| 59 | The card's complete program made every function and type `pub` with a doc comment, and agents copied it (48 `pub` items in 8 runs); field shorthand `User { id, name }` was implemented but used in 0 of 20 runs | the example's internals are private and the card shows the shorthand. `pub` items fell to 9–10 |
+| 60 | Supersedes row 48: `json.decode<List<Person>>(text)` is the habit agents bring, and the error only sent them to a longer form | generic functions take explicit type arguments `f<T>(...)` (user decision 2026-12-11). The wrong count, or type arguments on a function that is not generic, is E2016. Conformance test on both backends |
+| 61 | `http`, `time`, `rand`, `storage`, `Url` and `FakeNet` were used in none of 36 programs but took about 150 tokens of every card | the card lists them in one "Also in std" line and `aiol spec std <name>` prints one module or type (`aiol_query::ON_DEMAND`) |
+| 62 | `RelPath.parse(".")` as the base for a file in the current directory is `Err` (`.` is not a part a `RelPath` allows); two `notes` runs failed 6 hidden cases on the first attempt | the card shows `RelPath.parse("${name}.txt")?` for the current directory and says `.` is not a `RelPath` |
 
 ## What the compiler caught in the references
 

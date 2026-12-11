@@ -50,6 +50,8 @@ pub struct Sema {
     pub(crate) decl_kw: HashMap<LocalId, Span>,
     /// Functions whose body is being checked (for return-type inference cycles).
     pub(crate) in_progress: Vec<FnId>,
+    /// Explicit type arguments of a call being checked (`json.decode<Store>(text)`), by call expression.
+    pub(crate) explicit_targs: HashMap<aiol_syntax::ast::ExprId, (Vec<Ty>, Span)>,
 }
 
 /// Analyze a whole program. `modules` must contain `std.core`.
@@ -76,6 +78,7 @@ pub fn analyze(modules: Vec<Module>, opts: Options) -> (Program, Diagnostics) {
         cx: check::BodyCx::default(),
         lambda_info: HashMap::new(),
         decl_kw: HashMap::new(),
+        explicit_targs: HashMap::new(),
         in_progress: Vec::new(),
     };
     s.collect();
