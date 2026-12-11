@@ -1,0 +1,67 @@
+{
+ "name": "re-tf-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 91.5,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 43432
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 97.4,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 44861
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 96.7,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 43836
+   },
+   "failures": []
+  }
+ ]
+}

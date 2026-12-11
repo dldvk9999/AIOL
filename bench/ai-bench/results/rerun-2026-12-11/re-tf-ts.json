@@ -1,0 +1,67 @@
+{
+ "name": "re-tf-ts",
+ "lang": "ts",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 52.8,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 37717
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 67.7,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 39779
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 55.6,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 17,
+   "tool_failures": 6,
+   "usage": {
+    "total_tokens": 37807
+   },
+   "failures": []
+  }
+ ]
+}

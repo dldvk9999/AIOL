@@ -1,0 +1,67 @@
+{
+ "name": "re-jp-rust",
+ "lang": "rust",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 0,
+   "secs": 92.3,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 43781
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 1,
+   "secs": 99.4,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 45285
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "json-people",
+   "run": 2,
+   "secs": 103.5,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 45435
+   },
+   "failures": []
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "name": "re-jp-python",
+ "lang": "python",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "python",
+   "task": "json-people",
+   "run": 0,
+   "secs": 56.7,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 37975
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "json-people",
+   "run": 1,
+   "secs": 49.7,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 37258
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "json-people",
+   "run": 2,
+   "secs": 51.5,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 12,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 37148
+   },
+   "failures": []
+  }
+ ]
+}

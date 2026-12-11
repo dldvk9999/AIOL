@@ -265,6 +265,16 @@ language gets them right. The measurable difference is cost and first-attempt fr
 both point at the same thing: habits from other languages. The next step is to absorb those
 habits (rows 47–49) and re-run the runs that hit them.
 
+### Re-run after round 5
+
+`json-people` and `todo-file`, where AIOL's two first attempts failed, again 3 runs per language
+with the compiler of commit `1fe5116` ([results/rerun-2026-12-11](results/rerun-2026-12-11)).
+Every run of every language solved its task. AIOL's first attempts built in 5 of 6 runs (4 of 6
+before): no agent hit rows 47–49 again, and three wrote `let Some(x) = ... else` or a `-> Never`
+helper that now compiles. The one failure was the same habit in another form,
+`let Ok(id) = Int.parse(arg) else {...}` (row 51). Tokens per run: AIOL 48.4k, Python 37.9k,
+TypeScript 38.4k, Rust 44.4k.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which
