@@ -107,7 +107,7 @@ AIOL agents solved all 24 runs; 2 first attempts did not build. Their logs and r
 | 48 | `json.decode<Store>(text)` (Rust/TS habit) read as `json.decode < Store > (text)`: "comparison operators cannot be chained" and three knock-on errors | the parser recognises `f<T>(...)`, reports one E0010 "AIOL has no explicit type arguments" with the fix (annotate the variable), and reads the call as `f(...)` so nothing else breaks. The card shows `let people: List<Person> = json.decode(text)?` |
 | 49 | Not in the card: whether a helper that always calls `env.exit` may be declared `-> Never` (three runs guessed; one hit E2001 when its `()` helper ended a `let ... else`) | one card line with a `fn usage() -> Never` example |
 | 50 | `vending` checked a line holding only a tab as blank, but its text said only "spaces". Python, TypeScript and Rust failed it in 7 of 9 runs; AIOL passed because `Str.words()` splits on any whitespace | the task says surrounding whitespace (spaces, tabs, a trailing `\r`) is ignored and blank means empty or only whitespace |
-| 51 | Re-run: `let Ok(id) = Int.parse(arg) else {...}` (the `Result` form of row 47): E0010 and two knock-on errors, 1 of 6 re-run first attempts | open: accept it as `let id = Int.parse(arg).ok() else {...}`, the fix the agent wrote itself |
+| 51 | Re-run: `let Ok(id) = Int.parse(arg) else {...}` (the `Result` form of row 47): E0010 and two knock-on errors, 1 of 6 re-run first attempts | `let Ok(p) = e else {...}` is accepted and means `let p = e.ok() else {...}` (the fix the agent wrote itself); one card line, conformance test on both backends |
 
 ## What the compiler caught in the references
 

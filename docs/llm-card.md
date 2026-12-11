@@ -109,7 +109,7 @@ pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses f
 }
 let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
 let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
-let n = maybe_num else { return Err(.Missing) }   // `let Some(n) = maybe_num else` works too
+let n = maybe_num else { return Err(.Missing) }   // `let Some(n) = maybe_num else` works too; `let Ok(v) = res else` = `let v = res.ok() else`
 let people: List<Person> = json.decode(text)?        // no `f<T>(...)`: annotate the variable
 let v = match parse(s) {
   Ok(v) => v

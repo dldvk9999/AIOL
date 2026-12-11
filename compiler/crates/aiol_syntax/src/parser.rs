@@ -979,8 +979,10 @@ impl<'c> Parser<'c> {
             Tok::Kw(Kw::Let) => {
                 self.bump();
                 // `let Some(x) = opt else { ... }` (Rust habit) means the same as
-                // `let x = opt else { ... }`: unwrap the `Some` wrapper here.
-                let some_wrapped = self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen);
+                // `let x = opt else { ... }`, and `let Ok(x) = res else { ... }` means
+                // `let x = res.ok() else { ... }`: unwrap the wrapper here.
+                let ok_wrapped = self.at_ident("Ok") && matches!(self.peek_n(1), Tok::LParen);
+                let some_wrapped = ok_wrapped || (self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen));
                 let pat = if some_wrapped {
                     self.bump();
                     self.bump();
@@ -992,7 +994,13 @@ impl<'c> Parser<'c> {
                 };
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
                 self.expect(Tok::Eq, "`=`")?;
-                let value = self.parse_expr();
+                let mut value = self.parse_expr();
+                if ok_wrapped {
+                    let sp = value.span;
+                    let name = Ident { name: "ok".into(), span: sp };
+                    let field = self.mk(ExprKind::Field { base: Box::new(value), name, optional: false }, sp);
+                    value = self.mk(ExprKind::Call { callee: Box::new(field), args: Vec::new(), trailing: None, multiline: false }, sp);
+                }
                 let else_block = if self.at_kw(Kw::Else) {
                     self.bump();
                     Some(self.parse_block()?)
@@ -1000,7 +1008,8 @@ impl<'c> Parser<'c> {
                     None
                 };
                 if some_wrapped && else_block.is_none() {
-                    return Err(self.error_here("`else { ... }` after `let Some(..) = ...`"));
+                    let w = if ok_wrapped { "Ok" } else { "Some" };
+                    return Err(self.error_here(&format!("`else {{ ... }}` after `let {w}(..) = ...`")));
                 }
                 StmtKind::Let { pat, ty, value, else_block }
             }

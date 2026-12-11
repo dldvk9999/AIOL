@@ -291,3 +291,13 @@ test "let Some(x) = opt else is let x = opt else" {
   expect first_or_minus([]) == -1
   expect checked([3]) == 3
 }
+
+fn parsed_or_zero(s: Str) -> Int {
+  let Ok(n) = Int.parse(s) else { return 0 }
+  n
+}
+
+test "let Ok(x) = res else is let x = res.ok() else" {
+  expect parsed_or_zero("42") == 42
+  expect parsed_or_zero("x") == 0
+}
