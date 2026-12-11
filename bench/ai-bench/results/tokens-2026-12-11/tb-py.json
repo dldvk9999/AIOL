@@ -1,0 +1,87 @@
+{
+ "name": "tb-py",
+ "lang": "python",
+ "agent": "subagent, same prompt",
+ "results": [
+  {
+   "lang": "python",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 48062
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "invoice",
+   "run": 0,
+   "secs": 82.4,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 14,
+   "usage": {
+    "total_tokens": 51195
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "notes",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 47865
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "todo-file",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 50103
+   },
+   "failures": []
+  }
+ ]
+}

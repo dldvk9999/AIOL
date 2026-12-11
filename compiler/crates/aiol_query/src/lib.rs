@@ -1277,7 +1277,7 @@ pub fn std_reference(idx: &Index) -> String {
         let doc = sym.doc.as_deref().unwrap_or_else(|| panic!("`{name}` has no doc comment"));
         out.push_str(&format!("  {name}: {}\n", one_line(doc)));
     }
-    out.push_str("`mut` = changes the receiver (call it on a `var`). More: `aiol std search \"<need>\"`, `aiol query <Type.method>`.\n");
+    out.push_str("`mut` = changes the receiver (call it on a `var`). This is all of std: `aiol query <Type.method>` adds only the doc comment, `aiol std search \"<need>\"` finds a function by what it does.\n");
     out
 }
 
@@ -1295,6 +1295,7 @@ const CARD_NOTES: &[&str] = &[
     "Str.chars",
     "List.sorted_by",
     "io.read_line",
+    "fs.write_text",
     "io.read_all",
     "env.args",
     "env.exit",

@@ -109,6 +109,22 @@ AIOL agents solved all 24 runs; 2 first attempts did not build. Their logs and r
 | 50 | `vending` checked a line holding only a tab as blank, but its text said only "spaces". Python, TypeScript and Rust failed it in 7 of 9 runs; AIOL passed because `Str.words()` splits on any whitespace | the task says surrounding whitespace (spaces, tabs, a trailing `\r`) is ignored and blank means empty or only whitespace |
 | 51 | Re-run: `let Ok(id) = Int.parse(arg) else {...}` (the `Result` form of row 47): E0010 and two knock-on errors, 1 of 6 re-run first attempts | `let Ok(p) = e else {...}` is accepted and means `let p = e.ok() else {...}` (the fix the agent wrote itself); one card line, conformance test on both backends |
 
+## Round 6: token cost
+
+AIOL runs cost ~27% more tokens than the other languages at equal correctness (round 5). A
+same-session A/B on `invoice`, `notes`, `todo-file` and `inventory-edit` (old card, new card,
+Python as the floor) looked at where the extra goes. The rules that came out of it are in
+[docs/06-token-budget.md](../../docs/06-token-budget.md); the results are in the README.
+
+| # | friction | fix |
+|---|---|---|
+| 52 | The card an agent reads described `view`/UI, `scope`/`spawn`, `actor`, `@target`, `ensures` and `sql`, none of which this compiler implements (~600 tokens), and its header still called the implemented `RelPath` unimplemented | planned features sit between `planned:begin`/`planned:end` in `llm-card.md` and are left out of `aiol spec` and `AGENTS.md`; one line lists them. A test fails if they leak back |
+| 53 | The toolchain was listed twice (AGENTS.md header and the card's last section), with `aiol mcp`, `lsp` and `ui tree` that a shell agent never runs | one Toolchain section; golden rule 12 says `aiol check` (run/test/build check too) instead of `aiol check --json` + `aiol test` |
+| 54 | `aiol check --json` and the query commands printed indented JSON: 2.7 times the tokens of the text diagnostics for the same errors | `--json` is compact, one diagnostic per line; the card points agents to the text form |
+| 55 | Agents looked up what the card already showed (3.3 lookups per run), most often `fs.write_text` (does it add a newline?) and "print without newline" | the std list ends with "this is all of std"; `fs.write_text` and `io.print` say what they do with newlines; `std search` shows 5 hits instead of 8. Lookups fell to 0–0.6 per run |
+| 56 | Plain `aiol build` (as the intermediate card suggested) failed on the windows target without zig in 5 of 12 runs | the card shows `aiol build --target <t>` again |
+| 57 | The card still showed `"{opt ?? 0}"` from before `${}` interpolation (row 42) | `"${opt ?? 0}"` |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

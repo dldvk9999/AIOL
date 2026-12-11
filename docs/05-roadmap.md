@@ -28,6 +28,7 @@ flowchart LR
 | 언어 사양 초안 ([02](02-language-design.md)) | 완료 |
 | 컴파일러 아키텍처 ([03](03-compiler-architecture.md)) | 완료 |
 | 플랫폼 타깃 설계 ([04](04-platform-targets.md)) | 완료 |
+| 토큰 예산 규칙 ([06](06-token-budget.md)) | 완료 (Phase 2 측정 후 추가) |
 | LLM 요약 카드 초안 ([llm-card.md](llm-card.md)) | 완료 |
 | 예제 코드 ([examples/](../examples)) | 완료 |
 

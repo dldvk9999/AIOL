@@ -174,6 +174,10 @@ pub fn context(comp: &Compilation, idx: &Index, q: &str, budget: usize) -> Out {
     Out::ok(pack.clone(), json!({ "symbol": s.path, "budget": budget, "context": pack }))
 }
 
+/// Hits `aiol std search` shows by default: each costs the agent ~40 tokens, and the
+/// answer is almost always in the first few (see docs/06-token-budget.md).
+pub const STD_SEARCH_LIMIT: usize = 5;
+
 pub fn std_search_out(idx: &Index, q: &str, limit: usize) -> Out {
     let hits = std_search(idx, q, limit);
     if hits.is_empty() {

@@ -10,7 +10,7 @@ pub enum Error {
 /// The whole file as UTF-8 text.
 pub extern "aiol" fn read_text(path: Str) -> Result<Str, Error> uses fs
 
-/// Create or overwrite a file with `text`.
+/// Create or overwrite a file with exactly `text` (no newline is added).
 pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses fs
 
 /// True if a file or directory exists at `path`.

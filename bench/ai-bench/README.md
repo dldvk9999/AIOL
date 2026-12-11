@@ -275,11 +275,31 @@ helper that now compiles. The one failure was the same habit in another form,
 `let Ok(id) = Int.parse(arg) else {...}` (row 51), which is now accepted too. Tokens per run: AIOL 48.4k, Python 37.9k,
 TypeScript 38.4k, Rust 44.4k.
 
+### Token cost after round 6
+
+Same session, same prompt, 4 tasks (`invoice`, `notes`, `todo-file`, `inventory-edit`): the card
+and the tool output before and after DOGFOOD round 6, with Python as the floor
+([results/tokens-2026-12-11](results/tokens-2026-12-11)). This session's subagent floor was about
+12k tokens higher than the earlier comparisons', so compare within this table only.
+
+| run | runs | fully solved | first attempt builds | toolchain calls | lookups | tokens (mean) |
+|---|---|---|---|---|---|---|
+| AIOL, old card | 4 | 4 of 4 | 4 of 4 | 10.0 | 3.3 | 62.0k |
+| AIOL, new card (intermediate) | 12 | 12 of 12 | 12 of 12 | 5.8 | 0.6 | 60.5k |
+| AIOL, final card (`notes`, `todo-file`) | 4 | 4 of 4 | 4 of 4 | 6.0 | 0 | 59.3k |
+| Python | 4 | 4 of 4 | 4 of 4 | — | — | 49.3k |
+
+The card went from about 6.4k to 5.7k tokens. On `notes` and `todo-file` AIOL went from 62.4k to
+59.3k, and the gap to Python from 13.4k to 10.3k. Correctness and first builds did not change.
+What is left of the gap is mostly the card itself and code length: AIOL agents also wrote 2–6 unit
+tests per task, Python agents none. The rules for keeping it down are in
+[docs/06-token-budget.md](../../docs/06-token-budget.md).
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which
   is the only language-specific text. Python and TypeScript need almost none, because the model
-  already knows them. AIOL gets its card (about 4K tokens). That is AIOL's real cost of being
+  already knows them. AIOL gets its card (about 5.7K tokens since round 6). That is AIOL's real cost of being
   new, and it counts against AIOL in the tokens column.
 - Models have seen huge amounts of Python and TypeScript and no AIOL at all. A tie is already
   a result for AIOL. The question v0 can answer is whether diagnostics with fixes, `std search`

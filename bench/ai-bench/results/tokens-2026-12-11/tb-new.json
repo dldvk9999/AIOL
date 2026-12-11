@@ -1,0 +1,247 @@
+{
+ "name": "tb-new",
+ "lang": "aiol",
+ "agent": "subagent, same prompt, new card",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 0,
+   "secs": 74.7,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 62079
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 1,
+   "secs": 56.7,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 58661
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "inventory-edit",
+   "run": 2,
+   "secs": 66.3,
+   "timed_out": false,
+   "passed": 7,
+   "cases": 7,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 7,
+   "first_builds": true,
+   "tool_calls": 6,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59544
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 0,
+   "secs": 95.3,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 63350
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 1,
+   "secs": 106.6,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 62812
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "invoice",
+   "run": 2,
+   "secs": 80.0,
+   "timed_out": false,
+   "passed": 18,
+   "cases": 18,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 18,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 60622
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 0,
+   "secs": 74.0,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 58687
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 1,
+   "secs": 72.5,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 10,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 59135
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 2,
+   "secs": 83.7,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 60520
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 71.8,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59977
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 77.7,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 6,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 61460
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 2,
+   "secs": 67.5,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 59226
+   },
+   "failures": []
+  }
+ ]
+}

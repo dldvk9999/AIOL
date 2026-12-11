@@ -17,7 +17,7 @@ aiol run -- 세계                           # 이 기계에서 빌드 + 실행
 aiol test                                  # 네이티브(C)로 테스트, --target web 은 JS로
 aiol build --target web                    # dist/web/index.html + app.js
 aiol build --target windows                # dist/windows/hello.exe (Linux에선 zig 필요)
-aiol check --json                          # AI용 진단 + 자동 수정안
+aiol check                                 # 진단 + 자동 수정안 (--json: 프로그램용, 압축 JSON)
 aiol std search "read a file"              # 표준 라이브러리를 말로 검색
 aiol context weather.fetch                 # 편집에 필요한 최소 컨텍스트
 aiol mcp                                   # 위 기능 전부를 AI 에이전트용 MCP 도구로

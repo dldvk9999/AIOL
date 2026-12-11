@@ -75,7 +75,7 @@ fn call(default_root: &Option<PathBuf>, name: &str, args: &Value) -> Out {
             }
             "aiol_test" => ops::run_tests(&comp, arg_str(args, "target").unwrap_or("native"), arg_str(args, "filter")),
             "aiol_build" => ops::build(&comp, &need("target")?, args.get("release").and_then(|v| v.as_bool()).unwrap_or(false)),
-            "aiol_std_search" => ops::std_search_out(&idx(), &need("query")?, args.get("limit").and_then(|v| v.as_u64()).unwrap_or(8) as usize),
+            "aiol_std_search" => ops::std_search_out(&idx(), &need("query")?, args.get("limit").and_then(|v| v.as_u64()).map_or(ops::STD_SEARCH_LIMIT, |v| v as usize)),
             other => Out::err(format!("unknown tool `{other}`")),
         })
     })();

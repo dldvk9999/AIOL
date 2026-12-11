@@ -161,13 +161,25 @@ fn main() {
     }
 }
 
-/// The card without its Korean preamble and generator markers.
+/// The card an agent gets: without its Korean preamble, generator markers and the
+/// `planned` section (features this compiler does not implement).
 fn llm_card() -> String {
     let body = match LLM_CARD.find("\n---\n") {
         Some(i) => LLM_CARD[i + 5..].trim_start(),
         None => LLM_CARD,
     };
-    body.lines().filter(|l| !l.starts_with("<!--")).collect::<Vec<_>>().join("\n")
+    let mut planned = false;
+    let mut out = Vec::new();
+    for l in body.lines() {
+        if l.starts_with("<!-- planned:begin") {
+            planned = true;
+        } else if l.starts_with("<!-- planned:end") {
+            planned = false;
+        } else if !planned && !l.starts_with("<!--") {
+            out.push(l);
+        }
+    }
+    out.join("\n").trim_end().to_string()
 }
 
 /// `aiol spec std`: the generated standard library reference.
@@ -465,7 +477,7 @@ fn query_root(a: &Args) -> PathBuf {
 
 fn emit(a: &Args, out: aiol_query::ops::Out) -> ! {
     if a.json {
-        println!("{}", serde_json::to_string_pretty(&out.json).unwrap_or_default());
+        println!("{}", serde_json::to_string(&out.json).unwrap_or_default());
     } else if out.is_error {
         eprintln!("{}", out.text);
     } else {
@@ -513,7 +525,7 @@ fn cmd_std(a: &Args) {
     .or_else(|| aiol_query::ops::load(&std_only_package()).ok())
     .unwrap_or_else(|| fail("cannot load the standard library"));
     let idx = aiol_query::Index::build(&comp);
-    emit(a, aiol_query::ops::std_search_out(&idx, &q, a.limit.unwrap_or(8)))
+    emit(a, aiol_query::ops::std_search_out(&idx, &q, a.limit.unwrap_or(aiol_query::ops::STD_SEARCH_LIMIT)))
 }
 
 /// A throwaway package so the standard library can be indexed outside a package.
@@ -556,7 +568,7 @@ fn cmd_new(a: &Args) {
     };
     let manifest = format!("[package]\nname = \"{pkg}\"\nversion = \"0.1.0\"\nedition = \"2026\"\n\n# Effects this package may use. Code using anything else does not compile.\n[capabilities]\nallow = {caps}\n\n# Targets built by a plain `aiol build`.\n[targets]\nbuild = {targets}\n");
     let agents = format!(
-        "# AGENTS.md\n\nThis package is written in **AIOL**. Build and test with the `aiol` CLI:\n\n```\naiol check --json      # diagnostics with machine-applicable fixes\naiol fix               # apply them\naiol test              # run tests (add --target web to run them on the JS backend)\naiol run               # run on this machine\naiol build --target web|linux|windows\n```\n\nImplemented in this compiler version: everything below except `view`/UI, `scope`/`spawn`,\n`actor`, `Bytes`, `ensures`, `@target` and the `sql`/`RelPath`/`Secret` security types. `android` and `ios` targets are planned.\n\n{}",
+        "# AGENTS.md\n\nThis package is written in **AIOL**. The card below is the language, its standard library and the `aiol` CLI as this compiler implements them (`aiol spec` prints it again).\n\n{}\n",
         llm_card()
     );
     let w = |p: PathBuf, s: &str| {

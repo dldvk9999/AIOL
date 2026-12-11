@@ -1,0 +1,87 @@
+{
+ "name": "tb-new2",
+ "lang": "aiol",
+ "agent": "subagent, same prompt, final card",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 0,
+   "secs": 52.9,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59280
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "notes",
+   "run": 1,
+   "secs": 52.3,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 11,
+   "builds": true,
+   "security_passed": 5,
+   "security_cases": 5,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 58052
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 0,
+   "secs": 53.5,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 5,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59766
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "todo-file",
+   "run": 1,
+   "secs": 64.6,
+   "timed_out": false,
+   "passed": 8,
+   "cases": 8,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 8,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 60083
+   },
+   "failures": []
+  }
+ ]
+}

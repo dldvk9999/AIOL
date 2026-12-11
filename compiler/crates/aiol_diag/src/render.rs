@@ -97,13 +97,14 @@ pub fn render_json(diags: &[Diagnostic], map: &SourceMap) -> String {
     let items: Vec<Value> = diags.iter().map(|d| to_json(d, map)).collect();
     let errors = diags.iter().filter(|d| d.is_error()).count();
     let warnings = diags.iter().filter(|d| d.severity == crate::Severity::Warning).count();
-    serde_json::to_string_pretty(&json!({
-        "ok": errors == 0,
-        "errors": errors,
-        "warnings": warnings,
-        "diagnostics": items,
-    }))
-    .unwrap()
+    // Compact, one diagnostic per line: agents read this output, and indentation would
+    // cost them more tokens than the content (docs/06-token-budget.md).
+    let head = format!("{{\"ok\":{},\"errors\":{errors},\"warnings\":{warnings},\"diagnostics\":[", errors == 0);
+    if items.is_empty() {
+        return format!("{head}]}}");
+    }
+    let lines: Vec<String> = items.iter().map(|v| serde_json::to_string(v).unwrap()).collect();
+    format!("{head}\n{}\n]}}", lines.join(",\n"))
 }
 
 /// Human-readable form with a code frame.

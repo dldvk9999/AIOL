@@ -164,10 +164,34 @@ fn listed_commands_exist() {
     }
 }
 
+/// The card an agent reads: what `aiol spec` prints and `aiol new` puts in AGENTS.md.
+fn agent_card() -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_aiol")).arg("spec").output().unwrap();
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// Every agent reads the whole card on every task, so it is a fixed cost per task
+/// (docs/06-token-budget.md). Raise the budget only for a line that a measured friction
+/// earned, and say so in DOGFOOD.md.
+const CARD_BUDGET_TOKENS: usize = 6200;
+
 #[test]
 fn card_fits_the_token_budget() {
-    let card = std::fs::read_to_string(card_path()).unwrap();
-    // ~4 characters per token for English and code.
-    let tokens = card.len() / 4;
-    assert!(tokens < 8000, "the card is ~{tokens} tokens; keep it under 8K");
+    let card = agent_card();
+    // Claude's tokenizer reads this card at ~3.1 characters per token (code and symbols
+    // are denser than prose), so characters / 3 slightly overestimates.
+    let tokens = card.chars().count() / 3;
+    assert!(
+        tokens <= CARD_BUDGET_TOKENS,
+        "the agent card is ~{tokens} tokens, over its budget of {CARD_BUDGET_TOKENS}: see docs/06-token-budget.md before raising it"
+    );
+}
+
+#[test]
+fn agent_card_shows_only_what_the_compiler_implements() {
+    let card = agent_card();
+    for planned in ["pub view ", "spawn ", "pub actor ", "ensures ", "@target(", "aiol ui tree"] {
+        assert!(!card.contains(planned), "the agent card shows `{planned}`, which this compiler does not implement: put it between planned:begin and planned:end");
+    }
+    assert!(!card.contains("<!--"), "generator markers leaked into the agent card");
 }

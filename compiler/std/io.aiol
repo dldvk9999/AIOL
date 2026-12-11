@@ -1,6 +1,6 @@
 // std.io — console input and output.
 
-/// Print `text` and a newline to standard output.
+/// Print `text` and a newline to standard output (there is no print without one).
 pub extern "aiol" fn print(text: Str) uses io
 
 /// Print `text` and a newline to standard error.

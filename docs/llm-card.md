@@ -1,7 +1,8 @@
 # AIOL LLM Card (edition 2026, draft)
 
-> 이 문서는 **AI 에이전트의 컨텍스트에 그대로 넣기 위한** 언어 요약 카드다. 목표 크기는 8K 토큰 이하.
-> LLM의 정확도가 가장 높은 영어로 작성한다. `aiol new`가 생성하는 `AGENTS.md`에 포함되며, 정식 버전은 `aiol spec --llm`으로 자동 생성된다.
+> 이 문서는 **AI 에이전트의 컨텍스트에 그대로 넣기 위한** 언어 요약 카드다. LLM의 정확도가 가장 높은 영어로 작성한다.
+> `aiol new`가 생성하는 `AGENTS.md`와 `aiol spec`에는 이 컴파일러가 구현한 부분만 들어간다: `planned:begin`~`planned:end` 구간은 빠진다.
+> 카드는 매 작업마다 통째로 읽히는 고정 비용이다. 고치기 전에 [06-token-budget.md](06-token-budget.md)의 규칙과 체크리스트를 따른다.
 
 ---
 
@@ -17,19 +18,21 @@ Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- 
 6. Logical operators are words: `and`, `or`, `not`. No `&&`, `||`, `!`.
 7. No semicolons. Blocks use braces. Indentation is not significant.
    Strings interpolate `"${x}"` (as in Kotlin or JS), never `"{x}"`: braces alone are text.
-8. Naming is enforced: `PascalCase` types/enums/variants/views, `snake_case` functions/variables/fields, `SCREAMING_SNAKE_CASE` constants.
-9. Call functions through their module: `http.get(...)`, `weather.fetch(...)`. Only types/views may be imported by name.
+8. Naming is enforced: `PascalCase` types/enums/variants, `snake_case` functions/variables/fields, `SCREAMING_SNAKE_CASE` constants.
+9. Call functions through their module: `http.get(...)`, `weather.fetch(...)`. Only types may be imported by name.
 10. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
-11. Use typed literals for untrusted input: `url"...${q}"`, `sql"...${id}"`. Never build URLs/SQL by string concatenation.
-12. After editing, run `aiol check --json` and apply fixes; run `aiol test`.
+11. Build URLs with `url"...${q}"` (it percent-encodes), never by concatenation. Check file names from input with `RelPath` (see Security types).
+12. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
+
+Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
 
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
-- Entry point: `src/main.aiol` with `pub fn main()` (CLI/server) or `pub view Main()` (GUI app).
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits can say so: `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }`, and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` adds a newline.
+- Entry point: `src/main.aiol` with `pub fn main()`.
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits can say so: `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }`, and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` always adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
-use std.ui.{Column, Text}     // types/views by name
+use std.fs.{RelPath}          // types by name
 use app.model.{Filter, Todo}
 ```
 
@@ -38,7 +41,7 @@ use app.model.{Filter, Todo}
 let a = 1                    // immutable
 var b = 2                    // mutable (locals only)
 const MAX: Int = 10          // module-level constant
-// Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), Bytes, ()
+// Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), ()
 // Int `/` truncates toward zero, `%` has the sign of the left side: -7 / 2 == -3, -7 % 2 == -1
 // Str has no len(): use byte_len() or char_count(); slice and find count characters
 "Hello ${name}"               // interpolation is ${expr}; { and } are plain text: "{a: 1}"
@@ -128,50 +131,6 @@ pub fn fetch(city: Str) -> Result<Weather, http.Error | json.DecodeError> uses n
 - Effects allowed in the app are capped by `aiol.toml` `[capabilities] allow`.
 - Effects unsupported by a build target are compile errors (e.g. `proc` on `web`).
 
-## Concurrency
-```aiol
-scope {
-  let a = spawn fetch_user(id)
-  let b = spawn fetch_posts(id)
-  Ok(Page { user: a.join()?, posts: b.join()? })
-}                                       // leaving scope cancels unfinished tasks
-
-pub actor Counter {
-  var n: Int = 0
-  pub fn inc(mut self) { self.n += 1 }
-}
-```
-
-## UI
-```aiol
-pub view Counter(start: Int = 0) {
-  state count = start
-  state draft = ""
-  state items: List<Item> = []
-  let doubled = count * 2               // derived, recomputed automatically
-
-  Column(gap: 8, padding: 16) {
-    Text("${count} / ${doubled}", style: .title)
-    Button("+1", on_click: || count += 1)
-    for item in items key item.name { Text(item.name) } // `key` is required
-    TextField(bind draft, placeholder: "Type...")       // two-way binding
-  }
-}
-
-pub view Profile(id: Int) uses net {
-  state user: Result<User, LoadError>? = none
-  task(id) { user = fetch_user(id) }    // runs on mount and when `id` changes
-  match user {
-    none => Spinner()
-    Ok(u) => Text(u.name)
-    Err(e) => Text("Failed: ${e}", color: .danger)
-  }
-}
-```
-- Styling is typed props + theme tokens (`.primary`, `.danger`, `.title`). No CSS.
-- Icon-only `Button` requires `label:`; `Image` requires `alt:`.
-- Routing: `Router(start: Route.Home) |route| { match route { ... } }` with `pub enum Route`.
-
 ## Tests and contracts
 ```aiol
 test "area of empty is zero" {
@@ -190,7 +149,6 @@ test "404 becomes NotFound" {
 }
 pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
   requires lo <= hi
-  ensures |r| r >= lo and r <= hi
 { ... }
 ```
 
@@ -199,15 +157,6 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 - `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
   `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`. A `RelPath` reads as a `Str`.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
-- Not implemented yet: `sql"..."`, `Secret<T>`, `Html`, `aiol audit`. Validate such input by hand for now.
-
-## Platform code (rarely needed)
-```aiol
-@target(web)
-fn open_link(url: Url) uses ui { browser.open(url) }
-@target(windows, linux, android, ios)
-fn open_link(url: Url) uses proc { system.open(url) }
-```
 
 ## Standard library
 <!-- std:begin (generated from std/*.aiol by `aiol spec std`; `AIOL_BLESS=1 cargo test` updates it) -->
@@ -298,15 +247,16 @@ Behavior (from the doc comments):
   Str.chars: The characters (code points) as one-character strings.
   List.sorted_by: A copy sorted by `key(element)`, ascending (stable). Tuple keys sort by each part in turn: `ps.sorted_by(|p| (-p.score, p.name))` is highest score first, then by name.
   io.read_line: Read one line from standard input (without `\n` or `\r\n`); `none` at end of input.
+  fs.write_text: Create or overwrite a file with exactly `text` (no newline is added).
   io.read_all: All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
   env.args: Command-line arguments; index 0 is the program itself, so the first user argument is `args.get(1)`.
   env.exit: End the program now with exit status `code` (0 means success); never returns, so it can end a `let ... else` block. Output printed so far is flushed.
-`mut` = changes the receiver (call it on a `var`). More: `aiol std search "<need>"`, `aiol query <Type.method>`.
+`mut` = changes the receiver (call it on a `var`). This is all of std: `aiol query <Type.method>` adds only the doc comment, `aiol std search "<need>"` finds a function by what it does.
 ```
 <!-- std:end -->
 JSON: `json.decode` needs no derive. Unknown keys are ignored; a missing or `null` key is `none` for `T?`, else an error; `Int` takes only integer literals.
 Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
-Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. A name pattern unwraps only at the top (`if let x = opt`, `match opt { none => 0, x => x }`); inside a variant or tuple it binds the whole `T?`. In strings write `"{opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. A name pattern unwraps only at the top (`if let x = opt`, `match opt { none => 0, x => x }`); inside a variant or tuple it binds the whole `T?`. In strings write `"${opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
 
 ## A complete program
 ```aiol check
@@ -361,18 +311,80 @@ test "never more than limit" for (text: Str, limit: Int) {
 
 ## Toolchain
 ```
-aiol check --json [--target web|windows|linux|android|ios]   # diagnostics with ids and fixes
-                              # default: the targets in aiol.toml `[targets] build`
-aiol fix                      # apply auto-applicable fixes
-aiol test [--json] [--target web] [--filter F]
-aiol run [-- args]            # build and run on this machine (the first `--` is not passed on)
-aiol build --target <t>       # output in dist/<t>/
+aiol check                    # errors and warnings with fixes (`--json` for programs)
+aiol fix                      # apply the auto-applicable fixes
+aiol run [-- args]            # build for this machine and run (the first `--` is not passed on)
+aiol test [--filter F]        # run the `test` blocks
+aiol build --target <t>       # into dist/<t>/ (to run many inputs fast)
 aiol explain E3001
-aiol std search "parse csv"   # look up real std APIs instead of guessing
+aiol std search "parse csv"   # find std APIs that the list above does not show
 aiol query <symbol>           # signature, effects, doc, location
-aiol context <symbol>         # minimal context for editing a symbol (source, uses, callers, tests)
-aiol refs <symbol>            # every reference;  aiol callers <fn>
-aiol edit <symbol> --replace-with <file|->   # replace one declaration and re-check
-aiol mcp                      # all of the above as MCP tools;  aiol lsp for editors
-aiol ui tree <view>           # (planned) text dump of the laid-out UI
+aiol context <symbol>         # source, uses, callers and tests of one symbol (also refs, callers, edit)
 ```
+
+<!-- planned:begin -->
+## Planned (not in the compiler yet)
+
+### Concurrency
+```aiol
+scope {
+  let a = spawn fetch_user(id)
+  let b = spawn fetch_posts(id)
+  Ok(Page { user: a.join()?, posts: b.join()? })
+}                                       // leaving scope cancels unfinished tasks
+
+pub actor Counter {
+  var n: Int = 0
+  pub fn inc(mut self) { self.n += 1 }
+}
+```
+
+### UI
+```aiol
+pub view Counter(start: Int = 0) {
+  state count = start
+  state draft = ""
+  state items: List<Item> = []
+  let doubled = count * 2               // derived, recomputed automatically
+
+  Column(gap: 8, padding: 16) {
+    Text("${count} / ${doubled}", style: .title)
+    Button("+1", on_click: || count += 1)
+    for item in items key item.name { Text(item.name) } // `key` is required
+    TextField(bind draft, placeholder: "Type...")       // two-way binding
+  }
+}
+
+pub view Profile(id: Int) uses net {
+  state user: Result<User, LoadError>? = none
+  task(id) { user = fetch_user(id) }    // runs on mount and when `id` changes
+  match user {
+    none => Spinner()
+    Ok(u) => Text(u.name)
+    Err(e) => Text("Failed: ${e}", color: .danger)
+  }
+}
+```
+- Styling is typed props + theme tokens (`.primary`, `.danger`, `.title`). No CSS.
+- Icon-only `Button` requires `label:`; `Image` requires `alt:`.
+- A GUI app's entry point is `pub view Main()`.
+- Routing: `Router(start: Route.Home) |route| { match route { ... } }` with `pub enum Route`.
+
+### Platform code (rarely needed)
+```aiol
+@target(web)
+fn open_link(url: Url) uses ui { browser.open(url) }
+@target(windows, linux, android, ios)
+fn open_link(url: Url) uses proc { system.open(url) }
+```
+
+### Other
+```aiol
+pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
+  requires lo <= hi
+  ensures |r| r >= lo and r <= hi
+{ ... }
+```
+- Security types: `sql"...${id}"`, `Secret<T>`, `Html`; `aiol audit`.
+- `aiol ui tree <view>`: a text dump of the laid-out UI.
+<!-- planned:end -->
