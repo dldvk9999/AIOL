@@ -1,0 +1,355 @@
+use std.io
+use std.env
+
+const MAX: Int = 9223372036854775807
+const MIN: Int = -9223372036854775807 - 1
+const STEP_LIMIT: Int = 100000
+const STACK_LIMIT: Int = 1000
+
+enum Operand {
+  Reg(index: Int)
+  Lit(value: Int)
+  Label(name: Str)
+}
+
+type Instr = {
+  line: Int
+  op: Str
+  args: List<Operand>
+}
+
+/// Operand kinds per instruction: r = register, v = register or literal, l = label.
+fn kinds(op: Str) -> Str? {
+  match op {
+    "set" => "rv"
+    "add" | "sub" | "mul" | "div" | "mod" => "rvv"
+    "jmp" | "call" => "l"
+    "jz" | "jnz" => "vl"
+    "jlt" => "vvl"
+    "push" | "print" => "v"
+    "pop" => "r"
+    "ret" | "halt" => ""
+    _ => none
+  }
+}
+
+fn register(text: Str) -> Int? {
+  let digit = text.strip_prefix("r") else {
+    return none
+  }
+  if digit.char_count() != 1 or not digit.is_ascii_digit() {
+    return none
+  }
+  let n = Int.parse(digit).unwrap_or(9)
+  if n > 7 {
+    return none
+  }
+  n
+}
+
+fn is_label_name(text: Str) -> Bool {
+  let chars = text.chars()
+  if chars.is_empty() or register(text).is_some() {
+    return false
+  }
+  let first = chars[0]
+  if not (first.is_ascii_letter() or first == "_") {
+    return false
+  }
+  chars.all(|c| c.is_ascii_letter() or c.is_ascii_digit() or c == "_")
+}
+
+fn literal(text: Str) -> Int? {
+  let digits = text.strip_prefix("-") ?? text
+  if not digits.is_ascii_digit() {
+    return none
+  }
+  Int.parse(text).ok()
+}
+
+fn operand(kind: Str, text: Str) -> Operand? {
+  if kind == "r" {
+    return register(text).map(|i| Operand.Reg(index: i))
+  }
+  if kind == "v" {
+    if let i = register(text) {
+      return .Reg(index: i)
+    }
+    return literal(text).map(|v| Operand.Lit(value: v))
+  }
+  if is_label_name(text) {
+    return .Label(name: text)
+  }
+  none
+}
+
+/// Spaces and tabs around a token.
+fn strip(text: Str) -> Str {
+  var s = text
+  while s.starts_with(" ") or s.starts_with("\t") {
+    s = s.slice(1, s.char_count())
+  }
+  while s.ends_with(" ") or s.ends_with("\t") or s.ends_with("\r") {
+    s = s.slice(0, s.char_count() - 1)
+  }
+  s
+}
+
+/// The label defined at the start of a line, and the rest of the line.
+fn split_label(text: Str) -> (Str, Str)? {
+  let colon = text.index_of(":") else {
+    return none
+  }
+  let name = strip(text.slice(0, colon))
+  let chars = name.chars()
+  if chars.is_empty() or not (chars[0].is_ascii_letter() or chars[0] == "_") {
+    return none
+  }
+  if not chars.all(|c| c.is_ascii_letter() or c.is_ascii_digit() or c == "_") {
+    return none
+  }
+  (name, strip(text.slice(colon + 1, text.char_count())))
+}
+
+fn parse_instr(line: Int, text: Str) -> Instr? {
+  var name = text
+  var rest = ""
+  for (i, c) in text.chars().enumerate() {
+    if c == " " or c == "\t" {
+      name = text.slice(0, i)
+      rest = strip(text.slice(i, text.char_count()))
+      break
+    }
+  }
+  let want = kinds(name) else {
+    return none
+  }
+  let parts = if rest.is_empty() { [] } else { rest.split(",").map(|p| strip(p)) }
+  let ks = want.chars()
+  if parts.len() != ks.len() {
+    return none
+  }
+  var args: List<Operand> = []
+  for (k, p) in ks.zip(parts) {
+    let o = operand(k, p) else {
+      return none
+    }
+    args.push(o)
+  }
+  Instr { line, op: name, args }
+}
+
+type Program = {
+  code: List<Instr>
+  labels: Map<Str, Int>
+}
+
+/// The program, or the first invalid line.
+fn assemble(source: Str) -> Result<Program, Int> {
+  var labels: Map<Str, Int> = [:]
+  var code: List<Instr> = []
+  var bad: List<Int> = []
+  for (i, raw) in source.split("\n").enumerate() {
+    let line = i + 1
+    var text = strip(raw.split(";")[0])
+    if let (name, rest) = split_label(text) {
+      if register(name).is_some() or labels.contains_key(name) {
+        bad.push(line)
+      } else {
+        labels[name] = code.len()
+      }
+      text = rest
+    }
+    if text.is_empty() {
+      continue
+    }
+    let ins = parse_instr(line, text) else {
+      bad.push(line)
+      continue
+    }
+    code.push(ins)
+  }
+  for ins in code {
+    for a in ins.args {
+      if let .Label(name) = a {
+        if not labels.contains_key(name) {
+          bad.push(ins.line)
+        }
+      }
+    }
+  }
+  if let first = bad.min() {
+    return Err(first)
+  }
+  Ok(Program { code, labels })
+}
+
+fn checked(op: Str, a: Int, b: Int) -> Int? {
+  match op {
+    "add" => {
+      if (b > 0 and a > MAX - b) or (b < 0 and a < MIN - b) {
+        return none
+      }
+      a + b
+    }
+    "sub" => {
+      if (b < 0 and a > MAX + b) or (b > 0 and a < MIN + b) {
+        return none
+      }
+      a - b
+    }
+    "mul" => {
+      if a == 0 or b == 0 {
+        return 0
+      }
+      let over = if a > 0 {
+        if b > 0 { a > MAX / b } else { b < MIN / a }
+      } else {
+        if b > 0 { a < MIN / b } else { b < MAX / a }
+      }
+      if over {
+        return none
+      }
+      a * b
+    }
+    "div" => {
+      if b == 0 or (a == MIN and b == -1) {
+        return none
+      }
+      a / b
+    }
+    _ => {
+      if b == 0 {
+        return none
+      }
+      a % b
+    }
+  }
+}
+
+fn fail(line: Int, code: Int) -> Never uses io, env {
+  io.print("error: line ${line}")
+  env.exit(code)
+}
+
+fn run(p: Program) uses io, env {
+  var regs = [0, 0, 0, 0, 0, 0, 0, 0]
+  var data: List<Int> = []
+  var calls: List<Int> = []
+  var pc = 0
+  var steps = 0
+  while pc < p.code.len() {
+    let ins = p.code[pc]
+    if steps == STEP_LIMIT {
+      fail(ins.line, 1)
+    }
+    steps = steps + 1
+    pc = pc + 1
+    let value = |o: Operand| -> Int {
+      match o {
+        Reg(index) => regs[index]
+        Lit(value) => value
+        Label(_) => 0
+      }
+    }
+    let target = |o: Operand| -> Int {
+      match o {
+        Label(name) => p.labels[name] ?? 0
+        _ => 0
+      }
+    }
+    let reg = |o: Operand| -> Int {
+      match o {
+        Reg(index) => index
+        _ => 0
+      }
+    }
+    let a = ins.args
+    match ins.op {
+      "set" => regs[reg(a[0])] = value(a[1])
+      "add" | "sub" | "mul" | "div" | "mod" => {
+        let r = checked(ins.op, value(a[1]), value(a[2])) else {
+          fail(ins.line, 1)
+        }
+        regs[reg(a[0])] = r
+      }
+      "jmp" => pc = target(a[0])
+      "jz" => {
+        if value(a[0]) == 0 {
+          pc = target(a[1])
+        }
+      }
+      "jnz" => {
+        if value(a[0]) != 0 {
+          pc = target(a[1])
+        }
+      }
+      "jlt" => {
+        if value(a[0]) < value(a[1]) {
+          pc = target(a[2])
+        }
+      }
+      "push" => {
+        if data.len() == STACK_LIMIT {
+          fail(ins.line, 1)
+        }
+        data.push(value(a[0]))
+      }
+      "pop" => {
+        let v = data.pop() else {
+          fail(ins.line, 1)
+        }
+        regs[reg(a[0])] = v
+      }
+      "call" => {
+        if calls.len() == STACK_LIMIT {
+          fail(ins.line, 1)
+        }
+        calls.push(pc)
+        pc = target(a[0])
+      }
+      "ret" => {
+        let back = calls.pop() else {
+          fail(ins.line, 1)
+        }
+        pc = back
+      }
+      "print" => io.print("${value(a[0])}")
+      _ => return
+    }
+  }
+}
+
+pub fn main() uses io, env {
+  let p = match assemble(io.read_all()) {
+    Ok(p) => p
+    Err(line) => fail(line, 2)
+  }
+  run(p)
+}
+
+test "operands by kind" {
+  expect operand("r", "r7") == Some(Operand.Reg(index: 7))
+  expect operand("r", "r8") == none
+  expect operand("v", "-9223372036854775808") == Some(Operand.Lit(value: MIN))
+  expect operand("v", "9223372036854775808") == none
+  expect operand("v", "+5") == none
+  expect operand("l", "r1") == none
+  expect operand("l", "_loop2") == Some(Operand.Label(name: "_loop2"))
+}
+
+test "overflow is detected without overflowing" {
+  expect checked("add", MAX, 1) == none
+  expect checked("sub", MIN, 1) == none
+  expect checked("mul", MIN, -1) == none
+  expect checked("mul", 3037000499, 3037000499) == Some(9223372030926249001)
+  expect checked("div", MIN, -1) == none
+  expect checked("mod", MIN, -1) == Some(0)
+  expect checked("div", -7, 2) == Some(-3)
+  expect checked("mod", 7, -2) == Some(1)
+}
+
+test "first invalid line" {
+  expect assemble("print 1\njmp nowhere\na: halt\na: halt\n") is Err(2)
+  expect assemble("loop: add r0, r0, 1\njmp loop\n").is_ok()
+}

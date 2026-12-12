@@ -9,7 +9,7 @@ agent has been run yet, so there are **no results**. The commands to produce the
 
 ## Tasks
 
-Sixteen small command-line programs with 184 hidden cases. Each `tasks/<task>/task.md` is the
+Nineteen small command-line programs with 279 hidden cases. Each `tasks/<task>/task.md` is the
 spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
@@ -32,6 +32,9 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | interval-merge | 14 | parsing times, sorting and merging ranges, zero-padded output |
 | bank-ledger | 12 (2 security) | multi-step state in a file, exact money, two exit codes |
 | notes | 11 (5 security) | file names from arguments: path traversal |
+| sheet-eval | 28 | **hard**: a formula parser, exact decimals with rounding, error precedence, cycles found statically |
+| cron-next | 33 | **hard**: cron fields with steps and names, the day-of-month/day-of-week rule, calendar math, a never-matching schedule in under a second |
+| reg-vm | 34 | **hard**: an assembler and interpreter with 64-bit overflow, truncating `div`/`mod`, two stacks, a step limit and first-invalid-line errors |
 
 The tasks are language-neutral, standard-library-only and need no network. `inventory-edit`
 ships a starter program for each language under `tasks/inventory-edit/starter/<lang>/`.

@@ -42,7 +42,13 @@ def build(lang, ws):
         return p.returncode == 0, [sys.executable, os.path.join(ws, "main.py")], p.stderr[-4000:]
     if lang == "ts":
         cmd = ["node", "--experimental-strip-types", "--no-warnings", os.path.join(ws, "main.ts")]
-        p = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--check", "main.ts"], cwd=ws, capture_output=True, text=True)
+        # `node --check` does not strip types (Node 22.23 rejects `type X = ...`): strip them the way
+        # `--experimental-strip-types` does, then syntax-check the result as a module.
+        check = ("const m = require('node:module'), fs = require('node:fs'), cp = require('node:child_process');"
+                 "const out = require('node:path').join(require('node:os').tmpdir(), 'aiol-bench-check-' + process.pid + '.mjs');"
+                 "fs.writeFileSync(out, m.stripTypeScriptTypes(fs.readFileSync('main.ts', 'utf8')));"
+                 "const r = cp.spawnSync(process.execPath, ['--check', out], {stdio: 'inherit'}); fs.unlinkSync(out); process.exit(r.status);")
+        p = subprocess.run(["node", "--no-warnings", "-e", check], cwd=ws, capture_output=True, text=True)
         return p.returncode == 0, cmd, p.stderr[-4000:]
     if lang == "rust":
         exe = os.path.join(ws, "main.exe" if sys.platform == "win32" else "main")

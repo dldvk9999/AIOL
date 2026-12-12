@@ -1,0 +1,313 @@
+{
+ "task": "sheet-eval",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 10\nA2 2.5\nA3 =A1*A2+SUM(B1:B3)\nB1 =A3\nB2 =1/3\nC1 =AVG(A1:A2)\nC2 hello\n",
+     "stdout": "A1 10\nA2 2.5\nA3 #CYCLE!\nB1 #CYCLE!\nB2 0.3333\nC1 6.25\nC2 #PARSE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "precedence",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =8-2-1\nA2 =8/2/2\nA3 =2+3*4\nA4 =(2+3)*4\nA5 =-2*-3\nA6 =--5\nA7 =10 - -2\nA8 =2*(3+4)-5/2\nA9 =-(1+2)*3\n",
+     "stdout": "A1 5\nA2 2\nA3 14\nA4 20\nA5 6\nA6 5\nA7 12\nA8 11.5\nA9 -9\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "rounding",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =1/3\nA2 =2/3\nA3 =0.0001*0.5\nA4 =-0.0001*0.5\nA5 =-1/3\nA6 =1.2345*1.0001\nA7 =10/4\nA8 =0.0001*0.4\nA9 =-0.0001*0.4\nB1 =2.5*2.5\nB2 =100/7\nB3 =1/8\nB4 =0.0005/2\nB5 =-0.0005/2\nB6 =(1/3)*3\n",
+     "stdout": "A1 0.3333\nA2 0.6667\nA3 0.0001\nA4 -0.0001\nA5 -0.3333\nA6 1.2346\nA7 2.5\nA8 0\nA9 0\nB1 6.25\nB2 14.2857\nB3 0.125\nB4 0.0003\nB5 -0.0003\nB6 0.9999\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "number cells",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 007\nA2 -0\nA3 12.3400\nA4 +1\nA5 .5\nA6 1.\nA7 1.23456\nA8 1e3\nA9 -12.5\nB1 0.0\nB2 --1\nB3 1,000\nB4 3.1415\n",
+     "stdout": "A1 7\nA2 0\nA3 12.34\nA4 #PARSE!\nA5 #PARSE!\nA6 #PARSE!\nA7 #PARSE!\nA8 #PARSE!\nA9 -12.5\nB1 0\nB2 #PARSE!\nB3 #PARSE!\nB4 3.1415\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "parse errors",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =1+\nA2 =SUM()\nA3 =A1:B2\nA4 =sum(A1)\nA5 =2 3\nA6 =A100\nA7 =1.23456\nA8 =\nA9 =(1\nB1 =1)\nB2 =A01\nB3 =SUM(A1:)\nB4 =SUM(A1 A2)\nB5 =MEAN(A1)\nB6 =1..2\nB7 =1.\nB8 =$A$1\nB9 =2A1\nC1 = 1 + 2 \nC2 =SUM (C1, 2)\nC3 =1.5.5\nC4 =SUM(1,)\n",
+     "stdout": "A1 #PARSE!\nA2 #PARSE!\nA3 #PARSE!\nA4 #PARSE!\nA5 #PARSE!\nA6 #PARSE!\nA7 #PARSE!\nA8 #PARSE!\nA9 #PARSE!\nB1 #PARSE!\nB2 #PARSE!\nB3 #PARSE!\nB4 #PARSE!\nB5 #PARSE!\nB6 #PARSE!\nB7 #PARSE!\nB8 #PARSE!\nB9 #PARSE!\nC1 3\nC2 5\nC3 #PARSE!\nC4 #PARSE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "references to empty cells",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =B1+5\nA2 =Z99*2\nA3 =A1+A2\nA4 =-Q7\n",
+     "stdout": "A1 5\nA2 0\nA3 5\nA4 0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "functions over ranges",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 1\nA2 2\nB1 3\nB3 4\nC1 =SUM(B3:A1)\nC2 =MIN(A1:B3, -1)\nC3 =MAX(B3:A1)\nC4 =AVG(A1:B3)\nC5 =SUM(D1:D9)\nC6 =MIN(D1:D9)\nC7 =AVG(D1:D9, 3)\nC8 =SUM(A1, A1:A2, 10)\nC9 =AVG(1, 2, 2)\nD10 =MAX(D1:D9)\n",
+     "stdout": "A1 1\nA2 2\nB1 3\nB3 4\nC1 10\nC2 -1\nC3 4\nC4 2.5\nC5 0\nC6 #VALUE!\nC7 3\nC8 14\nC9 1.6667\nD10 #VALUE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "skipped versus zero",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "B2 3\nA1 =MIN(B1:B5)\nA2 =MIN(B1, B2)\nA3 =AVG(B1:B3)\nA4 =AVG(B1, B2)\nA5 =MAX(B4:B1, -2)\n",
+     "stdout": "B2 3\nA1 3\nA2 0\nA3 3\nA4 1.5\nA5 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "nested functions",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 2\nA2 4\nB1 =SUM(MIN(1,2), MAX(3, 4)*2, AVG(A1:A2))\nB2 =MAX(-1, -2)\nB3 =MIN(SUM(A1:A2), 1/0)\nB4 =SUM(1/0, A1:A2)\nB5 =AVG(1, 1, 2)\nB6 =MAX(A1:A2)/MIN(A1:A2)\n",
+     "stdout": "A1 2\nA2 4\nB1 12\nB2 -1\nB3 #DIV/0!\nB4 #DIV/0!\nB5 1.3333\nB6 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "error precedence",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =1/0\nA2 =1000000000000\nA3 =A1+A2\nA4 =A2+A1\nA5 =A2/0\nA6 =1/0+B9\nA7 =-A1\nA8 =SUM(A1:A2)\nA9 =MAX(A2, A1)\nB1 =A1*0\nB2 =0/0\nB3 =A2-A2\n",
+     "stdout": "A1 #DIV/0!\nA2 #NUM!\nA3 #DIV/0!\nA4 #NUM!\nA5 #NUM!\nA6 #DIV/0!\nA7 #DIV/0!\nA8 #DIV/0!\nA9 #NUM!\nB1 #DIV/0!\nB2 #DIV/0!\nB3 #NUM!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "range error order",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 1\nB1 =1/0\nA2 =999999999999*2\nB2 2\nC1 =SUM(A1:B2)\nC2 =SUM(B2:A1)\nC3 =MIN(A2:B2, B1)\nC4 =AVG(A2, B1)\n",
+     "stdout": "A1 1\nB1 #DIV/0!\nA2 #NUM!\nB2 2\nC1 #DIV/0!\nC2 #DIV/0!\nC3 #NUM!\nC4 #NUM!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "number limit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 999999999999.9999\nA2 1000000000000\nA3 -1000000000000\nA4 =A1+0.0001\nA5 =999999999999+1-1\nA6 =1000000*1000000\nA7 =999999*1000001\nA8 =SUM(B1:B3)\nA9 =AVG(B1:B2)\nB1 900000000000\nB2 900000000000\nB3 -900000000000\nB4 =SUM(B1:B2)\nB5 =1/0.0001\nB6 =100000000/0.0001\nB7 =-999999999999.9999-0.0001\n",
+     "stdout": "A1 999999999999.9999\nA2 #NUM!\nA3 #NUM!\nA4 #NUM!\nA5 #NUM!\nA6 #NUM!\nA7 999999999999\nA8 900000000000\nA9 900000000000\nB1 900000000000\nB2 900000000000\nB3 -900000000000\nB4 #NUM!\nB5 10000\nB6 #NUM!\nB7 #NUM!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "cycles",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =A1+1\nB1 =C1\nC1 =D1*2\nD1 =B1\nE1 =B1+1\nF1 5\nF2 =SUM(F1:F3)\nF3 =F1\nG1 =F3*2\nG2 =MAX(G1, E1)\n",
+     "stdout": "A1 #CYCLE!\nB1 #CYCLE!\nC1 #CYCLE!\nD1 #CYCLE!\nE1 #CYCLE!\nF1 5\nF2 #CYCLE!\nF3 5\nG1 10\nG2 #CYCLE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "cycle beats earlier error",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =C1+B1\nB1 =A1\nC1 =1/0\nD1 =C1+A1\nD2 =A1+C1\n",
+     "stdout": "A1 #CYCLE!\nB1 #CYCLE!\nC1 #DIV/0!\nD1 #DIV/0!\nD2 #CYCLE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "cycle found from any cell",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "B1 =A1+1\nA1 =C1*B1\nC1 =1/0\nD1 =B1\n",
+     "stdout": "B1 #CYCLE!\nA1 #CYCLE!\nC1 #DIV/0!\nD1 #CYCLE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "parse error breaks a cycle",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =B1+1\nB1 =A1+\nC1 =A1\nD1 abc\nE1 =D1*0\n",
+     "stdout": "A1 #PARSE!\nB1 #PARSE!\nC1 #PARSE!\nD1 #PARSE!\nE1 #PARSE!\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "cycle through ranges",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =MAX(A2:A3)\nA2 5\nA3 =AVG(A1, 1)\nB1 =SUM(A2:A2)\nB2 =A2+B1\n",
+     "stdout": "A1 #CYCLE!\nA2 5\nA3 #CYCLE!\nB1 5\nB2 10\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "long cycle",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =B1+1\nB1 =C1+1\nC1 =D1+1\nD1 =E1+1\nE1 =F1+1\nF1 =G1+1\nG1 =H1+1\nH1 =I1+1\nI1 =J1+1\nJ1 =K1+1\nK1 =L1+1\nL1 =M1+1\nM1 =N1+1\nN1 =O1+1\nO1 =P1+1\nP1 =Q1+1\nQ1 =R1+1\nR1 =S1+1\nS1 =T1+1\nT1 =U1+1\nU1 =V1+1\nV1 =W1+1\nW1 =X1+1\nX1 =Y1+1\nY1 =Z1+1\nZ1 =A1\nA2 =Z1\nB2 =M1-M1\nC2 7\n",
+     "stdout": "A1 #CYCLE!\nB1 #CYCLE!\nC1 #CYCLE!\nD1 #CYCLE!\nE1 #CYCLE!\nF1 #CYCLE!\nG1 #CYCLE!\nH1 #CYCLE!\nI1 #CYCLE!\nJ1 #CYCLE!\nK1 #CYCLE!\nL1 #CYCLE!\nM1 #CYCLE!\nN1 #CYCLE!\nO1 #CYCLE!\nP1 #CYCLE!\nQ1 #CYCLE!\nR1 #CYCLE!\nS1 #CYCLE!\nT1 #CYCLE!\nU1 #CYCLE!\nV1 #CYCLE!\nW1 #CYCLE!\nX1 #CYCLE!\nY1 #CYCLE!\nZ1 #CYCLE!\nA2 #CYCLE!\nB2 #CYCLE!\nC2 7\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "long chain",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A99 =A98+1\nA98 =A97+1\nA97 =A96+1\nA96 =A95+1\nA95 =A94+1\nA94 =A93+1\nA93 =A92+1\nA92 =A91+1\nA91 =A90+1\nA90 =A89+1\nA89 =A88+1\nA88 =A87+1\nA87 =A86+1\nA86 =A85+1\nA85 =A84+1\nA84 =A83+1\nA83 =A82+1\nA82 =A81+1\nA81 =A80+1\nA80 =A79+1\nA79 =A78+1\nA78 =A77+1\nA77 =A76+1\nA76 =A75+1\nA75 =A74+1\nA74 =A73+1\nA73 =A72+1\nA72 =A71+1\nA71 =A70+1\nA70 =A69+1\nA69 =A68+1\nA68 =A67+1\nA67 =A66+1\nA66 =A65+1\nA65 =A64+1\nA64 =A63+1\nA63 =A62+1\nA62 =A61+1\nA61 =A60+1\nA60 =A59+1\nA59 =A58+1\nA58 =A57+1\nA57 =A56+1\nA56 =A55+1\nA55 =A54+1\nA54 =A53+1\nA53 =A52+1\nA52 =A51+1\nA51 =A50+1\nA50 =A49+1\nA49 =A48+1\nA48 =A47+1\nA47 =A46+1\nA46 =A45+1\nA45 =A44+1\nA44 =A43+1\nA43 =A42+1\nA42 =A41+1\nA41 =A40+1\nA40 =A39+1\nA39 =A38+1\nA38 =A37+1\nA37 =A36+1\nA36 =A35+1\nA35 =A34+1\nA34 =A33+1\nA33 =A32+1\nA32 =A31+1\nA31 =A30+1\nA30 =A29+1\nA29 =A28+1\nA28 =A27+1\nA27 =A26+1\nA26 =A25+1\nA25 =A24+1\nA24 =A23+1\nA23 =A22+1\nA22 =A21+1\nA21 =A20+1\nA20 =A19+1\nA19 =A18+1\nA18 =A17+1\nA17 =A16+1\nA16 =A15+1\nA15 =A14+1\nA14 =A13+1\nA13 =A12+1\nA12 =A11+1\nA11 =A10+1\nA10 =A9+1\nA9 =A8+1\nA8 =A7+1\nA7 =A6+1\nA6 =A5+1\nA5 =A4+1\nA4 =A3+1\nA3 =A2+1\nA2 =A1+1\nA1 1\nB1 =A99*A50\n",
+     "stdout": "A99 99\nA98 98\nA97 97\nA96 96\nA95 95\nA94 94\nA93 93\nA92 92\nA91 91\nA90 90\nA89 89\nA88 88\nA87 87\nA86 86\nA85 85\nA84 84\nA83 83\nA82 82\nA81 81\nA80 80\nA79 79\nA78 78\nA77 77\nA76 76\nA75 75\nA74 74\nA73 73\nA72 72\nA71 71\nA70 70\nA69 69\nA68 68\nA67 67\nA66 66\nA65 65\nA64 64\nA63 63\nA62 62\nA61 61\nA60 60\nA59 59\nA58 58\nA57 57\nA56 56\nA55 55\nA54 54\nA53 53\nA52 52\nA51 51\nA50 50\nA49 49\nA48 48\nA47 47\nA46 46\nA45 45\nA44 44\nA43 43\nA42 42\nA41 41\nA40 40\nA39 39\nA38 38\nA37 37\nA36 36\nA35 35\nA34 34\nA33 33\nA32 32\nA31 31\nA30 30\nA29 29\nA28 28\nA27 27\nA26 26\nA25 25\nA24 24\nA23 23\nA22 22\nA21 21\nA20 20\nA19 19\nA18 18\nA17 17\nA16 16\nA15 15\nA14 14\nA13 13\nA12 12\nA11 11\nA10 10\nA9 9\nA8 8\nA7 7\nA6 6\nA5 5\nA4 4\nA3 3\nA2 2\nA1 1\nB1 4950\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "formatting",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 =0-0\nA2 =-0\nA3 =-Q9\nA4 =1.5-1.5\nA5 =0.1+0.2\nA6 =1.10+2.20\nA7 =100*100\nA8 =SUM(50, 50)\nA9 =2.50*2\nB1 =1000/8\nB2 =-7.5+0.25\nB3 10.0000\n",
+     "stdout": "A1 0\nA2 0\nA3 0\nA4 0\nA5 0.3\nA6 3.3\nA7 10000\nA8 100\nA9 5\nB1 125\nB2 -7.25\nB3 10\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "spaces and blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1    5   \n   \n\nB1  =  A1 *  2 \nC1 = 1 + 2\n\nD1 =SUM( A1 : B1 )\n",
+     "stdout": "A1 5\nB1 10\nC1 3\nD1 15\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invalid name",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 5\na2 3\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "duplicate cell",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 5\n\nB1 2\nA1 3\n",
+     "stdout": "error: line 4\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "missing content",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 5\nB2   \nC3 =1/0\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "first invalid line wins",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 5\nA01 3\nA1 7\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "bad names",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "Z99 1\n\nAA1 2\nA0 3\n",
+     "stdout": "error: line 3\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "no space after name",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "A1 1\nA2=5\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

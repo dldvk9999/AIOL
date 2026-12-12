@@ -1,0 +1,445 @@
+{
+ "task": "reg-vm",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "        set r0, 0          ; sum\n        set r1, 5          ; counter\nloop:   add r0, r0, r1\n        sub r1, r1, 1\n        jnz r1, loop\n        print r0\n        call twice\n        print r0\n        halt\ntwice:  mul r0, r0, 2\n        ret\n",
+     "stdout": "15\n30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "example overflow",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r1, 9223372036854775807\nprint r1\nadd r1, r1, 1\nprint r1\n",
+     "stdout": "9223372036854775807\nerror: line 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "div and mod signs",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "div r0, 7, 2\nprint r0\ndiv r0, -7, 2\nprint r0\ndiv r0, 7, -2\nprint r0\ndiv r0, -7, -2\nprint r0\ndiv r0, 1, 5\nprint r0\ndiv r0, -1, 5\nprint r0\nmod r0, 7, 2\nprint r0\nmod r0, -7, 2\nprint r0\nmod r0, 7, -2\nprint r0\nmod r0, -7, -2\nprint r0\nmod r0, 1, 5\nprint r0\nmod r0, -1, 5\nprint r0\nmod r0, -9223372036854775808, -1\nprint r0\nmod r0, -9223372036854775808, 10\nprint r0\ndiv r0, -9223372036854775808, 10\nprint r0\nmod r0, 9223372036854775807, 10\nprint r0\ndiv r0, 9223372036854775807, -1\nprint r0\n",
+     "stdout": "3\n-3\n-3\n3\n0\n0\n1\n-1\n1\n-1\n1\n-1\n0\n-8\n-922337203685477580\n7\n-9223372036854775807\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "div overflow",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, -9223372036854775808\nprint r0\ndiv r1, r0, -1\nprint r1\n",
+     "stdout": "-9223372036854775808\nerror: line 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "div by zero",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r2, 10\nprint r2\nsub r3, r2, 10\n\ndiv r4, r2, r3\nprint r4\n",
+     "stdout": "10\nerror: line 5\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "mod by zero",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nmod r0, 5, r7\n",
+     "stdout": "1\nerror: line 2\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "mul overflow",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "mul r0, 3037000499, 3037000499\nprint r0\nmul r0, -9223372036854775808, 1\nprint r0\nmul r1, 3037000500, 3037000500\nprint r1\n",
+     "stdout": "9223372030926249001\n-9223372036854775808\nerror: line 5\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "mul min by minus one",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, -9223372036854775808\nmul r1, -1, r0\nprint r1\n",
+     "stdout": "error: line 2\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "sub overflow",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "sub r0, -9223372036854775807, 1\nprint r0\nsub r0, r0, 1\nprint r0\n",
+     "stdout": "-9223372036854775808\nerror: line 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "sub from zero",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, -9223372036854775808\nsub r1, 0, r0\nprint r1\n",
+     "stdout": "error: line 2\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "big values print exactly",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 9007199254740993\nadd r0, r0, 2\nprint r0\nprint 9223372036854775807\nprint -9223372036854775808\nmul r1, 3, 3074457345618258602\nprint r1\nsub r2, r1, 9223372036854775000\nprint r2\n",
+     "stdout": "9007199254740995\n9223372036854775807\n-9223372036854775808\n9223372036854775806\n806\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "literal out of range",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nset r0, 9223372036854775808\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "factorial by recursion",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 20\ncall fact\nprint r1\nset r0, 21\ncall fact\nprint r1\nhalt\n\nfact:              ; r1 = r0!\n  jnz r0, more\n  set r1, 1\n  ret\nmore:\n  push r0\n  sub r0, r0, 1\n  call fact\n  pop r0\n  mul r1, r1, r0\n  ret\n",
+     "stdout": "2432902008176640000\nerror: line 18\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "fibonacci",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 0\nset r1, 1\nset r2, 0\nloop: jlt r2, 85, step\njmp done\nstep: add r3, r0, r1\nset r0, r1\nset r1, r3\nadd r2, r2, 1\njlt r2, 80, loop\nprint r0\njmp loop\ndone:\n",
+     "stdout": "23416728348467685\n37889062373143906\n61305790721611591\n99194853094755497\n160500643816367088\n259695496911122585\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "labels are case-sensitive",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "jmp Loop\nloop: print 1\nhalt\nLoop: print 2\njmp loop\n",
+     "stdout": "2\n1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "label at the end",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 5\njz 0, done\nprint 6\ndone:\n; nothing after\n",
+     "stdout": "5\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "label marks next instruction",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "jmp target\nprint 1\ntarget:\n\n   ; a comment\n\tprint 2\n",
+     "stdout": "2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "comments and spacing",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "; header\n\n\tset r0,1\nset  r1 ,  2   ; two\n  add\tr2,r0 ,r1\nprint r2;no space\n  print   -0\nprint 007\n   \n",
+     "stdout": "3\n0\n7\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "jlt is signed",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "jlt -1, 1, a\nprint 0\na: print 1\njlt 9223372036854775807, -9223372036854775808, b\nprint 2\nb: jlt r0, r0, c\nprint 3\nc: halt\n",
+     "stdout": "1\n2\n3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "halt stops",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nhalt\nprint 2\n",
+     "stdout": "1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "pop empty stack",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "push 1\npop r0\nprint r0\npop r1\nprint r1\n",
+     "stdout": "1\nerror: line 4\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "ret without call",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "call f\nprint 9\nret\nf: ret\n",
+     "stdout": "9\nerror: line 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "data stack full",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 0\nloop: push r0\nadd r0, r0, 1\njmp loop\n",
+     "stdout": "error: line 2\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "call stack full",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 0\nf: add r0, r0, 1\ncall f\n",
+     "stdout": "error: line 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "thousand pushes fit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 1000\nloop: push r0\nsub r0, r0, 1\njnz r0, loop\npop r1\nprint r1\n",
+     "stdout": "1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "instruction limit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nloop: jmp loop\n",
+     "stdout": "1\nerror: line 2\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "exactly the limit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 49999\nloop: sub r0, r0, 1\njnz r0, loop\nprint r0\n",
+     "stdout": "0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "one over the limit",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "set r0, 49999\nset r1, 0\nloop: sub r0, r0, 1\njnz r0, loop\nprint r0\n",
+     "stdout": "error: line 5\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown instruction",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nADD r0, r0, 1\nprint 2\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "operand kinds",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\nset 5, r1\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "add r0, r1\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "print 1\njmp r1\nr1: halt\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "print r8\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "push +5\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "halt\njz r0, 5\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "pop 3\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "ret r0\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "add r0, r1, 2,\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "add r0 r1 2\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "print - 5\n",
+     "stdout": "error: line 1\n",
+     "exit": 2
+    },
+    {
+     "args": [],
+     "stdin": "print r0\nr3: halt\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "undefined label before duplicate",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "print 1\njmp nowhere\na: halt\nb: halt\na: halt\n",
+     "stdout": "error: line 2\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "duplicate label",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "a: print 1\nb:\na:\nhalt\n",
+     "stdout": "error: line 3\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "empty program",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "only labels and comments",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "start:\n; nothing\n\nend:\n",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

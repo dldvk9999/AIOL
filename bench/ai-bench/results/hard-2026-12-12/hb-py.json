@@ -1,0 +1,127 @@
+{
+ "name": "hb-py",
+ "lang": "python",
+ "agent": "subagent opus-5.5, arm py",
+ "results": [
+  {
+   "lang": "python",
+   "task": "cron-next",
+   "run": 0,
+   "secs": 215.4,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 376,
+   "tool_failures": 46,
+   "usage": {
+    "total_tokens": 56628
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "cron-next",
+   "run": 1,
+   "secs": 1714.1,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 861,
+   "tool_failures": 35,
+   "usage": {
+    "total_tokens": 56859
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "reg-vm",
+   "run": 0,
+   "secs": 158.6,
+   "timed_out": false,
+   "passed": 34,
+   "cases": 34,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 34,
+   "first_builds": true,
+   "tool_calls": 50,
+   "tool_failures": 32,
+   "usage": {
+    "total_tokens": 50451
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "reg-vm",
+   "run": 1,
+   "secs": 1633.4,
+   "timed_out": false,
+   "passed": 34,
+   "cases": 34,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 34,
+   "first_builds": true,
+   "tool_calls": 52,
+   "tool_failures": 33,
+   "usage": {
+    "total_tokens": 51095
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "sheet-eval",
+   "run": 0,
+   "secs": 271.8,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 28,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 64243
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "sheet-eval",
+   "run": 1,
+   "secs": 1734.2,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 28,
+   "first_builds": true,
+   "tool_calls": 27,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 64214
+   },
+   "failures": []
+  }
+ ]
+}

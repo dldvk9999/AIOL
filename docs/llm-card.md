@@ -29,7 +29,7 @@ Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `B
 ## Files and modules
 - File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
 - Entry point: `src/main.aiol` with `pub fn main()`.
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits can say so: `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }`, and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` always adds a newline.
+- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`), and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` always adds a newline.
 ```aiol
 use std.http                  // then http.get(...), http.Error
 use std.fs.{RelPath}          // types by name

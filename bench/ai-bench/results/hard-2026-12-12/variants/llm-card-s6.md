@@ -1,0 +1,246 @@
+# AIOL LLM Card (edition 2026, draft)
+
+> 이 문서는 **AI 에이전트의 컨텍스트에 그대로 넣기 위한** 언어 요약 카드다. LLM의 정확도가 가장 높은 영어로 작성한다.
+> `aiol new`가 생성하는 `AGENTS.md`와 `aiol spec`에는 이 컴파일러가 구현한 부분만 들어간다: `planned:begin`~`planned:end` 구간은 빠진다.
+> 카드는 매 작업마다 통째로 읽히는 고정 비용이다. 고치기 전에 [06-token-budget.md](06-token-budget.md)의 규칙과 체크리스트를 따른다.
+
+---
+
+You are writing **AIOL**, a statically typed language that compiles one codebase to Windows, Linux, Web, Android and iOS.
+Write it as you would write Rust. This card lists every difference that matters; the std list below is all of std.
+
+## Rust → AIOL
+| Rust | AIOL |
+|---|---|
+| `i64` `f64` `bool` `String`/`&str` | `Int` (64-bit, overflow panics) `Float` `Bool` `Str` (UTF-8); exact money: `Decimal` (`9.99d`) |
+| `Vec<T>` `HashMap` `HashSet` | `List<T>` `[1, 2]`, `Map<K, V>` `["a": 1]` `[:]` (insertion ordered), `Set<T>` `Set.from(xs)` |
+| `Option<T>` `Some(x)` `None` | `T?`, a plain value or `Some(x)`, `none`; `opt ?? default`, `opt?.field` |
+| `let mut x` | `var x` (locals only; no global mutable state) |
+| shadowing | none: a local name is used once per function and differs from the file's functions, constants and modules (`let total = total(xs)` is an error) |
+| `struct P { x: i64 }` | `type P = { x: Int }` (fields on their own lines, or comma-separated; `nick: Str? = none` is a default); `P { x: 1 }`, `P { x }`, `P { ...p, x: 2 }` |
+| `enum E { A(i64), B }` | `enum E { A(n: Int) B }`, one variant per line, fields named; `E.A(n: 1)`, or `.A(n: 1)` where the type is known; pattern `A(n)` |
+| `impl P { fn f(&self) fn g(&mut self) fn new() -> Self }` | `impl P { fn f(self) fn g(mut self) fn new() -> P }`; `P.new()`; call `g` on a `var` |
+| `&` `&mut` `Box` lifetimes traits macros | none (values, no references); generics: `fn f<T: Ord>(xs: List<T>)`, called `f(xs)` or `f<Int>(xs)` |
+| `&&` `\|\|` `!` | `and` `or` `not` |
+| `;` | none: one statement per line |
+| `println!("{x}")` `format!` | `io.print("${x}")` (adds `\n`), `io.eprint`; any value interpolates with `"${expr}"`; `{` `}` alone are text |
+| `x as f64` `n.to_string()` | `x.to_float()` `n.to_str()`; no implicit conversions (only `T` → `T?`) |
+| `s.len()` | `s.byte_len()` or `s.char_count()`; `slice` and `index_of` count characters; `chars()` gives one-character `Str`s (no `char`) |
+| `xs.iter().map(f).collect()` | `xs.map(f)` (List methods are eager; no iterators) |
+| `(0..n).rev()` | ranges `0..n`, `0..=n` only in `for`; `xs.reversed()`, `xs.slice(a, b)` |
+| `s.parse::<i64>()` | `Int.parse(s)` → `Result<Int, ParseError>` |
+| `.unwrap()` `.expect()` | none: `?`, `match`, `if let`, `let x = opt else { return ... }`, `.unwrap_or(d)`, `.unwrap_or_else(\|e\| ...)` |
+| `std::process::exit(2)` | `env.exit(2)` (returns `Never`; output so far is flushed) |
+| `#[test] fn t() { assert_eq!(a, b) }` | `test "name" { expect a == b }` in the same file, run by `aiol test` |
+| bit operators | none |
+
+Same as Rust: `if` and `match` are expressions and the last expression is the result; `loop`, `while`, `while let`, `for (i, x) in xs.enumerate()`, `break`, `continue`, `return`, `+=`; tuples `(a, b)` and `t.0`; closures `|x| x + 1`; `?` on `Result`; match guards `x if x > 0 =>`. Int `/` truncates toward zero and `%` has the sign of the left side.
+
+## Rules Rust does not have
+1. `pub fn` declares parameter types, return type and effects: `pub fn load(p: Str) -> Result<Str, fs.Error> uses fs`. Effects: `io fs net time rand env storage`, capped by `aiol.toml` `[capabilities] allow`. Private functions may infer return type and effects.
+2. Entry point: `pub fn main() uses io, env` in `src/main.aiol`. It may return `Result<(), E>`: `Err(e)` prints `error: <e>` (as `"${e}"` shows it) and exits 1. `env.args()[0]` is the program.
+3. `use std.io`, then `io.print(...)`: functions are always called through their module, and only types are imported by name (`use std.fs.{RelPath}`). `src/model.aiol` is module `app.model`.
+4. Naming is enforced: `PascalCase` types and variants, `snake_case` functions and locals, `SCREAMING_SNAKE_CASE` constants (`const MAX: Int = 10`).
+5. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
+6. Errors: `Result<T, A | B>` takes an error union and `?` widens into it; otherwise `.map_err(|_| MyError.Bad(s))?`. `f()?.g()` is optional chaining, so write `(f()?).g()`.
+7. `let ... else` takes a plain name: `let n = opt else { ... }`, `let Some(n) = opt else`, `let Ok(v) = res else` (same as `res.ok()`). A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
+8. Closures cannot change captured `var`s: use a `for` loop.
+9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
+10. Decimal: `+ - *` are exact, `/` keeps 20 places, `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
+11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
+
+Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
+
+## Security types
+- `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values.
+- `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
+  `RelPath.parse("${name}.txt")?` (in the current directory) or `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`; `.` is not a `RelPath`. A `RelPath` reads as a `Str`.
+- Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
+
+## Standard library
+<!-- std:begin (generated from std/*.aiol by `aiol spec std`; `AIOL_BLESS=1 cargo test` updates it) -->
+```
+Signatures are short where Rust's would be the same; `-> T?` and `-> Result` are always shown.
+Int       Int.parse(s) -> Result<Int, ParseError> · to_float to_str to_decimal abs min(o) max(o) clamp(lo, hi) pow(e)
+Float     Float.parse(s) -> Result<Float, ParseError> · to_int to_str abs min max floor ceil round sqrt is_nan
+          to_fixed(digits) -> Str
+Decimal   Decimal.parse(s) -> Result<Decimal, ParseError> · round(places) to_fixed(digits) -> Str
+          to_str to_float to_int abs min max
+Str       byte_len char_count is_empty is_ascii_digit is_ascii_letter contains starts_with ends_with
+          strip_prefix(p) strip_suffix(s) -> Str? · index_of(part) -> Int? · trim trim_start trim_end
+          to_upper to_lower replace(from, to) repeat(n) pad_start(width, fill) pad_end(width, fill)
+          split(sep) words lines chars -> List<Str> · code_points -> List<Int> · slice(start, end)
+          Str.from_code_point(n) -> Str?
+List<T>   len is_empty get(i) first last -> T? · contains index_of(x) -> Int? · join(sep) -> Str · sum · max min -> T?
+          mut push(x) · mut pop -> T? · mut insert(i, x) · mut remove_at(i) -> T · mut clear · mut sort
+          map filter find -> T? any all count fold(init, f) flat_map sorted sorted_by(key) reversed
+          slice(start, end) take(n) skip(n) enumerate -> List<(Int, T)> zip(other) -> List<(T, U)>
+Map<K, V> len is_empty get(k) -> V? contains_key keys values entries -> List<(K, V)>
+          mut insert(k, v) · mut remove(k)
+Set<T>    Set.from(xs) len is_empty contains to_list · mut insert(x) · mut remove(x)
+T?        is_some is_none map and_then ok_or(err) -> Result<T, E>
+Result    is_ok is_err ok -> T? err -> E? map map_err and_then unwrap_or(default) unwrap_or_else(f)
+types     ParseError, ValidationError and json.DecodeError are `{ message: Str }`
+use std.io  (uses io)     io.print(s) io.eprint(s) io.read_line() -> Str? io.read_all() -> Str
+use std.env (uses env)    env.args() -> List<Str> env.get(name) -> Str? env.exit(code) -> Never
+use std.fs  (uses fs)     fs.read_text(p) -> Result<Str, Error> · fs.write_text(p, text) -> Result<(), Error>
+                          fs.exists(p) fs.is_dir(p) -> Bool · fs.list_dir(p) -> Result<List<Str>, Error>
+                          fs.create_dir(p) fs.remove(p) -> Result<(), Error>
+                          enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
+                          fs.RelPath: a checked `Str`: `RelPath.parse(s)`, `dir.join(rest)` -> `Result<RelPath, ValidationError>`
+use std.json              json.decode<T>(text) -> Result<T, DecodeError> · json.encode(value) -> Str
+Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · Url · FakeNet
+Behavior (from the doc comments):
+  Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
+  Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
+  Decimal.round: Rounded to `places` decimals (0 to 30), halves away from zero: `2.345d.round(2)` is `2.35`.
+  Decimal.to_fixed: Text with exactly `digits` decimals, rounding halves away from zero: `2.5d.to_fixed(2)` is `"2.50"`.
+  Str.is_ascii_digit: True if the string is non-empty and every character is `0`-`9`.
+  Str.split: Pieces between occurrences of `sep`, empty ones kept: `"a,,b"` → `["a", "", "b"]`, `""` → `[""]` (an empty `sep` splits into characters).
+  Str.lines: The lines, without line endings (`\n` or `\r\n`); no empty last line for a trailing newline; `""` → `[]`.
+  Str.words: Split on runs of ASCII whitespace: the words, never empty (`" a b "` → `["a", "b"]`).
+  Str.trim: Without leading and trailing ASCII whitespace (space, `\t`, `\n`, `\r`, `\v`, `\f`).
+  Str.chars: The characters (code points) as one-character strings.
+  List.sorted_by: A copy sorted by `key(element)`, ascending (stable). Tuple keys sort by each part in turn: `ps.sorted_by(|p| (-p.score, p.name))` is highest score first, then by name.
+  io.read_line: Read one line from standard input (without `\n` or `\r\n`); `none` at end of input.
+  fs.write_text: Create or overwrite a file with exactly `text` (no newline is added).
+  io.read_all: All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
+  env.args: Command-line arguments; index 0 is the program itself, so the first user argument is `args.get(1)`.
+  env.exit: End the program now with exit status `code` (0 means success); never returns, so it can end a `let ... else` block. Output printed so far is flushed.
+`mut` = changes the receiver (call it on a `var`). This is all of std: `aiol query <Type.method>` adds only the doc comment, `aiol std search "<need>"` finds a function by what it does.
+```
+<!-- std:end -->
+JSON: `json.decode` needs no derive. Unknown keys are ignored; a missing or `null` key is `none` for `T?`, else an error; `Int` takes only integer literals.
+Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
+Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. A name pattern unwraps only at the top (`if let x = opt`, `match opt { none => 0, x => x }`); inside a variant or tuple it binds the whole `T?`. In strings write `"${opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
+
+## A complete program
+```aiol check
+use std.io
+use std.env
+use std.fs
+
+type WordCount = {
+  word: Str
+  count: Int
+}
+
+/// The `limit` most frequent words, most frequent first.
+fn top_words(text: Str, limit: Int) -> List<WordCount> {
+  var counts: Map<Str, Int> = [:]
+  for line in text.lines() {
+    for raw in line.split(" ") {
+      let word = raw.trim().to_lower()
+      if word.is_empty() {
+        continue
+      }
+      counts[word] = (counts.get(word) ?? 0) + 1
+    }
+  }
+  counts.entries()
+    .map(|e| WordCount { word: e.0, count: e.1 })
+    .sorted_by(|w| -w.count)
+    .take(limit)
+}
+
+/// Usage: wordcount <file> [limit]
+pub fn main() -> Result<(), fs.Error> uses io, env, fs {
+  let args = env.args()
+  let path = args.get(1) ?? "notes.txt"
+  let limit = Int.parse(args.get(2) ?? "3").unwrap_or(3)
+  let text = fs.read_text(path)?
+  for wc in top_words(text, limit) {
+    io.print("${wc.word}: ${wc.count}")
+  }
+  Ok(())
+}
+
+test "most frequent first" {
+  let top = top_words("b a b\nc B a", 2)
+  expect top == [WordCount { word: "b", count: 3 }, WordCount { word: "a", count: 2 }]
+}
+
+test "never more than limit" for (text: Str, limit: Int) {
+  expect top_words(text, limit.clamp(0, 5)).len() <= 5
+}
+```
+
+## Toolchain
+```
+aiol check                    # errors and warnings with fixes (`--json` for programs)
+aiol fix                      # apply the auto-applicable fixes
+aiol run [-- args]            # build for this machine and run (the first `--` is not passed on)
+aiol test [--filter F]        # run the `test` blocks
+aiol build --target <t>       # into dist/<t>/ (to run many inputs fast)
+aiol explain E3001
+aiol std search "parse csv"   # find std APIs that the list above does not show
+aiol query <symbol>           # signature, effects, doc, location
+aiol context <symbol>         # source, uses, callers and tests of one symbol (also refs, callers, edit)
+```
+
+<!-- planned:begin -->
+## Planned (not in the compiler yet)
+
+### Concurrency
+```aiol
+scope {
+  let a = spawn fetch_user(id)
+  let b = spawn fetch_posts(id)
+  Ok(Page { user: a.join()?, posts: b.join()? })
+}                                       // leaving scope cancels unfinished tasks
+
+pub actor Counter {
+  var n: Int = 0
+  pub fn inc(mut self) { self.n += 1 }
+}
+```
+
+### UI
+```aiol
+pub view Counter(start: Int = 0) {
+  state count = start
+  state draft = ""
+  state items: List<Item> = []
+  let doubled = count * 2               // derived, recomputed automatically
+
+  Column(gap: 8, padding: 16) {
+    Text("${count} / ${doubled}", style: .title)
+    Button("+1", on_click: || count += 1)
+    for item in items key item.name { Text(item.name) } // `key` is required
+    TextField(bind draft, placeholder: "Type...")       // two-way binding
+  }
+}
+
+pub view Profile(id: Int) uses net {
+  state user: Result<User, LoadError>? = none
+  task(id) { user = fetch_user(id) }    // runs on mount and when `id` changes
+  match user {
+    none => Spinner()
+    Ok(u) => Text(u.name)
+    Err(e) => Text("Failed: ${e}", color: .danger)
+  }
+}
+```
+- Styling is typed props + theme tokens (`.primary`, `.danger`, `.title`). No CSS.
+- Icon-only `Button` requires `label:`; `Image` requires `alt:`.
+- A GUI app's entry point is `pub view Main()`.
+- Routing: `Router(start: Route.Home) |route| { match route { ... } }` with `pub enum Route`.
+
+### Platform code (rarely needed)
+```aiol
+@target(web)
+fn open_link(url: Url) uses ui { browser.open(url) }
+@target(windows, linux, android, ios)
+fn open_link(url: Url) uses proc { system.open(url) }
+```
+
+### Other
+```aiol
+pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
+  requires lo <= hi
+  ensures |r| r >= lo and r <= hi
+{ ... }
+```
+- Security types: `sql"...${id}"`, `Secret<T>`, `Html`; `aiol audit`.
+- `aiol ui tree <view>`: a text dump of the laid-out UI.
+<!-- planned:end -->

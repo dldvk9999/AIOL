@@ -1,0 +1,415 @@
+use std.io
+use std.env
+
+const LIMIT: Decimal = 1000000000000
+const COLUMNS: Str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+enum Token {
+  Num(value: Decimal)
+  Cell(name: Str)
+  Func(name: Str)
+  Sym(text: Str)
+}
+
+enum Expr {
+  Num(value: Decimal)
+  Cell(name: Str)
+  Neg(inner: Expr)
+  Bin(op: Str, left: Expr, right: Expr)
+  Func(name: Str, args: List<Arg>)
+}
+
+enum Arg {
+  Range(from: Str, to: Str)
+  One(expr: Expr)
+}
+
+enum Value {
+  Num(value: Decimal)
+  Error(name: Str)
+}
+
+fn is_cell(s: Str) -> Bool {
+  let n = s.char_count()
+  if n < 2 or n > 3 or not COLUMNS.contains(s.slice(0, 1)) {
+    return false
+  }
+  let digits = s.slice(1, n)
+  digits.is_ascii_digit() and not digits.starts_with("0")
+}
+
+/// `7`, `12.3456`: digits, then optionally `.` and one to four digits (no sign).
+fn is_unsigned_number(s: Str) -> Bool {
+  let parts = s.split(".")
+  if parts.len() > 2 or not parts[0].is_ascii_digit() {
+    return false
+  }
+  parts.len() == 1 or (parts[1].is_ascii_digit() and parts[1].char_count() <= 4)
+}
+
+fn tokenize(text: Str) -> List<Token>? {
+  let cs = text.chars()
+  var out: List<Token> = []
+  var i = 0
+  while i < cs.len() {
+    let c = cs[i]
+    if c == " " {
+      i = i + 1
+    } else if "+-*/(),:".contains(c) {
+      out.push(.Sym(text: c))
+      i = i + 1
+    } else if c.is_ascii_digit() {
+      var j = i
+      while j < cs.len() and (cs[j].is_ascii_digit() or cs[j] == ".") {
+        j = j + 1
+      }
+      let s = text.slice(i, j)
+      if not is_unsigned_number(s) {
+        return none
+      }
+      out.push(.Num(value: Decimal.parse(s).ok()?))
+      i = j
+    } else if COLUMNS.contains(c) {
+      var j = i
+      while j < cs.len() and (COLUMNS.contains(cs[j]) or cs[j].is_ascii_digit()) {
+        j = j + 1
+      }
+      let s = text.slice(i, j)
+      if is_cell(s) {
+        out.push(.Cell(name: s))
+      } else if ["SUM", "MIN", "MAX", "AVG"].contains(s) {
+        out.push(.Func(name: s))
+      } else {
+        return none
+      }
+      i = j
+    } else {
+      return none
+    }
+  }
+  out
+}
+
+type Parser = {
+  toks: List<Token>
+  pos: Int
+}
+
+impl Parser {
+  fn peek_sym(self) -> Str {
+    match self.toks.get(self.pos) {
+      Some(Sym(text)) => text
+      _ => ""
+    }
+  }
+
+  fn next(mut self) -> Token? {
+    let t = self.toks.get(self.pos)
+    self.pos = self.pos + 1
+    t
+  }
+
+  fn eat(mut self, sym: Str) -> ()? {
+    if self.peek_sym() != sym {
+      return none
+    }
+    self.pos = self.pos + 1
+    ()
+  }
+
+  fn expr(mut self) -> Expr? {
+    var node = self.term()?
+    while self.peek_sym() == "+" or self.peek_sym() == "-" {
+      let op = self.peek_sym()
+      self.pos = self.pos + 1
+      node = .Bin(op: op, left: node, right: self.term()?)
+    }
+    node
+  }
+
+  fn term(mut self) -> Expr? {
+    var node = self.factor()?
+    while self.peek_sym() == "*" or self.peek_sym() == "/" {
+      let op = self.peek_sym()
+      self.pos = self.pos + 1
+      node = .Bin(op: op, left: node, right: self.factor()?)
+    }
+    node
+  }
+
+  fn factor(mut self) -> Expr? {
+    let t = self.next()?
+    match t {
+      Num(value) => Expr.Num(value: value)
+      Cell(name) => Expr.Cell(name: name)
+      Sym(text) => {
+        if text == "-" {
+          return Expr.Neg(inner: self.factor()?)
+        }
+        if text != "(" {
+          return none
+        }
+        let e = self.expr()?
+        self.eat(")")?
+        e
+      }
+      Func(name) => {
+        self.eat("(")?
+        var args = [self.arg()?]
+        while self.peek_sym() == "," {
+          self.pos = self.pos + 1
+          args.push(self.arg()?)
+        }
+        self.eat(")")?
+        Expr.Func(name: name, args: args)
+      }
+    }
+  }
+
+  fn arg(mut self) -> Arg? {
+    if let Some(Cell(from)) = self.toks.get(self.pos) {
+      if let Some(Sym(colon)) = self.toks.get(self.pos + 1) {
+        if colon == ":" {
+          self.pos = self.pos + 2
+          return match self.next() {
+            Some(Cell(to)) => Arg.Range(from: from, to: to)
+            _ => none
+          }
+        }
+      }
+    }
+    Arg.One(expr: self.expr()?)
+  }
+}
+
+fn parse_formula(text: Str) -> Expr? {
+  var p = Parser { toks: tokenize(text)?, pos: 0 }
+  let e = p.expr()?
+  if p.pos != p.toks.len() {
+    return none
+  }
+  e
+}
+
+fn col(name: Str) -> Int {
+  COLUMNS.index_of(name.slice(0, 1)) ?? 0
+}
+
+fn row(name: Str) -> Int {
+  Int.parse(name.slice(1, name.char_count())).unwrap_or(0)
+}
+
+/// The defined cells of a range, row by row.
+fn range_cells(from: Str, to: Str, defined: Map<Str, Str>) -> List<Str> {
+  var out: List<Str> = []
+  for r in row(from).min(row(to))..=row(from).max(row(to)) {
+    for c in col(from).min(col(to))..=col(from).max(col(to)) {
+      let name = "${COLUMNS.slice(c, c + 1)}${r}"
+      if defined.contains_key(name) {
+        out.push(name)
+      }
+    }
+  }
+  out
+}
+
+fn refs(e: Expr, defined: Map<Str, Str>) -> List<Str> {
+  match e {
+    Num(_) => []
+    Cell(name) => if defined.contains_key(name) { [name] } else { [] }
+    Neg(inner) => refs(inner, defined)
+    Bin(_, left, right) => refs(left, defined) + refs(right, defined)
+    Func(_, args) => args.flat_map(|a| match a {
+      Range(from, to) => range_cells(from, to, defined)
+      One(expr) => refs(expr, defined)
+    })
+  }
+}
+
+fn checked(v: Decimal) -> Value {
+  if v.abs() >= LIMIT { .Error(name: "#NUM!") } else { .Num(value: v) }
+}
+
+type Sheet = {
+  defined: Map<Str, Str>
+  trees: Map<Str, Expr?>
+  cyclic: Set<Str>
+}
+
+fn value_of(name: Str, s: Sheet, mut memo: Map<Str, Value>) -> Value {
+  if not s.defined.contains_key(name) {
+    return .Num(value: 0d)
+  }
+  if let v = memo.get(name) {
+    return v
+  }
+  let v = if s.cyclic.contains(name) {
+    Value.Error(name: "#CYCLE!")
+  } else if let tree = s.trees[name] ?? none {
+    eval(tree, s, mut memo)
+  } else {
+    Value.Error(name: "#PARSE!")
+  }
+  memo[name] = v
+  v
+}
+
+fn eval(e: Expr, s: Sheet, mut memo: Map<Str, Value>) -> Value {
+  match e {
+    Num(value) => checked(value)
+    Cell(name) => value_of(name, s, mut memo)
+    Neg(inner) => match eval(inner, s, mut memo) {
+      Num(value) => Value.Num(value: -value)
+      err => err
+    }
+    Bin(op, left, right) => {
+      let l = eval(left, s, mut memo)
+      let r = eval(right, s, mut memo)
+      let a = match l {
+        Num(value) => value
+        _ => return l
+      }
+      let b = match r {
+        Num(value) => value
+        _ => return r
+      }
+      match op {
+        "+" => checked(a + b)
+        "-" => checked(a - b)
+        "*" => checked((a * b).round(4))
+        _ => if b == 0d { Value.Error(name: "#DIV/0!") } else { checked((a / b).round(4)) }
+      }
+    }
+    Func(name, args) => {
+      var vals: List<Decimal> = []
+      for a in args {
+        var vs: List<Value> = []
+        match a {
+          Range(from, to) => {
+            for c in range_cells(from, to, s.defined) {
+              vs.push(value_of(c, s, mut memo))
+            }
+          }
+          One(expr) => vs.push(eval(expr, s, mut memo))
+        }
+        for v in vs {
+          match v {
+            Num(value) => vals.push(value)
+            err => return err
+          }
+        }
+      }
+      if name == "SUM" {
+        return checked(vals.fold(0d, |acc, x| acc + x))
+      }
+      let low = vals.min() else {
+        return .Error(name: "#VALUE!")
+      }
+      match name {
+        "MIN" => checked(low)
+        "MAX" => checked(vals.max() ?? low)
+        _ => checked((vals.fold(0d, |acc, x| acc + x) / vals.len().to_decimal()).round(4))
+      }
+    }
+  }
+}
+
+/// Can `start` reach itself through references?
+fn in_cycle(start: Str, graph: Map<Str, List<Str>>) -> Bool {
+  var seen: Set<Str> = Set.from([])
+  var todo = graph[start] ?? []
+  while let n = todo.pop() {
+    if n == start {
+      return true
+    }
+    if seen.contains(n) {
+      continue
+    }
+    seen.insert(n)
+    for m in graph[n] ?? [] {
+      todo.push(m)
+    }
+  }
+  false
+}
+
+fn show(v: Value) -> Str {
+  match v {
+    Error(name) => name
+    Num(value) => {
+      var s = value.to_fixed(4)
+      while s.ends_with("0") {
+        s = s.slice(0, s.char_count() - 1)
+      }
+      s = s.strip_suffix(".") ?? s
+      if s == "-0" { "0" } else { s }
+    }
+  }
+}
+
+fn fail_line(n: Int) -> Never uses io, env {
+  io.print("error: line ${n}")
+  env.exit(2)
+}
+
+pub fn main() uses io, env {
+  var order: List<Str> = []
+  var defined: Map<Str, Str> = [:]
+  for (i, line) in io.read_all().split("\n").enumerate() {
+    if line.trim().is_empty() {
+      continue
+    }
+    let space = line.index_of(" ") ?? line.char_count()
+    let name = line.slice(0, space)
+    let content = line.slice(space, line.char_count()).trim()
+    if not is_cell(name) or content.is_empty() or defined.contains_key(name) {
+      fail_line(i + 1)
+    }
+    order.push(name)
+    defined[name] = content
+  }
+  var trees: Map<Str, Expr?> = [:]
+  for name in order {
+    let text = defined[name] ?? ""
+    let num_text = text.strip_prefix("-") ?? text
+    trees[name] = if let f = text.strip_prefix("=") {
+      parse_formula(f)
+    } else if is_unsigned_number(num_text) {
+      Decimal.parse(text).ok().map(|d| Expr.Num(value: d))
+    } else {
+      none
+    }
+  }
+  var graph: Map<Str, List<Str>> = [:]
+  for name in order {
+    graph[name] = match trees[name] ?? none {
+      Some(t) => refs(t, defined)
+      none => []
+    }
+  }
+  let cyclic = Set.from(order.filter(|n| in_cycle(n, graph)))
+  let sheet = Sheet { defined, trees, cyclic }
+  var memo: Map<Str, Value> = [:]
+  for name in order {
+    io.print("${name} ${show(value_of(name, sheet, mut memo))}")
+  }
+}
+
+test "cell names" {
+  expect is_cell("A1") and is_cell("Z99")
+  expect not is_cell("A0") and not is_cell("A01") and not is_cell("A100") and not is_cell("a1")
+}
+
+test "formulas that do not parse" {
+  expect parse_formula("1+").is_none()
+  expect parse_formula("SUM()").is_none()
+  expect parse_formula("A1:B2").is_none()
+  expect parse_formula("1.23456").is_none()
+  expect parse_formula(" SUM (A1:B2, 3) ").is_some()
+}
+
+test "numbers print without trailing zeros" {
+  expect show(.Num(value: 10000d)) == "10000"
+  expect show(.Num(value: -0.00004d.round(4))) == "0"
+  expect show(.Num(value: 2.50d)) == "2.5"
+}

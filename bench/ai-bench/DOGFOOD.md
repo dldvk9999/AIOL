@@ -130,6 +130,28 @@ Python as the floor) looked at where the extra goes. The rules that came out of 
 | 61 | `http`, `time`, `rand`, `storage`, `Url` and `FakeNet` were used in none of 36 programs but took about 150 tokens of every card | the card lists them in one "Also in std" line and `aiol spec std <name>` prints one module or type (`aiol_query::ON_DEMAND`) |
 | 62 | `RelPath.parse(".")` as the base for a file in the current directory is `Err` (`.` is not a part a `RelPath` allows); two `notes` runs failed 6 hidden cases on the first attempt | the card shows `RelPath.parse("${name}.txt")?` for the current directory and says `.` is not a `RelPath` |
 
+## Round 7: three hard tasks
+
+`sheet-eval`, `cron-next` and `reg-vm` were added so that correctness could differ between
+languages. Their Python and AIOL references were written independently and agree on all 95 hidden
+cases. Then 36 runs (Python, TypeScript, Rust and three AIOL cards, 2 runs of each task) solved
+every case: the agents wrote their own reference implementations and fuzzed against them. The hard
+tasks split tokens and time, not correctness (results in `results/hard-2026-12-12`). Rows 63 to 70
+are open.
+
+| # | friction | fix |
+|---|---|---|
+| 63 | A method named `expect` (a keyword): E0015, and then every later method of the `impl` failed with "`self` must be the first parameter" (reference, 1 run) | open: keep parsing the method under its name |
+| 64 | A user enum with a variant `Err` (`enum Val { Num(n: Decimal)  Err(code: Str) }`): `Err(code)` in a `match` on a `Val` was taken as `Result`'s `Err` (E2022 and E2003), in 2 of 18 AIOL runs | open: resolve variant patterns by the scrutinee's type first |
+| 65 | `let Num(a) = v else` and `let Some(Cell(to)) = x else` (Rust's let-else): "expected `=`, found `(`", with no word that only plain names work (reference) | open: accept refutable patterns, or say so with a `match` fix |
+| 66 | An unknown local `to` got the did-you-mean `io` (a module) as an auto-applicable fix (reference) | open |
+| 67 | `-9223372036854775808` does not lex (E0003); reg-vm runs wrote `-9223372036854775807 - 1` | open |
+| 68 | Changing a list inside a `mut` record or parameter copies the whole list: two `sheet-eval` runs took 35 to 41 s on the largest sheet until they moved the list into a local | open: copy on write, or say it in the card |
+| 69 | `Decimal` `/` keeps 20 places, so `(a / b).round(4)` is not exact for every divisor; three runs wrote an exact correction | open: a division that rounds to given places |
+| 70 | Rust habits with no fix: `let mut x` ("`mut` is a keyword"), `x as f64` (a parse error), `Vec`, `i64`, `String`, `Option` (unknown type) | open: fixes to `var`, `.to_float()`, `List`, `Int`, `Str`, `T?` |
+| 71 | The card's helper `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }` does not compile: `;` does not separate statements | the card describes the helper in words |
+| 72 | Harness: `node --check` on Node 22.23 does not strip types, so a TypeScript file with `type X = ...` counted as not building | `run.py` strips types with `module.stripTypeScriptTypes` and checks the result |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type
