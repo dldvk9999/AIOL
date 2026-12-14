@@ -108,7 +108,8 @@ fn every_aiol_block_parses() {
             failures.push(format!("block at llm-card.md:{line}: {} {} (snippet line {at}: `{}`)", d.code, d.message, text.trim()));
         }
     }
-    assert!(n >= 10, "expected the card's code blocks, found {n}");
+    // The Rust → AIOL table carries most examples inline now, so few fenced blocks remain.
+    assert!(n >= 4, "expected the card's code blocks, found {n}");
     assert!(failures.is_empty(), "card code does not parse:\n{}", failures.join("\n"));
 }
 
@@ -173,7 +174,7 @@ fn agent_card() -> String {
 /// Every agent reads the whole card on every task, so it is a fixed cost per task
 /// (docs/06-token-budget.md). Raise the budget only for a line that a measured friction
 /// earned, and say so in DOGFOOD.md.
-const CARD_BUDGET_TOKENS: usize = 6200;
+const CARD_BUDGET_TOKENS: usize = 5000;
 
 #[test]
 fn card_fits_the_token_budget() {

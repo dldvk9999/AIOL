@@ -151,6 +151,7 @@ are open.
 | 70 | Rust habits with no fix: `let mut x` ("`mut` is a keyword"), `x as f64` (a parse error), `Vec`, `i64`, `String`, `Option` (unknown type) | open: fixes to `var`, `.to_float()`, `List`, `Int`, `Str`, `T?` |
 | 71 | The card's helper `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }` does not compile: `;` does not separate statements | the card describes the helper in words |
 | 72 | Harness: `node --check` on Node 22.23 does not strip types, so a TypeScript file with `type X = ...` counted as not building | `run.py` strips types with `module.stripTypeScriptTypes` and checks the result |
+| 73 | Card A/B on the three hard tasks (same session, 6 runs per card, all solved): the card's complete program had two `test` blocks and the `aiol new` template one, and runs wrote and ran tests before the program worked. Without them (D2) tokens fell 5%, first builds went from 3/6 to 5/6. A card written as differences from Rust with a short-signature std (stage 6, 5.97k to 4.38k tokens) fell 7%, first builds 5/6, failing calls per run 1.8 to 0.7 | both adopted: tests out of the card's example and the templates; the card is a Rust → AIOL table plus rules Rust does not have; the std section is generated in the short form (T10) |
 
 ## What the compiler caught in the references
 

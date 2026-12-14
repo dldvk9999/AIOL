@@ -1193,6 +1193,76 @@ fn short_sig(sig: &str, owner: Option<&str>) -> String {
     }
 }
 
+/// The card's form of a signature (docs/06-token-budget.md, T10): parameter names only, no
+/// `()` on a method without arguments, no type parameters on methods, and no return type when
+/// it is `Bool`, `Int`, `()` or the receiver's own type. `T?`, `Result` and other types stay.
+/// `split(sep) -> List<Str>`, `mut pop -> T?`, `Int.parse(text) -> Result<Int, ParseError>`.
+fn card_sig(sig: &str, owner: Option<&str>) -> String {
+    let s = one_line(sig);
+    let s = s.split(" uses ").next().unwrap_or("").split(" requires ").next().unwrap_or("");
+    let s = s.trim_start_matches("pub ").trim_start_matches("fn ");
+    let Some(open) = s.find('(') else { return s.to_string() };
+    let mut depth = 0;
+    let mut close = s.len();
+    let mut params = Vec::new();
+    let mut start = open + 1;
+    for (i, c) in s.char_indices().skip(open) {
+        match c {
+            '(' | '<' | '[' | '{' => depth += 1,
+            ')' | '>' | ']' | '}' if !(c == '>' && s[..i].ends_with('-')) => {
+                depth -= 1;
+                if depth == 0 {
+                    params.push(&s[start..i]);
+                    close = i;
+                    break;
+                }
+            }
+            ',' if depth == 1 => {
+                params.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let (name, generics) = match s[..open].find('<') {
+        Some(g) => (&s[..g], &s[g..open]),
+        None => (&s[..open], ""),
+    };
+    let ret = s[close + 1..].trim().strip_prefix("->").map(str::trim).unwrap_or("()");
+    let mutates = params.first().is_some_and(|p| p.trim() == "mut self");
+    let is_method = params.first().is_some_and(|p| matches!(p.trim(), "self" | "mut self"));
+    let names: Vec<&str> = params
+        .iter()
+        .skip(is_method as usize)
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .map(|p| p.split(':').next().unwrap_or(p).trim())
+        .collect();
+    let own = match owner {
+        Some("List") => "List<T>",
+        Some("Map") => "Map<K, V>",
+        Some("Set") => "Set<T>",
+        Some("T?") => "T?",
+        Some("Result") => "Result<T, E>",
+        Some(o) => o,
+        None => "",
+    };
+    let mut out = String::new();
+    if mutates {
+        out.push_str("mut ");
+    }
+    match (owner, is_method) {
+        (Some(o), false) => out.push_str(&format!("{o}.{name}{generics}({})", names.join(", "))),
+        (None, _) => out.push_str(&format!("{name}{generics}({})", names.join(", "))),
+        _ if names.is_empty() => out.push_str(name),
+        _ => out.push_str(&format!("{name}({})", names.join(", "))),
+    }
+    if !matches!(ret, "Bool" | "Int" | "()") && ret != own {
+        out.push_str(&format!(" -> {ret}"));
+    }
+    out
+}
+
 /// Which part of the standard library [`std_reference`] shows.
 #[derive(Clone, Copy, PartialEq)]
 pub enum StdView<'a> {
@@ -1217,6 +1287,9 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         StdView::Only(n) => name == n || name.strip_prefix("std.") == Some(n),
     };
     let mut out = String::new();
+    if view == StdView::Card {
+        out.push_str("Short signatures: parameter names only, no `()` on a method without arguments, and no return type when it is `Bool`, `Int`, `()` or the receiver's own type.\n");
+    }
     fn emit(out: &mut String, head: &str, items: Vec<String>) {
         let width = 100;
         let pad = " ".repeat(head.len() + 1);
@@ -1254,7 +1327,11 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
     let head_w = owners.iter().map(|o| o.len()).max().unwrap_or(4).max(8) + 1;
     for o in owners.iter().filter(|o| shows(o)) {
         let shown = if o == "Opt" { "T?" } else { o.as_str() };
-        let items: Vec<String> = core.iter().filter(|s| s.kind == "method" && owner_of(s) == *o).map(|s| short_sig(&s.signature, Some(shown))).collect();
+        let items: Vec<String> = core
+            .iter()
+            .filter(|s| s.kind == "method" && owner_of(s) == *o)
+            .map(|s| if view == StdView::Card { card_sig(&s.signature, Some(shown)) } else { short_sig(&s.signature, Some(shown)) })
+            .collect();
         emit(&mut out, &format!("{:<head_w$}", format!("{shown}:")), items);
     }
     let types: Vec<String> = core.iter().filter(|s| matches!(s.kind, "type" | "enum") && !s.signature.contains("Opaque")).map(|s| compact_decl(&s.signature)).collect();
@@ -1280,7 +1357,8 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         }
         let effects: BTreeSet<&str> = syms.iter().flat_map(|s| s.effects.iter().map(String::as_str)).collect();
         let short = m.trim_start_matches("std.");
-        let mut items: Vec<String> = syms.iter().filter(|s| s.kind == "fn").map(|s| format!("{short}.{}", short_sig(&s.signature, None).split(" uses ").next().unwrap_or(""))).collect();
+        let sig = |s: &Symbol, owner: Option<&str>| if view == StdView::Card { card_sig(&s.signature, owner) } else { short_sig(&s.signature, owner) };
+        let mut items: Vec<String> = syms.iter().filter(|s| s.kind == "fn").map(|s| format!("{short}.{}", sig(s, None).split(" uses ").next().unwrap_or(""))).collect();
         items.extend(syms.iter().filter(|s| matches!(s.kind, "type" | "enum")).map(|s| {
             let d = compact_decl(&s.signature);
             // A long validation rule costs tokens; its doc comment and `aiol query` explain it.
@@ -1292,7 +1370,7 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         }));
         items.extend(syms.iter().filter(|s| s.kind == "method").map(|s| {
             let owner = s.path.rsplit('.').nth(1).unwrap_or("");
-            format!("{owner}.{}", short_sig(&s.signature, Some(owner)))
+            format!("{owner}.{}", sig(s, Some(owner)))
         }));
         let head = if effects.is_empty() { format!("use {m}") } else { format!("use {m}  (uses {})", effects.into_iter().collect::<Vec<_>>().join(", ")) };
         out.push_str(&head);

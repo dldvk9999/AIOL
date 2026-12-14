@@ -7,152 +7,49 @@
 ---
 
 You are writing **AIOL**, a statically typed language that compiles one codebase to Windows, Linux, Web, Android and iOS.
-Syntax is a blend of Rust / Swift / Kotlin / TypeScript. When unsure, the Rust- or Swift-like form is usually right.
+Write it as you would write Rust. This card lists every difference that matters; the std list below is all of std.
 
-## Golden rules
-1. Public (`pub`) functions MUST declare parameter types, return type, and effects (`uses ...`). Private ones may infer return type and effects.
-2. No null: use `T?`, `none`, `??`, `?.`, `if let`, `let ... else`.
-3. No exceptions: fallible functions return `Result<T, E>`; propagate with `?`. Ignoring a `Result` is an error.
-4. No inheritance, macros, reflection, implicit conversions, function overloading, global mutable variables, wildcard imports.
-5. No shadowing: a local name is unique in its function and must not reuse a function, constant or module name of the file (`let total = total(xs)` is an error).
-6. Logical operators are words: `and`, `or`, `not`. No `&&`, `||`, `!`.
-7. No semicolons. Blocks use braces. Indentation is not significant.
-   Strings interpolate `"${x}"` (as in Kotlin or JS), never `"{x}"`: braces alone are text.
-8. Naming is enforced: `PascalCase` types/enums/variants, `snake_case` functions/variables/fields, `SCREAMING_SNAKE_CASE` constants.
-9. Call functions through their module: `http.get(...)`, `weather.fetch(...)`. Only types may be imported by name.
-10. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
-11. Build URLs with `url"...${q}"` (it percent-encodes), never by concatenation. Check file names from input with `RelPath` (see Security types).
-12. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
+## Rust → AIOL
+| Rust | AIOL |
+|---|---|
+| `i64` `f64` `bool` `String`/`&str` | `Int` (64-bit, overflow panics) `Float` `Bool` `Str` (UTF-8); exact money: `Decimal` (`9.99d`) |
+| `Vec<T>` `HashMap` `HashSet` | `List<T>` `[1, 2]`, `Map<K, V>` `["a": 1]` `[:]` (insertion ordered), `Set<T>` `Set.from(xs)` |
+| `Option<T>` `Some(x)` `None` | `T?`, a plain value or `Some(x)`, `none`; `opt ?? default`, `opt?.field` |
+| `let mut x` | `var x` (locals only; no global mutable state) |
+| shadowing | none: a local name is used once per function and differs from the file's functions, constants and modules (`let total = total(xs)` is an error) |
+| `struct P { x: i64 }` | `type P = { x: Int }` (fields on their own lines, or comma-separated; `nick: Str? = none` is a default); `P { x: 1 }`, `P { x }`, `P { ...p, x: 2 }` |
+| `enum E { A(i64), B }` | `enum E { A(n: Int) B }`, one variant per line, fields named; `E.A(n: 1)`, or `.A(n: 1)` where the type is known; pattern `A(n)` |
+| `impl P { fn f(&self) fn g(&mut self) fn new() -> Self }` | `impl P { fn f(self) fn g(mut self) fn new() -> P }`; `P.new()`; call `g` on a `var` |
+| `&` `&mut` `Box` lifetimes traits macros | none (values, no references); generics: `fn f<T: Ord>(xs: List<T>)`, called `f(xs)` or `f<Int>(xs)` |
+| `&&` `\|\|` `!` | `and` `or` `not` |
+| `;` | none: one statement per line |
+| `println!("{x}")` `format!` | `io.print("${x}")` (adds `\n`), `io.eprint`; any value interpolates with `"${expr}"`; `{` `}` alone are text |
+| `x as f64` `n.to_string()` | `x.to_float()` `n.to_str()`; no implicit conversions (only `T` → `T?`) |
+| `s.len()` | `s.byte_len()` or `s.char_count()`; `slice` and `index_of` count characters; `chars()` gives one-character `Str`s (no `char`) |
+| `xs.iter().map(f).collect()` | `xs.map(f)` (List methods are eager; no iterators) |
+| `(0..n).rev()` | ranges `0..n`, `0..=n` only in `for`; `xs.reversed()`, `xs.slice(a, b)` |
+| `s.parse::<i64>()` | `Int.parse(s)` → `Result<Int, ParseError>` |
+| `.unwrap()` `.expect()` | none: `?`, `match`, `if let`, `let x = opt else { return ... }`, `.unwrap_or(d)`, `.unwrap_or_else(\|e\| ...)` |
+| `std::process::exit(2)` | `env.exit(2)` (returns `Never`; output so far is flushed) |
+| `#[test] fn t() { assert_eq!(a, b) }` | `test "name" { expect a == b }` in the same file, run by `aiol test` |
+| bit operators | none |
+
+Same as Rust: `if` and `match` are expressions and the last expression is the result; `loop`, `while`, `while let`, `for (i, x) in xs.enumerate()`, `break`, `continue`, `return`, `+=`; tuples `(a, b)` and `t.0`; closures `|x| x + 1`; `?` on `Result`; match guards `x if x > 0 =>`. Int `/` truncates toward zero and `%` has the sign of the left side.
+
+## Rules Rust does not have
+1. `pub fn` declares parameter types, return type and effects: `pub fn load(p: Str) -> Result<Str, fs.Error> uses fs`. Effects: `io fs net time rand env storage`, capped by `aiol.toml` `[capabilities] allow`. Private functions may infer return type and effects.
+2. Entry point: `pub fn main() uses io, env` in `src/main.aiol`. It may return `Result<(), E>`: `Err(e)` prints `error: <e>` (as `"${e}"` shows it) and exits 1. `env.args()[0]` is the program.
+3. `use std.io`, then `io.print(...)`: functions are always called through their module, and only types are imported by name (`use std.fs.{RelPath}`). `src/model.aiol` is module `app.model`.
+4. Naming is enforced: `PascalCase` types and variants, `snake_case` functions and locals, `SCREAMING_SNAKE_CASE` constants (`const MAX: Int = 10`).
+5. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
+6. Errors: `Result<T, A | B>` takes an error union and `?` widens into it; otherwise `.map_err(|_| MyError.Bad(s))?`. `f()?.g()` is optional chaining, so write `(f()?).g()`.
+7. `let ... else` takes a plain name: `let n = opt else { ... }`, `let Some(n) = opt else`, `let Ok(v) = res else` (same as `res.ok()`). A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
+8. Closures cannot change captured `var`s: use a `for` loop.
+9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
+10. Decimal: `+ - *` are exact, `/` keeps 20 places, `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
+11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
 Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
-
-## Files and modules
-- File path = module path: `src/model.aiol` is module `app.model` (`app` = current package root, like Rust's `crate`). Std is `std.*`, dependencies use their package name. No `module` declaration.
-- Entry point: `src/main.aiol` with `pub fn main()`.
-- `main` may return `Result<(), E>`: an `Err(e)` prints `error: <e>` to stderr (`<e>` as `"${e}"` shows it: `BadCount(text: "x")` for an enum) and exits with status 1. For your own message, `io.eprint` it and `env.exit(1)`. `env.exit(code)` ends the program anywhere (it never returns). A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`), and then ends a `let ... else` block. `env.args()[0]` is the program; `io.print` always adds a newline.
-```aiol
-use std.http                  // then http.get(...), http.Error
-use std.fs.{RelPath}          // types by name
-use app.model.{Filter, Todo}
-```
-
-## Basics
-```aiol
-let a = 1                    // immutable
-var b = 2                    // mutable (locals only)
-const MAX: Int = 10          // module-level constant
-// Int (64-bit, overflow panics), Float, Decimal (money: 9.99d), Bool, Str (UTF-8), ()
-// Int `/` truncates toward zero, `%` has the sign of the left side: -7 / 2 == -3, -7 % 2 == -1
-// Str has no len(): use byte_len() or char_count(); slice and find count characters
-"Hello ${name}"               // interpolation is ${expr}; { and } are plain text: "{a: 1}"
-// escapes \n \t \r \0 \\ \" \$ \u{1F600}; "\${x}" is the text ${x}
-r"C:\raw\${x}"              // raw: no escapes, no interpolation
-r"""{"a": 1}"""             // triple quotes may contain `"` and newlines (common indent removed)
-[1, 2, 3]                    // List<Int>
-["a": 1]                     // Map<Str, Int> (insertion ordered); `[:]` is an empty map
-0..10                        // range without 10; `0..=10` includes it
-x.to_float()                 // explicit conversion; T -> T? is the only implicit lift
-price * 2 + 0.5d             // Decimal: exact, any size (+ - * never round or overflow); Int literals fit, Float does not
-                             // `/` keeps 20 places; d.round(2), d.to_fixed(2); halves round away from zero
-```
-
-## Types
-```aiol
-pub type User = {
-  id: Int
-  name: Str
-  nick: Str? = none          // default value
-}
-let u = User { id: 1, name: "kim" }
-let v = User { ...u, name: "lee" }
-let w = User { id, name }             // shorthand for `id: id, name: name`
-
-pub enum Shape {
-  Circle(radius: Float)
-  Rect(w: Float, h: Float)
-  Empty
-}
-let s: Shape = .Circle(radius: 1.0)   // leading dot when type is known
-
-pub type Email = Str where self.contains("@")   // validated: Email.parse(s) -> Result<Email, ValidationError>
-
-@derive(Ord)                  // Eq, Hash, Show and JSON are automatic when possible
-pub type Item = { name: Str, price: Decimal }
-```
-
-## Functions, methods, closures
-```aiol
-pub fn area(s: Shape) -> Float {
-  match s {                   // match must be exhaustive
-    Circle(radius) => PI * radius * radius
-    Rect(w, h) => w * h
-    Empty => 0.0
-  }                           // last expression is the result
-}
-
-impl User {
-  pub fn label(self) -> Str { "${self.name}#${self.id}" }
-  pub fn rename(mut self, name: Str) { self.name = name }   // receiver must be `var`
-}
-
-fn shuffle(mut deck: List<Card>) uses rand { ... }
-shuffle(mut deck)            // `mut` repeated at call site
-
-let doubled = xs.map(|x| x * 2).filter(|x| x > 10)
-let add = |a: Int, b: Int| -> Int { a + b }
-
-pub fn largest<T: Ord>(xs: List<T>) -> T? { ... }
-let m: Map<Str, Int> = [:]   // a literal or type takes its type from the variable; a generic fn also takes `f<T>(...)`
-```
-
-## Errors
-```aiol
-pub fn load(path: RelPath) -> Result<Config, fs.Error | json.DecodeError> uses fs {
-  let text = fs.read_text(path)?        // member of the error union: auto-widened
-  Ok(json.decode(text)?)
-}
-let port = Int.parse(s).map_err(|_| ConfigError.BadPort(s))?   // otherwise convert explicitly
-let len = (fs.read_text(path)?).char_count()   // `x?.f()` would be optional chaining
-let n = maybe_num else { return Err(.Missing) }   // `let Some(n) = maybe_num else` works too; `let Ok(v) = res else` = `let v = res.ok() else`
-let people = json.decode<List<Person>>(text)?       // or `let people: List<Person> = json.decode(text)?`
-let text = fs.read_text(path).unwrap_or_else(|e| fail("${e}"))   // `fail` is a `-> Never` helper
-let v = match parse(s) {
-  Ok(v) => v
-  Err(e) => return Err(.Bad(e))       // return / break / continue work as match arms
-}
-panic("bug")                          // programmer bugs only; also assert(cond)
-```
-
-## Effects
-`io fs net serve time rand env proc storage ui device.camera device.location device.notify device.mic ffi`
-```aiol
-pub fn fetch(city: Str) -> Result<Weather, http.Error | json.DecodeError> uses net { ... }
-```
-- No `async`/`await`: the compiler infers suspension from effects.
-- Higher-order functions pass through the effects of their closures.
-- Effects allowed in the app are capped by `aiol.toml` `[capabilities] allow`.
-- Effects unsupported by a build target are compile errors (e.g. `proc` on `web`).
-
-## Tests and contracts
-```aiol
-test "area of empty is zero" {
-  expect area(.Empty) == 0.0           // failures print every sub-expression value
-}
-test "index out of range panics" {
-  expect panics(|| [1, 2][5])          // panics(f): did f panic? (tests only)
-}
-test "reverse twice" for (xs: List<Int>) {   // property-based
-  expect xs.reversed().reversed() == xs
-}
-test "404 becomes NotFound" {
-  with net = FakeNet.respond(404, "") {        // swap an effect implementation
-    expect fetch_user(7) is Err(LoadError.NotFound(7))
-  }
-}
-pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
-  requires lo <= hi
-{ ... }
-```
 
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values.
@@ -163,66 +60,51 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 ## Standard library
 <!-- std:begin (generated from std/*.aiol by `aiol spec std`; `AIOL_BLESS=1 cargo test` updates it) -->
 ```
-Int:      Int.parse(text: Str) -> Result<Int, ParseError> · to_float() -> Float · to_str() -> Str
-          abs() -> Int · min(other: Int) -> Int · max(other: Int) -> Int
-          clamp(lo: Int, hi: Int) -> Int · pow(exp: Int) -> Int · to_decimal() -> Decimal
-Float:    Float.parse(text: Str) -> Result<Float, ParseError> · to_int() -> Int · to_str() -> Str
-          abs() -> Float · min(other: Float) -> Float · max(other: Float) -> Float
-          floor() -> Float · ceil() -> Float · round() -> Float · to_fixed(digits: Int) -> Str
-          sqrt() -> Float · is_nan() -> Bool
-Decimal:  Decimal.parse(text: Str) -> Result<Decimal, ParseError> · round(places: Int) -> Decimal
-          to_fixed(digits: Int) -> Str · to_str() -> Str · to_float() -> Float · to_int() -> Int
-          abs() -> Decimal · min(other: Decimal) -> Decimal · max(other: Decimal) -> Decimal
-Str:      byte_len() -> Int · char_count() -> Int · is_empty() -> Bool · is_ascii_digit() -> Bool
-          is_ascii_letter() -> Bool · contains(part: Str) -> Bool
-          starts_with(prefix: Str) -> Bool · ends_with(suffix: Str) -> Bool
-          strip_prefix(prefix: Str) -> Str? · strip_suffix(suffix: Str) -> Str?
-          index_of(part: Str) -> Int? · trim() -> Str · trim_start() -> Str · trim_end() -> Str
-          to_upper() -> Str · to_lower() -> Str · split(sep: Str) -> List<Str>
-          words() -> List<Str> · lines() -> List<Str> · replace(from: Str, to: Str) -> Str
-          repeat(count: Int) -> Str · pad_start(width: Int, fill: Str) -> Str
-          pad_end(width: Int, fill: Str) -> Str · chars() -> List<Str> · code_points() -> List<Int>
-          Str.from_code_point(code: Int) -> Str? · slice(start: Int, end: Int) -> Str
-List:     len() -> Int · is_empty() -> Bool · get(index: Int) -> T? · first() -> T?
-          last() -> T? · contains(item: T) -> Bool · index_of(item: T) -> Int? · mut push(item: T)
-          mut pop() -> T? · mut insert(index: Int, item: T) · mut remove_at(index: Int) -> T
-          mut clear() · mut sort() · map<U>(f: fn(T) -> U) -> List<U>
-          filter(keep: fn(T) -> Bool) -> List<T> · find(pred: fn(T) -> Bool) -> T?
-          any(pred: fn(T) -> Bool) -> Bool · all(pred: fn(T) -> Bool) -> Bool
-          count(pred: fn(T) -> Bool) -> Int · fold<A>(init: A, f: fn(A, T) -> A) -> A
-          flat_map<U>(f: fn(T) -> List<U>) -> List<U> · sorted() -> List<T>
-          sorted_by<K>(key: fn(T) -> K) -> List<T> · reversed() -> List<T>
-          slice(start: Int, end: Int) -> List<T> · take(count: Int) -> List<T>
-          skip(count: Int) -> List<T> · enumerate() -> List<(Int, T)>
-          zip<U>(other: List<U>) -> List<(T, U)> · join(sep: Str) -> Str · max() -> T?
-          min() -> T? · sum() -> T
-Map:      len() -> Int · is_empty() -> Bool · get(key: K) -> V? · contains_key(key: K) -> Bool
-          mut insert(key: K, value: V) · mut remove(key: K) · keys() -> List<K>
-          values() -> List<V> · entries() -> List<(K, V)>
-Set:      Set.from(items: List<T>) -> Set<T> · len() -> Int · is_empty() -> Bool
-          contains(item: T) -> Bool · mut insert(item: T) · mut remove(item: T)
-          to_list() -> List<T>
-T?:       is_some() -> Bool · is_none() -> Bool · map<U>(f: fn(T) -> U) -> U?
-          and_then<U>(f: fn(T) -> U?) -> U? · ok_or<E>(err: E) -> Result<T, E>
-Result:   is_ok() -> Bool · is_err() -> Bool · ok() -> T? · err() -> E?
-          map<U>(f: fn(T) -> U) -> Result<U, E> · map_err<F>(f: fn(E) -> F) -> Result<T, F>
-          and_then<U>(f: fn(T) -> Result<U, E>) -> Result<U, E> · unwrap_or(default: T) -> T
-          unwrap_or_else(f: fn(E) -> T) -> T
+Short signatures: parameter names only, no `()` on a method without arguments, and no return type when it is `Bool`, `Int`, `()` or the receiver's own type.
+Int:      Int.parse(text) -> Result<Int, ParseError> · to_float -> Float · to_str -> Str · abs
+          min(other) · max(other) · clamp(lo, hi) · pow(exp) · to_decimal -> Decimal
+Float:    Float.parse(text) -> Result<Float, ParseError> · to_int · to_str -> Str · abs
+          min(other) · max(other) · floor · ceil · round · to_fixed(digits) -> Str · sqrt
+          is_nan
+Decimal:  Decimal.parse(text) -> Result<Decimal, ParseError> · round(places)
+          to_fixed(digits) -> Str · to_str -> Str · to_float -> Float · to_int · abs
+          min(other) · max(other)
+Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_letter · contains(part)
+          starts_with(prefix) · ends_with(suffix) · strip_prefix(prefix) -> Str?
+          strip_suffix(suffix) -> Str? · index_of(part) -> Int? · trim · trim_start · trim_end
+          to_upper · to_lower · split(sep) -> List<Str> · words -> List<Str> · lines -> List<Str>
+          replace(from, to) · repeat(count) · pad_start(width, fill) · pad_end(width, fill)
+          chars -> List<Str> · code_points -> List<Int> · Str.from_code_point(code) -> Str?
+          slice(start, end)
+List:     len · is_empty · get(index) -> T? · first -> T? · last -> T? · contains(item)
+          index_of(item) -> Int? · mut push(item) · mut pop -> T? · mut insert(index, item)
+          mut remove_at(index) -> T · mut clear · mut sort · map(f) -> List<U> · filter(keep)
+          find(pred) -> T? · any(pred) · all(pred) · count(pred) · fold(init, f) -> A
+          flat_map(f) -> List<U> · sorted · sorted_by(key) · reversed · slice(start, end)
+          take(count) · skip(count) · enumerate -> List<(Int, T)> · zip(other) -> List<(T, U)>
+          join(sep) -> Str · max -> T? · min -> T? · sum -> T
+Map:      len · is_empty · get(key) -> V? · contains_key(key) · mut insert(key, value)
+          mut remove(key) · keys -> List<K> · values -> List<V> · entries -> List<(K, V)>
+Set:      Set.from(items) · len · is_empty · contains(item) · mut insert(item)
+          mut remove(item) · to_list -> List<T>
+T?:       is_some · is_none · map(f) -> U? · and_then(f) -> U? · ok_or(err) -> Result<T, E>
+Result:   is_ok · is_err · ok -> T? · err -> E? · map(f) -> Result<U, E>
+          map_err(f) -> Result<T, F> · and_then(f) -> Result<U, E> · unwrap_or(default) -> T
+          unwrap_or_else(f) -> T
 types:    type ValidationError = { message: Str } · type ParseError = { message: Str }
 use std.io  (uses io)
-    io.print(text: Str) · io.eprint(text: Str) · io.read_line() -> Str? · io.read_all() -> Str
+    io.print(text) · io.eprint(text) · io.read_line() -> Str? · io.read_all() -> Str
 use std.env  (uses env)
-    env.args() -> List<Str> · env.get(name: Str) -> Str? · env.exit(code: Int) -> Never
+    env.args() -> List<Str> · env.get(name) -> Str? · env.exit(code) -> Never
 use std.fs  (uses fs)
-    fs.read_text(path: Str) -> Result<Str, Error>
-    fs.write_text(path: Str, text: Str) -> Result<(), Error> · fs.exists(path: Str) -> Bool
-    fs.is_dir(path: Str) -> Bool · fs.list_dir(path: Str) -> Result<List<Str>, Error>
-    fs.create_dir(path: Str) -> Result<(), Error> · fs.remove(path: Str) -> Result<(), Error>
+    fs.read_text(path) -> Result<Str, Error> · fs.write_text(path, text) -> Result<(), Error>
+    fs.exists(path) · fs.is_dir(path) · fs.list_dir(path) -> Result<List<Str>, Error>
+    fs.create_dir(path) -> Result<(), Error> · fs.remove(path) -> Result<(), Error>
     enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
     type fs.RelPath = Str where … (`RelPath.parse(s)`)
-    RelPath.join(rest: Str) -> Result<RelPath, ValidationError>
+    RelPath.join(rest) -> Result<RelPath, ValidationError>
 use std.json
-    json.decode<T>(text: Str) -> Result<T, DecodeError> · json.encode<T>(value: T) -> Str
+    json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
 Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · Url · FakeNet
 Behavior (from the doc comments):
@@ -288,15 +170,6 @@ pub fn main() -> Result<(), fs.Error> uses io, env, fs {
     io.print("${wc.word}: ${wc.count}")
   }
   Ok(())
-}
-
-test "most frequent first" {
-  let top = top_words("b a b\nc B a", 2)
-  expect top == [WordCount { word: "b", count: 3 }, WordCount { word: "a", count: 2 }]
-}
-
-test "never more than limit" for (text: Str, limit: Int) {
-  expect top_words(text, limit.clamp(0, 5)).len() <= 5
 }
 ```
 
