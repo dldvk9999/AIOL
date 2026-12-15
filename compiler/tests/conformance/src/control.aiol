@@ -315,3 +315,103 @@ test "explicit type arguments" {
   let n = 3
   expect n < 5 and n > 1
 }
+
+enum Val {
+  Num(n: Int)
+  Err(code: Str)
+}
+
+fn show_val(v: Val) -> Str {
+  match v {
+    Num(n) => "num ${n}"
+    Err(code) => "err ${code}"
+  }
+}
+
+test "a user enum's own Err variant matches before Result's" {
+  expect show_val(Val.Err(code: "x")) == "err x"
+  expect show_val(.Num(n: 2)) == "num 2"
+  let r: Result<Int, Str> = Err("y")
+  let s = match r {
+    Ok(n) => "ok ${n}"
+    Err(e) => "bad ${e}"
+  }
+  expect s == "bad y"
+}
+
+type Cursor = {
+  text: Str
+  pos: Int
+}
+
+impl Cursor {
+  fn expect(mut self, c: Str) -> Bool {
+    if self.text.slice(self.pos, self.pos + 1) == c {
+      self.pos += 1
+      true
+    } else {
+      false
+    }
+  }
+}
+
+test "a method may be named by a keyword" {
+  var c = Cursor { text: "ab", pos: 0 }
+  expect c.expect("a")
+  expect not c.expect("x")
+  expect c.pos == 1
+}
+
+enum Cell {
+  Num(n: Int)
+  Pair(a: Int, b: Int)
+  Maybe(x: Int?)
+  Empty
+}
+
+fn num_or_zero(c: Cell) -> Int {
+  let Num(n) = c else { return 0 }
+  n
+}
+
+fn pair_sum(c: Cell) -> Int {
+  let Cell.Pair(a, b) = c else { return -1 }
+  a + b
+}
+
+fn inner_num(x: Cell?) -> Int {
+  let Some(Num(to)) = x else { return -2 }
+  to
+}
+
+fn maybe_or(c: Cell) -> Int {
+  let Maybe(x) = c else { return -3 }
+  x ?? 100
+}
+
+fn is_empty_cell(c: Cell) -> Bool {
+  let .Empty = c else { return false }
+  true
+}
+
+fn err_text(r: Result<Int, Str>) -> Str {
+  let Err(e) = r else { return "fine" }
+  e
+}
+
+test "let else takes any variant pattern" {
+  expect num_or_zero(.Num(n: 5)) == 5
+  expect num_or_zero(.Empty) == 0
+  expect pair_sum(.Pair(a: 2, b: 3)) == 5
+  expect pair_sum(.Empty) == -1
+  expect inner_num(Cell.Num(n: 9)) == 9
+  expect inner_num(none) == -2
+  expect inner_num(Cell.Empty) == -2
+  expect maybe_or(.Maybe(x: none)) == 100
+  expect maybe_or(.Maybe(x: 4)) == 4
+  expect maybe_or(.Empty) == -3
+  expect is_empty_cell(.Empty)
+  expect not is_empty_cell(.Num(n: 1))
+  expect err_text(Err("bad")) == "bad"
+  expect err_text(Ok(1)) == "fine"
+}

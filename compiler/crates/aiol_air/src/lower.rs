@@ -18,6 +18,9 @@ struct Cx {
     roots: HashSet<VarId>,
     outs: Vec<VarId>,
     has_outs: bool,
+    /// Temporaries holding a value read out of a container (`s.cells` in `s.cells[i]`):
+    /// cleared after their one use, so a later change of that container does not copy it.
+    reads: HashSet<VarId>,
 }
 
 enum Place {
@@ -25,6 +28,40 @@ enum Place {
     Field(Box<Place>, AdtId, u32),
     Tuple(Box<Place>, u32),
     Index(Box<Place>, Operand, bool),
+}
+
+/// A place moved out of its container to be changed (`Lower::take`): the slot holds unit
+/// until `put_back`, so the container does not share the value and changing it copies
+/// nothing on the native backend (`s.cells.push(x)` in a loop is not quadratic).
+enum Taken {
+    Root(VarId),
+    Sub(Box<Taken>, Slot, VarId),
+}
+
+enum Slot {
+    Field(AdtId, u32),
+    Tuple(u32),
+    Index(Operand, bool),
+}
+
+impl Taken {
+    fn var(&self) -> VarId {
+        match self {
+            Taken::Root(v) | Taken::Sub(_, _, v) => *v,
+        }
+    }
+}
+
+/// A place a call changes: taken (`Taken`), or copied and written back whole.
+enum Changed {
+    Taken(Taken),
+    Copied(Place),
+}
+
+/// The receiver of a method call: a value, or (for a `mut self` method) the place it changes.
+enum Recv {
+    Val(Operand),
+    Place(Place),
 }
 
 struct L<'a> {
@@ -369,7 +406,8 @@ impl<'a> L<'a> {
         match pat {
             LetPat::Name(id) => {
                 let v = self.bind_local(id.span, &id.name);
-                self.emit(Stmt::Set(v, Rv::Use(val)));
+                self.emit(Stmt::Set(v, Rv::Use(val.clone())));
+                self.consume(&val);
             }
             LetPat::Wild(_) => {}
             LetPat::Tuple(ps, span) => {
@@ -589,10 +627,13 @@ impl<'a> L<'a> {
                 let bt = self.ty(base);
                 let b = self.expr(base);
                 let i = self.expr(index);
-                match bt {
-                    Ty::Map(..) => self.set_tmp(ty, Rv::MapGet(b, i)),
-                    _ => self.set_tmp(ty, Rv::Index(b, i)),
-                }
+                let r = match bt {
+                    Ty::Map(..) => self.set_tmp(ty, Rv::MapGet(b.clone(), i)),
+                    _ => self.set_tmp(ty, Rv::Index(b.clone(), i)),
+                };
+                self.consume(&b);
+                self.mark_read(&r);
+                r
             }
             ExprKind::Try(inner) => {
                 let it = self.ty(inner);
@@ -783,13 +824,32 @@ impl<'a> L<'a> {
 
     fn field_of(&mut self, e: &Expr, b: Operand) -> Operand {
         let ty = self.ty(e);
-        if let Some((adt, idx)) = self.prog.tables.field_index.get(&e.id) {
-            return self.set_tmp(ty, Rv::Field(b, *adt, *idx));
+        let rv = if let Some((adt, idx)) = self.prog.tables.field_index.get(&e.id) {
+            Rv::Field(b.clone(), *adt, *idx)
+        } else if let Some(i) = self.prog.tables.tuple_index.get(&e.id) {
+            Rv::TupleGet(b.clone(), *i)
+        } else {
+            return Operand::Unit;
+        };
+        let r = self.set_tmp(ty, rv);
+        self.consume(&b);
+        self.mark_read(&r);
+        r
+    }
+
+    fn mark_read(&mut self, o: &Operand) {
+        if let Operand::Var(v) = o {
+            self.cx.reads.insert(*v);
         }
-        if let Some(i) = self.prog.tables.tuple_index.get(&e.id) {
-            return self.set_tmp(ty, Rv::TupleGet(b, *i));
+    }
+
+    /// After the one use of a temporary read out of a container, drop its reference.
+    fn consume(&mut self, o: &Operand) {
+        if let Operand::Var(v) = o {
+            if self.cx.reads.remove(v) {
+                self.clear(*v);
+            }
         }
-        Operand::Unit
     }
 
     /// A name/path resolved by sema to something other than a field.
@@ -983,28 +1043,96 @@ impl<'a> L<'a> {
         }
     }
 
+    /// Move the value at a place out for changing; see `Taken`.
+    fn take(&mut self, p: &Place) -> Taken {
+        let (pp, slot) = match p {
+            Place::Root(v) => return Taken::Root(*v),
+            Place::Field(pp, adt, i) => (pp, Slot::Field(*adt, *i)),
+            Place::Tuple(pp, i) => (pp, Slot::Tuple(*i)),
+            Place::Index(pp, idx, is_map) => (pp, Slot::Index(idx.clone(), *is_map)),
+        };
+        let par = self.take(pp);
+        let pv = par.var();
+        let rv = match &slot {
+            Slot::Field(adt, i) => Rv::Field(Operand::Var(pv), *adt, *i),
+            Slot::Tuple(i) => Rv::TupleGet(Operand::Var(pv), *i),
+            Slot::Index(idx, _) => Rv::Index(Operand::Var(pv), idx.clone()),
+        };
+        let cur = self.set_tmp(Ty::Unit, rv);
+        self.set_slot(pv, &slot, Operand::Unit);
+        let t = self.tmp(Ty::Unit);
+        self.emit(Stmt::Set(t, Rv::Unique(cur)));
+        Taken::Sub(Box::new(par), slot, t)
+    }
+
+    fn set_slot(&mut self, pv: VarId, slot: &Slot, val: Operand) {
+        match slot {
+            Slot::Field(adt, i) => self.emit(Stmt::SetField(pv, *adt, *i, val)),
+            Slot::Tuple(i) => self.emit(Stmt::SetTuple(pv, *i, val)),
+            Slot::Index(idx, is_map) => self.emit(Stmt::SetIndex { var: pv, index: idx.clone(), value: val, is_map: *is_map }),
+        }
+    }
+
+    /// Store `val` where `t` was taken from, and its parents back into theirs.
+    fn put_back(&mut self, t: Taken, val: Operand) {
+        match t {
+            Taken::Root(v) => {
+                if val != Operand::Var(v) {
+                    self.emit(Stmt::Set(v, Rv::Use(val)));
+                }
+            }
+            Taken::Sub(par, slot, var) => {
+                let pv = par.var();
+                self.set_slot(pv, &slot, val);
+                // The slot is the value's only owner again.
+                self.clear(var);
+                self.put_back(*par, Operand::Var(pv));
+            }
+        }
+    }
+
+    /// Drop a temporary's reference.
+    fn clear(&mut self, v: VarId) {
+        self.emit(Stmt::Set(v, Rv::Use(Operand::Unit)));
+    }
+
     fn place_write(&mut self, p: &Place, val: Operand) {
+        let (pp, slot) = match p {
+            Place::Root(v) => return self.emit(Stmt::Set(*v, Rv::Use(val))),
+            Place::Field(pp, adt, i) => (pp, Slot::Field(*adt, *i)),
+            Place::Tuple(pp, i) => (pp, Slot::Tuple(*i)),
+            Place::Index(pp, idx, is_map) => (pp, Slot::Index(idx.clone(), *is_map)),
+        };
+        let par = self.take(pp);
+        self.set_slot(par.var(), &slot, val);
+        let pv = par.var();
+        self.put_back(par, Operand::Var(pv));
+    }
+
+    /// The copying form of `place_write`, for calls that change more than one place: those
+    /// places may overlap (`f(mut s.a.x, mut s.a.y)`), and a taken parent would read as unit.
+    fn place_write_copy(&mut self, p: &Place, val: Operand) {
         match p {
             Place::Root(v) => self.emit(Stmt::Set(*v, Rv::Use(val))),
             Place::Field(pp, adt, i) => {
                 let u = self.place_unique(pp);
                 self.emit(Stmt::SetField(u, *adt, *i, val));
                 if !matches!(**pp, Place::Root(_)) {
-                    self.place_write(pp, Operand::Var(u));
+                    self.place_write_copy(pp, Operand::Var(u));
                 }
             }
             Place::Tuple(pp, i) => {
                 let u = self.place_unique(pp);
                 self.emit(Stmt::SetTuple(u, *i, val));
                 if !matches!(**pp, Place::Root(_)) {
-                    self.place_write(pp, Operand::Var(u));
+                    self.place_write_copy(pp, Operand::Var(u));
                 }
             }
             Place::Index(pp, idx, is_map) => {
                 let u = self.place_unique(pp);
                 self.emit(Stmt::SetIndex { var: u, index: idx.clone(), value: val, is_map: *is_map });
                 if !matches!(**pp, Place::Root(_)) {
-                    self.place_write(pp, Operand::Var(u));
+                    self.place_write_copy(pp, Operand::Var(u));
                 }
             }
         }
@@ -1072,8 +1200,8 @@ impl<'a> L<'a> {
                 self.set_tmp(ty, rv)
             }
             Callee::Variant(adt, vi, _) => {
-                let ops = self.call_args(&ci, &arg_exprs, None);
-                self.set_tmp(ty, Rv::Variant(*adt, *vi, ops.0))
+                let ops = self.call_args_by_value(&ci, &arg_exprs);
+                self.set_tmp(ty, Rv::Variant(*adt, *vi, ops))
             }
             Callee::RefinedParse(adt) => {
                 let v = self.expr(arg_exprs[0]);
@@ -1111,7 +1239,7 @@ impl<'a> L<'a> {
             }
             Callee::Closure => {
                 let c = self.expr(callee);
-                let (ops, _) = self.call_args(&ci, &arg_exprs, None);
+                let ops = self.call_args_by_value(&ci, &arg_exprs);
                 self.set_tmp(ty, Rv::CallClosure(c, ops))
             }
             Callee::Fn(f, targs) | Callee::Method(f, targs) => {
@@ -1125,7 +1253,7 @@ impl<'a> L<'a> {
                         let n = self.set_tmp(Ty::Bool, Rv::IsNone(b.clone()));
                         let (f, targs) = (*f, targs.clone());
                         let els = self.sub(|s| {
-                            let v = s.call_fn(e, f, &targs, &ci, &arg_exprs, Some((b, None)));
+                            let v = s.call_fn(e, f, &targs, &ci, &arg_exprs, Some(Recv::Val(b)));
                             s.emit(Stmt::Set(r, Rv::Use(v)));
                         });
                         self.emit(Stmt::If(n, vec![], els));
@@ -1134,14 +1262,12 @@ impl<'a> L<'a> {
                     let ExprKind::Field { base, .. } = &callee.kind else { return Operand::Unit };
                     let def = &self.prog.fns[*f as usize];
                     let recv = if ci.mut_self {
-                        let p = self.place(base);
-                        let u = self.place_unique(&p);
-                        (Operand::Var(u), Some(p))
+                        Recv::Place(self.place(base))
                     } else {
                         let bt = self.ty(base);
                         let v = self.expr(base);
                         let v = if def.abi.is_some() { v } else { self.esc(v, &bt) };
-                        (v, None)
+                        Recv::Val(v)
                     };
                     let targs = targs.clone();
                     return self.call_fn(e, *f, &targs, &ci, &arg_exprs, Some(recv));
@@ -1152,19 +1278,18 @@ impl<'a> L<'a> {
         }
     }
 
-    /// Evaluate arguments in source order; return operands in parameter order
-    /// and the places of `mut` arguments (in parameter order).
-    fn call_args(&mut self, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], defaults: Option<FnId>) -> (Vec<Operand>, Vec<Place>) {
+    /// Evaluate arguments in source order; return operands in parameter order and the
+    /// places of `mut` arguments with their index there (their operand is left as unit: the
+    /// caller takes them after every argument is evaluated, see `Taken`).
+    fn call_args(&mut self, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], defaults: Option<FnId>) -> (Vec<Operand>, Vec<(usize, Place)>) {
         let mut given: Vec<Option<Operand>> = vec![None; arg_exprs.len()];
         let mut places: HashMap<usize, Place> = HashMap::new();
         for (ai, ae) in arg_exprs.iter().enumerate() {
             let pi = ci.args.iter().position(|s| matches!(s, ArgSlot::Given(x) if *x == ai));
             match pi {
                 Some(pi) if ci.mut_params.get(pi) == Some(&true) => {
-                    let p = self.place(ae);
-                    let u = self.place_unique(&p);
-                    given[ai] = Some(Operand::Var(u));
-                    places.insert(pi, p);
+                    places.insert(pi, self.place(ae));
+                    given[ai] = Some(Operand::Unit);
                 }
                 Some(_) => {
                     let at = self.ty(ae);
@@ -1193,23 +1318,91 @@ impl<'a> L<'a> {
                 }
             }
             if let Some(p) = places.remove(&pi) {
-                mut_places.push(p);
+                mut_places.push((ops.len() - 1, p));
             }
         }
         (ops, mut_places)
     }
 
-    fn call_fn(&mut self, e: &'a Expr, f: FnId, targs: &[Ty], ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], recv: Option<(Operand, Option<Place>)>) -> Operand {
+    /// `call_args` for callees that write nothing back: `mut` arguments are passed as copies.
+    fn call_args_by_value(&mut self, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr]) -> Vec<Operand> {
+        let (mut ops, places) = self.call_args(ci, arg_exprs, None);
+        for (i, p) in places {
+            ops[i] = Operand::Var(self.place_unique(&p));
+        }
+        ops
+    }
+
+    /// Get a changed place ready: taken when it is the call's only one, else copied.
+    fn mut_place(&mut self, p: Place, single: bool) -> (Operand, Changed) {
+        if single {
+            let t = self.take(&p);
+            (Operand::Var(t.var()), Changed::Taken(t))
+        } else {
+            let u = self.place_unique(&p);
+            (Operand::Var(u), Changed::Copied(p))
+        }
+    }
+
+    fn write_back(&mut self, c: Changed, val: Operand) {
+        match c {
+            Changed::Taken(t) => self.put_back(t, val),
+            Changed::Copied(p) => {
+                if !matches!(p, Place::Root(_)) || val != Operand::Var(match p { Place::Root(v) => v, _ => 0 }) {
+                    self.place_write_copy(&p, val)
+                }
+            }
+        }
+    }
+
+    fn call_fn(&mut self, e: &'a Expr, f: FnId, targs: &[Ty], ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr], recv: Option<Recv>) -> Operand {
         let ty = self.ty(e);
         let prog = self.prog;
         let def = &prog.fns[f as usize];
-        let (ops, mut_places) = self.call_args(ci, arg_exprs, Some(f));
-        let (recv_op, recv_place) = match recv {
-            Some((o, p)) => (Some(o), p),
+        let (mut ops, arg_places) = self.call_args(ci, arg_exprs, Some(f));
+        // After every argument: `s.cells.push(s.cells.len())` reads the list before it is taken.
+        let single = arg_places.len() + matches!(recv, Some(Recv::Place(_))) as usize == 1;
+        let (recv_op, recv_changed) = match recv {
+            Some(Recv::Val(o)) => (Some(o), None),
+            Some(Recv::Place(p)) => {
+                let (o, c) = self.mut_place(p, single);
+                (Some(o), Some(c))
+            }
             None => (None, None),
         };
+        let mut arg_changed = Vec::new();
+        for (i, p) in arg_places {
+            let (o, c) = self.mut_place(p, single);
+            ops[i] = o.clone();
+            arg_changed.push((o, c));
+        }
         let mut all: Vec<Operand> = recv_op.iter().cloned().collect();
         all.extend(ops);
+        // Read temporaries among the operands, dropped after the call.
+        let reads: Vec<Operand> = all.iter().filter(|o| matches!(o, Operand::Var(v) if self.cx.reads.contains(v))).cloned().collect();
+        let r = self.call_fn_inner(e, f, targs, ci, arg_exprs, ty, def, all, recv_op, recv_changed, arg_changed);
+        for o in &reads {
+            self.consume(o);
+        }
+        r
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn call_fn_inner(
+        &mut self,
+        e: &'a Expr,
+        f: FnId,
+        targs: &[Ty],
+        ci: &aiol_sema::CallInfo,
+        arg_exprs: &[&'a Expr],
+        ty: Ty,
+        def: &'a aiol_sema::FnDef,
+        all: Vec<Operand>,
+        recv_op: Option<Operand>,
+        recv_changed: Option<Changed>,
+        arg_changed: Vec<(Operand, Changed)>,
+    ) -> Operand {
+        let _ = e;
         if def.abi.is_some() {
             let name = mangle(&def.qual);
             let tds = if def.reflect { targs.iter().map(|t| self.td(t)).collect() } else { Vec::new() };
@@ -1217,10 +1410,11 @@ impl<'a> L<'a> {
                 let Some(Operand::Var(rv)) = recv_op else { return Operand::Unit };
                 let dst = self.tmp(ty);
                 self.emit(Stmt::MutCall { name, recv: rv, args: all[1..].to_vec(), dst: Some(dst) });
-                if let Some(p) = &recv_place {
-                    if !matches!(p, Place::Root(_)) {
-                        self.place_write(p, Operand::Var(rv));
-                    }
+                if let Some(c) = recv_changed {
+                    self.write_back(c, Operand::Var(rv));
+                }
+                for (o, c) in arg_changed {
+                    self.write_back(c, o);
                 }
                 return Operand::Var(dst);
             }
@@ -1233,7 +1427,15 @@ impl<'a> L<'a> {
                 }
             }
             let awaits = def.may_suspend || async_variant;
-            return self.set_tmp(ty, Rv::CallExt { name, args: all, tds, awaits, async_variant });
+            let r = self.set_tmp(ty, Rv::CallExt { name, args: all, tds, awaits, async_variant });
+            if let Some(c) = recv_changed {
+                let o = recv_op.unwrap_or(Operand::Unit);
+                self.write_back(c, o);
+            }
+            for (o, c) in arg_changed {
+                self.write_back(c, o);
+            }
+            return r;
         }
         let fidx = self.fn_index(f);
         let has_outs = def.sig.self_param == Some(true) || def.sig.params.iter().any(|p| p.is_mut);
@@ -1241,21 +1443,43 @@ impl<'a> L<'a> {
             let t = self.set_tmp(Ty::Unit, Rv::Call(fidx, all));
             let r = self.set_tmp(ty, Rv::TupleGet(t.clone(), 0));
             let mut k = 1;
+            let mut recv_changed = recv_changed;
             if def.sig.self_param == Some(true) {
                 let v = self.set_tmp(Ty::Unit, Rv::TupleGet(t.clone(), k));
-                if let Some(p) = &recv_place {
-                    self.place_write(p, v);
+                if let Some(c) = recv_changed.take() {
+                    self.write_back(c, v.clone());
+                }
+                if let Operand::Var(x) = v {
+                    self.clear(x);
                 }
                 k += 1;
             }
-            for p in &mut_places {
+            if let Some(c) = recv_changed {
+                let o = recv_op.unwrap_or(Operand::Unit);
+                self.write_back(c, o);
+            }
+            for (_, c) in arg_changed {
                 let v = self.set_tmp(Ty::Unit, Rv::TupleGet(t.clone(), k));
-                self.place_write(p, v);
+                self.write_back(c, v.clone());
+                if let Operand::Var(x) = v {
+                    self.clear(x);
+                }
                 k += 1;
+            }
+            if let Operand::Var(x) = t {
+                self.clear(x);
             }
             return r;
         }
-        self.set_tmp(ty, Rv::Call(fidx, all))
+        let r = self.set_tmp(ty, Rv::Call(fidx, all));
+        if let Some(c) = recv_changed {
+            let o = recv_op.unwrap_or(Operand::Unit);
+            self.write_back(c, o);
+        }
+        for (o, c) in arg_changed {
+            self.write_back(c, o);
+        }
+        r
     }
 
     // ------------------------------------------------------------ lambdas

@@ -43,7 +43,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 4. Naming is enforced: `PascalCase` types and variants, `snake_case` functions and locals, `SCREAMING_SNAKE_CASE` constants (`const MAX: Int = 10`).
 5. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
 6. Errors: `Result<T, A | B>` takes an error union and `?` widens into it; otherwise `.map_err(|_| MyError.Bad(s))?`. `f()?.g()` is optional chaining, so write `(f()?).g()`.
-7. `let ... else` takes a plain name: `let n = opt else { ... }`, `let Some(n) = opt else`, `let Ok(v) = res else` (same as `res.ok()`). A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
+7. `let n = opt else { ... }` unwraps an optional; `let Num(n) = v else`, `let Some(Cell(to)) = x else` and `let Ok(v) = res else` work as in Rust. A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
 8. Closures cannot change captured `var`s: use a `for` loop.
 9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
 10. Decimal: `+ - *` are exact, `/` keeps 20 places, `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.

@@ -45,6 +45,9 @@ struct Parser<'c> {
     no_struct: bool,
     no_union: bool,
     in_view: bool,
+    /// Parsing the methods of an `impl`, `interface` or `actor`: a method may be named by a
+    /// keyword (`fn expect(self)`), as fields may, because it is only ever called after a `.`.
+    in_methods: bool,
     last_item_end: u32,
 }
 
@@ -64,6 +67,7 @@ impl<'c> Parser<'c> {
             no_struct: false,
             no_union: false,
             in_view: false,
+            in_methods: false,
             last_item_end: 0,
         }
     }
@@ -517,7 +521,21 @@ impl<'c> Parser<'c> {
 
     fn parse_fn_sig(&mut self) -> PResult<FnSig> {
         let start = self.expect(Tok::Kw(Kw::Fn), "`fn`")?;
-        let name = self.expect_ident("function name")?;
+        let name = match self.peek().clone() {
+            Tok::Kw(k) => {
+                let span = self.bump().span;
+                let reserved = matches!(k, Kw::Fn | Kw::SelfLower | Kw::SelfUpper | Kw::True | Kw::False | Kw::None);
+                if !self.in_methods || reserved {
+                    // Keep parsing under the keyword's name, so one bad name is one error.
+                    self.diags.push(
+                        Diagnostic::error("E0015", span, format!("`{}` is a keyword and cannot be used as a function name", k.as_str()))
+                            .help("a method in an `impl` may be named by a keyword (it is called after a `.`); a function may not: rename it"),
+                    );
+                }
+                Ident { name: k.as_str().to_string(), span }
+            }
+            _ => self.expect_ident("function name")?,
+        };
         if self.at(&Tok::Lt) {
             // generics
         }
@@ -577,8 +595,10 @@ impl<'c> Parser<'c> {
         self.skip_nl_if_next(|t| matches!(t, Tok::LBrace));
         let saved = self.in_view;
         self.in_view = false;
+        let saved_m = std::mem::replace(&mut self.in_methods, false);
         let body = self.parse_block();
         self.in_view = saved;
+        self.in_methods = saved_m;
         Ok(FnDecl { sig, body: body? })
     }
 
@@ -673,7 +693,10 @@ impl<'c> Parser<'c> {
         self.skip_nl();
         let mut methods = Vec::new();
         while !self.at(&Tok::RBrace) && !self.at(&Tok::Eof) {
-            let sig = self.parse_fn_sig()?;
+            self.in_methods = true;
+            let sig = self.parse_fn_sig();
+            self.in_methods = false;
+            let sig = sig?;
             let body = if self.at(&Tok::LBrace) { Some(self.parse_block()?) } else { None };
             methods.push((sig, body));
             self.skip_nl();
@@ -711,7 +734,10 @@ impl<'c> Parser<'c> {
             let kind = if self.at_kw(Kw::Extern) {
                 ItemKind::Extern(self.parse_extern()?)
             } else {
-                ItemKind::Fn(self.parse_fn()?)
+                self.in_methods = true;
+                let f = self.parse_fn();
+                self.in_methods = false;
+                ItemKind::Fn(f?)
             };
             let span = start.to(self.prev_span());
             self.last_item_end = span.end;
@@ -772,7 +798,10 @@ impl<'c> Parser<'c> {
             } else {
                 let start = self.span();
                 let is_pub = self.eat_kw(Kw::Pub);
-                let f = self.parse_fn()?;
+                self.in_methods = true;
+                let f = self.parse_fn();
+                self.in_methods = false;
+                let f = f?;
                 methods.push(Item { kind: ItemKind::Fn(f), span: start.to(self.prev_span()), is_pub, attrs: Vec::new(), doc: None });
             }
             self.skip_nl();
@@ -790,8 +819,10 @@ impl<'c> Parser<'c> {
             }
             _ => return Err(self.error_here("ABI string such as \"c\" or \"js\"")),
         };
-        let sig = self.parse_fn_sig()?;
-        Ok(ExternDecl { abi, sig })
+        let saved = std::mem::replace(&mut self.in_methods, false);
+        let sig = self.parse_fn_sig();
+        self.in_methods = saved;
+        Ok(ExternDecl { abi, sig: sig? })
     }
 
     fn parse_test(&mut self) -> PResult<TestDecl> {
@@ -941,6 +972,66 @@ impl<'c> Parser<'c> {
         Ok(Block { stmts, span: open.to(close) })
     }
 
+    /// `let PAT = value else { ... }` with a refutable pattern, after `let`. Lowered to
+    /// `let (a, b) = match value { PAT => Some((a, b))  _ => none } else { ... }` (one binding
+    /// `a` becomes `(a, true)`, so a `T?` field stays a `T?`; none becomes `true`), which the
+    /// checker already handles; `sugar` keeps the pattern for the formatter.
+    fn refutable_let(&mut self, start: Span) -> PResult<Stmt> {
+        let pat = self.parse_pattern()?;
+        self.expect(Tok::Eq, "`=`")?;
+        let value = self.parse_expr();
+        let else_block = if self.at_kw(Kw::Else) {
+            self.bump();
+            self.parse_block()?
+        } else {
+            let d = Diagnostic::error("E0010", pat.span, "a pattern after `let` needs `else { ... }` for the values it does not match")
+                .help("write `let Variant(x) = value else { return ... }`, or use `match`");
+            self.diags.push(d);
+            // Go on as if `else { panic("") }` were there, so the bindings exist.
+            let at = Span::new(pat.span.file, self.prev_span().end, self.prev_span().end);
+            let callee = self.mk(ExprKind::Name(Ident { name: "panic".into(), span: at }), at);
+            let msg = self.mk(ExprKind::Str(Vec::new()), at);
+            let call = self.mk(ExprKind::Call { callee: Box::new(callee), type_args: Vec::new(), args: vec![Arg { name: None, mode: ArgMode::Normal, value: msg, span: at }], trailing: None, multiline: false }, at);
+            Block { stmts: vec![Stmt { kind: StmtKind::Expr(call), span: at }], span: at }
+        };
+        let mut binds = Vec::new();
+        pat_binds(&pat, &mut binds);
+        let sp = pat.span;
+        let name_expr = |p: &mut Self, id: &Ident| p.mk(ExprKind::Name(id.clone()), id.span);
+        let mut parts: Vec<Expr> = binds.iter().map(|b| name_expr(self, b)).collect();
+        // The outer names get zero-width spans: locals are keyed by span, and the arm's
+        // bindings already own the written ones.
+        let outer = |b: &Ident| LetPat::Name(Ident { name: b.name.clone(), span: Span::new(b.span.file, b.span.start, b.span.start) });
+        // Patterns are keyed by span too, so the made-up ones get spans of their own: the
+        // tuple at the pattern's start (a binding never starts there), the `_` arm at its end.
+        let at_start = Span::new(sp.file, sp.start, sp.start);
+        let at_end = Span::new(sp.file, sp.end, sp.end);
+        let let_pat = match binds.len() {
+            0 => LetPat::Wild(at_start),
+            1 => LetPat::Tuple(vec![outer(&binds[0]), LetPat::Wild(at_end)], at_start),
+            _ => LetPat::Tuple(binds.iter().map(outer).collect(), at_start),
+        };
+        if parts.len() < 2 {
+            parts.push(self.mk(ExprKind::Bool(true), sp));
+        }
+        let tuple = if parts.len() == 1 { parts.pop().unwrap() } else { self.mk(ExprKind::Tuple(parts), sp) };
+        let tuple = if binds.is_empty() { self.mk(ExprKind::Bool(true), sp) } else { tuple };
+        let some = self.mk(ExprKind::Name(Ident { name: "Some".into(), span: sp }), sp);
+        let call = self.mk(
+            ExprKind::Call { callee: Box::new(some), type_args: Vec::new(), args: vec![Arg { name: None, mode: ArgMode::Normal, value: tuple, span: sp }], trailing: None, multiline: false },
+            sp,
+        );
+        let none = self.mk(ExprKind::NoneLit, sp);
+        let vspan = value.span;
+        let arms = vec![
+            Arm { pat: pat.clone(), guard: None, body: call, span: sp },
+            Arm { pat: Pattern { kind: PatKind::Wild, span: at_end }, guard: None, body: none, span: at_end },
+        ];
+        let m = self.mk(ExprKind::Match { scrutinee: Box::new(value), arms }, vspan);
+        let kind = StmtKind::Let { pat: let_pat, ty: None, value: m, else_block: Some(else_block), sugar: Some(Box::new(pat)) };
+        Ok(Stmt { kind, span: start.to(self.prev_span()) })
+    }
+
     fn parse_let_pat(&mut self) -> PResult<LetPat> {
         match self.peek().clone() {
             Tok::Ident(s) if s == "_" => Ok(LetPat::Wild(self.bump().span)),
@@ -981,8 +1072,15 @@ impl<'c> Parser<'c> {
                 // `let Some(x) = opt else { ... }` (Rust habit) means the same as
                 // `let x = opt else { ... }`, and `let Ok(x) = res else { ... }` means
                 // `let x = res.ok() else { ... }`: unwrap the wrapper here.
-                let ok_wrapped = self.at_ident("Ok") && matches!(self.peek_n(1), Tok::LParen);
-                let some_wrapped = ok_wrapped || (self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen));
+                // A plain name inside: `let Some(x) =`, `let Ok(_) =`.
+                let plain_inner = matches!(self.peek_n(2), Tok::Ident(s) if !is_pascal(s)) && matches!(self.peek_n(3), Tok::RParen);
+                let ok_wrapped = self.at_ident("Ok") && matches!(self.peek_n(1), Tok::LParen) && plain_inner;
+                let some_wrapped = ok_wrapped || (self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen) && plain_inner);
+                // Any other variant pattern (`let Num(n) = v else`, `let Some(Cell(to)) = x else`).
+                let refutable = !some_wrapped && (matches!(self.peek(), Tok::Ident(s) if is_pascal(s)) || self.at(&Tok::Dot));
+                if refutable {
+                    return self.refutable_let(start);
+                }
                 let pat = if some_wrapped {
                     self.bump();
                     self.bump();
@@ -1011,7 +1109,7 @@ impl<'c> Parser<'c> {
                     let w = if ok_wrapped { "Ok" } else { "Some" };
                     return Err(self.error_here(&format!("`else {{ ... }}` after `let {w}(..) = ...`")));
                 }
-                StmtKind::Let { pat, ty, value, else_block }
+                StmtKind::Let { pat, ty, value, else_block, sugar: None }
             }
             Tok::Kw(Kw::Var) => {
                 self.bump();
@@ -1969,7 +2067,7 @@ impl<'c> Parser<'c> {
                 match self.peek().clone() {
                     Tok::Int(v) => {
                         self.bump();
-                        PatKind::Int(-v)
+                        PatKind::Int(v.wrapping_neg())
                     }
                     Tok::Float(v, s) => {
                         self.bump();
@@ -2032,4 +2130,14 @@ fn expr_to_path(e: &Expr) -> Option<Vec<Ident>> {
 #[allow(dead_code)]
 fn describe(t: &Tok) -> &'static str {
     punct_str(t)
+}
+
+/// The names a pattern binds, in order.
+fn pat_binds(p: &Pattern, out: &mut Vec<Ident>) {
+    match &p.kind {
+        PatKind::Bind(id) => out.push(id.clone()),
+        PatKind::Tuple(ps) | PatKind::Or(ps) => ps.iter().for_each(|x| pat_binds(x, out)),
+        PatKind::Variant { args: Some(args), .. } => args.iter().for_each(|a| pat_binds(&a.pat, out)),
+        _ => {}
+    }
 }

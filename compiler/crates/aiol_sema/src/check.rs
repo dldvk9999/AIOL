@@ -629,7 +629,7 @@ impl Sema {
     /// Returns true if the statement always diverges.
     fn stmt(&mut self, s: &ast::Stmt) -> bool {
         match &s.kind {
-            StmtKind::Let { pat, ty, value, else_block } => {
+            StmtKind::Let { pat, ty, value, else_block, .. } => {
                 let m = self.cx.module;
                 let gens = self.cx.generics.clone();
                 let st = self.cx.self_ty.clone();
@@ -1248,10 +1248,13 @@ impl Sema {
             cands.extend(s.iter().map(|(n, _)| n.clone()));
         }
         cands.extend(self.scopes[m as usize].values.keys().cloned());
-        cands.extend(self.scopes[m as usize].mod_aliases.keys().cloned());
+        let mods: Vec<String> = self.scopes[m as usize].mod_aliases.keys().cloned().collect();
         let mut d = Diagnostic::error("E1001", e.span, format!("cannot find `{}` in this scope", id.name));
         if let Some(s) = did_you_mean(&id.name, cands.iter().map(|s| s.as_str())) {
             d = d.fix(Fix::new(format!("Use `{s}`"), vec![Edit { span: e.span, replacement: s }]));
+        } else if let Some(s) = did_you_mean(&id.name, mods.iter().map(|s| s.as_str())) {
+            // A module is a guess, never applied on its own: an unknown local `to` is not `io`.
+            d = d.fix(Fix::manual(format!("Use the module `{s}`"), vec![Edit { span: e.span, replacement: s }]));
         } else if let Some((mname, _)) = self.find_fn_in_other_modules(&id.name) {
             let alias = mname.rsplit('.').next().unwrap_or("").to_string();
             d = d.help(format!("`{}` is defined in `{mname}`: add `use {mname}` and call `{alias}.{}`", id.name, id.name));
@@ -2900,7 +2903,16 @@ impl Sema {
 
     fn variant_pattern(&mut self, p: &Pattern, path: &[ast::Ident], args: Option<&[ast::PatArg]>, t: &Ty, allow_bind: bool) {
         let name = path.last().unwrap();
-        if path.len() == 1 && (name.name == "Ok" || name.name == "Err") {
+        // A user enum may have its own `Ok`/`Err` variant: the scrutinee's type decides first.
+        let enum_has_it = |s: &Sema, t: &Ty| -> bool {
+            let has = |id: AdtId| s.prog.adts[id as usize].is_enum() && s.prog.adts[id as usize].variants().iter().any(|v| v.name == name.name);
+            match t {
+                Ty::Adt(id, _) => has(*id),
+                Ty::Union(ms) => ms.iter().any(|m| matches!(s.shallow(m), Ty::Adt(id, _) if has(id))),
+                _ => false,
+            }
+        };
+        if path.len() == 1 && (name.name == "Ok" || name.name == "Err") && !enum_has_it(self, t) {
             let is_ok = name.name == "Ok";
             let inner = match t {
                 Ty::Result(a, b) => Some(if is_ok { (**a).clone() } else { (**b).clone() }),

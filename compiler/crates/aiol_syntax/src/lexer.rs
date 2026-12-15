@@ -437,6 +437,8 @@ impl<'a> Lexer<'a> {
         } else {
             match text.parse::<i64>() {
                 Ok(v) => self.push(Tok::Int(v), start),
+                // `-9223372036854775808` (the smallest Int): the parser folds the minus.
+                Err(_) if text == "9223372036854775808" && matches!(self.tokens.last(), Some(Token { tok: Tok::Minus, .. })) => self.push(Tok::Int(i64::MIN), start),
                 Err(_) => {
                     self.error("E0003", start, self.pos, "integer literal does not fit in 64 bits");
                     self.push(Tok::Int(0), start);
@@ -758,6 +760,14 @@ mod tests {
         assert_eq!(t[0], Tok::Kw(Kw::Let));
         assert_eq!(t[3], Tok::Int(1));
         assert!(matches!(t[5], Tok::Float(v, _) if v == 2.5));
+    }
+
+    #[test]
+    fn smallest_int_after_minus() {
+        // The parser folds `-` with it into `i64::MIN`; alone it does not fit.
+        assert_eq!(toks("-9223372036854775808")[1], Tok::Int(i64::MIN));
+        let r = lex("9223372036854775808", FileId(0));
+        assert!(r.diags.items.iter().any(|d| d.code == "E0003"));
     }
 
     #[test]

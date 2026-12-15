@@ -451,6 +451,9 @@ impl<'a> Gen<'a> {
 
     fn rv(&mut self, f: &AFn, rv: &Rv) -> String {
         match rv {
+            // `Unique` reads a temporary that holds a value taken out of a place (lower.rs
+            // `take`): move it, so the change that follows does not copy it.
+            Rv::Unique(Operand::Var(v)) => format!("aiol_take(&{})", var_name(f, *v)),
             Rv::Use(o) | Rv::Copy(o) | Rv::Unique(o) => format!("aiol_rt({})", self.op(f, o)),
             Rv::Not(o) => format!("AV_BOOL(!({}).u.i)", self.op(f, o)),
             Rv::Neg(o, float) => {

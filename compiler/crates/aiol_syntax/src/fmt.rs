@@ -616,7 +616,21 @@ impl<'a> Fmt<'a> {
 
     fn stmt(&mut self, s: &Stmt) {
         match &s.kind {
-            StmtKind::Let { pat, ty, value, else_block } => {
+            StmtKind::Let { sugar: Some(p), value, else_block, .. } => {
+                // Print `let Num(n) = v else { ... }` as written (see `StmtKind::Let`).
+                self.w("let ");
+                self.pattern(p);
+                self.w(" = ");
+                match &value.kind {
+                    ExprKind::Match { scrutinee, .. } => self.expr(scrutinee),
+                    _ => self.expr(value),
+                }
+                if let Some(b) = else_block {
+                    self.w(" else ");
+                    self.block(b);
+                }
+            }
+            StmtKind::Let { pat, ty, value, else_block, .. } => {
                 self.w("let ");
                 self.let_pat(pat);
                 if let Some(t) = ty {

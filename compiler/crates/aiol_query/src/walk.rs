@@ -136,7 +136,7 @@ fn let_pat(v: &mut dyn Visitor, p: &LetPat) {
 
 fn stmt(v: &mut dyn Visitor, s: &Stmt) {
     match &s.kind {
-        StmtKind::Let { pat, ty: t, value, else_block } => {
+        StmtKind::Let { pat, ty: t, value, else_block, .. } => {
             let_pat(v, pat);
             if let Some(t) = t {
                 ty(v, t);

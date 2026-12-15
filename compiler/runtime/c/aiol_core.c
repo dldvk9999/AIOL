@@ -62,6 +62,13 @@ static inline AV aiol_rt(AV v) {
   if (IS_HEAP(v)) v.u.o->rc++;
   return v;
 }
+/* Move a value out of a temporary (it is not read again): no reference is added, so a
+   value taken out of its container stays uniquely owned and is changed in place. */
+static inline AV aiol_take(AV* p) {
+  AV v = *p;
+  *p = AV_UNIT;
+  return v;
+}
 static inline void aiol_release(AV v) {
   if (IS_HEAP(v) && --v.u.o->rc == 0) aiol_free(v);
 }
