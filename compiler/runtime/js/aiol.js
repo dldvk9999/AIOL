@@ -146,6 +146,15 @@ const $rt = (() => {
     Decimal_min: (a, b) => (decCmp(b, a) < 0 ? b : a),
     Decimal_max: (a, b) => (decCmp(b, a) > 0 ? b : a),
     Decimal_round: decRound,
+    // Rounded once, half away from zero, to `p` decimals (see the C runtime).
+    Decimal_div_round: (a, b, p) => {
+      if (b.m === 0n) panic("division by zero");
+      if (p < 0 || p > DEC_MAX_SCALE) panic("div_round places must be from 0 to " + DEC_MAX_SCALE + ", got " + p);
+      const num = babs(a.m) * p10(b.s + p), den = babs(b.m) * p10(a.s);
+      let q = num / den;
+      if (2n * (num % den) >= den) q += 1n;
+      return new Dec((a.m < 0n) !== (b.m < 0n) ? -q : q, p);
+    },
     Decimal_to_str: decStr,
     Decimal_to_fixed: (d, p) => decStr(decRound(d, p)),
     Decimal_to_float: (d) => Number(decStr(d)),

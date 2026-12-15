@@ -193,6 +193,31 @@ static AV rt_Decimal_round(AV v, AV places) {
   free(o);
   return r;
 }
+/* a / b rounded once, half away from zero, to `places` decimals: exact for every divisor,
+ * unlike `(a / b).round(places)`, which rounds the 20-decimal quotient a second time. */
+static AV rt_Decimal_div_round(AV av, AV bv, AV places) {
+  ADec *a = DEC(av), *b = DEC(bv);
+  if (b->n == 0) aiol_panic("division by zero");
+  int64_t p = places.u.i;
+  if (p < 0 || p > DEC_MAX_SCALE) {
+    char m[96];
+    snprintf(m, sizeof m, "div_round places must be from 0 to %d, got %lld", DEC_MAX_SCALE, (long long)p);
+    aiol_panic(m);
+  }
+  /* |a| x 10^(b.scale + p) / (|b| x 10^a.scale), then round on the remainder. */
+  int ka = b->scale + (int)p, kb = a->scale, qn;
+  uint32_t* num = limbs(a->n + ka / 9 + 2);
+  int nn = mag_shift10(a->d, a->n, ka, num);
+  uint32_t* den = limbs(b->n + kb / 9 + 2);
+  int dn = mag_shift10(b->d, b->n, kb, den);
+  uint32_t *q = limbs(nn + 2), *r = limbs(dn + 3);
+  int rn = mag_divmod(num, nn, den, dn, q, &qn, r);
+  rn = mag_muladd_small(r, rn, 2, 0);
+  if (mag_cmp(r, rn, den, dn) >= 0) qn = mag_muladd_small(q, qn, 1, 1);
+  AV res = dec_new(a->neg ^ b->neg, (int)p, q, qn);
+  free(num); free(den); free(q); free(r);
+  return res;
+}
 static AV rt_Decimal_to_str(AV v) { return aiol_show(v, -1); }
 static AV rt_Decimal_to_fixed(AV v, AV digits) {
   AV r = rt_Decimal_round(v, digits), s = aiol_show(r, -1);

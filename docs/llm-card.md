@@ -46,7 +46,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 7. `let n = opt else { ... }` unwraps an optional; `let Num(n) = v else`, `let Some(Cell(to)) = x else` and `let Ok(v) = res else` work as in Rust. A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
 8. Closures cannot change captured `var`s: use a `for` loop.
 9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
-10. Decimal: `+ - *` are exact, `/` keeps 20 places, `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
+10. Decimal: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
 Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
@@ -67,8 +67,8 @@ Float:    Float.parse(text) -> Result<Float, ParseError> · to_int · to_str -> 
           min(other) · max(other) · floor · ceil · round · to_fixed(digits) -> Str · sqrt
           is_nan
 Decimal:  Decimal.parse(text) -> Result<Decimal, ParseError> · round(places)
-          to_fixed(digits) -> Str · to_str -> Str · to_float -> Float · to_int · abs
-          min(other) · max(other)
+          div_round(other, places) · to_fixed(digits) -> Str · to_str -> Str · to_float -> Float
+          to_int · abs · min(other) · max(other)
 Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_letter · contains(part)
           starts_with(prefix) · ends_with(suffix) · strip_prefix(prefix) -> Str?
           strip_suffix(suffix) -> Str? · index_of(part) -> Int? · trim · trim_start · trim_end
@@ -176,7 +176,7 @@ pub fn main() -> Result<(), fs.Error> uses io, env, fs {
 ## Toolchain
 ```
 aiol check                    # errors and warnings with fixes (`--json` for programs)
-aiol fix                      # apply the auto-applicable fixes
+aiol fix                      # apply the auto-applicable fixes (Rust's `let mut`, `&`, `as f64`, `Vec`, `i64`, `Option<T>` have one)
 aiol run [-- args]            # build for this machine and run (the first `--` is not passed on)
 aiol test [--filter F]        # run the `test` blocks
 aiol build --target <t>       # into dist/<t>/ (to run many inputs fast)

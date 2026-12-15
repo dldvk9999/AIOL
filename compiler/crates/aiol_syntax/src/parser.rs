@@ -1067,6 +1067,19 @@ impl<'c> Parser<'c> {
     fn parse_stmt(&mut self) -> PResult<Stmt> {
         let start = self.span();
         let kind = match self.peek().clone() {
+            Tok::Kw(Kw::Let) if matches!(self.peek_n(1), Tok::Kw(Kw::Mut)) => {
+                // Rust's `let mut x = ...` is `var x = ...`: say so once and go on as `var`.
+                let sp = self.bump().span.to(self.bump().span);
+                self.diags.push(
+                    Diagnostic::error("E0015", sp, "a variable that changes is declared with `var`, not `let mut`")
+                        .fix(Fix::new("Use `var`", vec![Edit { span: sp, replacement: "var".into() }])),
+                );
+                let name = self.expect_ident("variable name")?;
+                let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
+                self.expect(Tok::Eq, "`=`")?;
+                let value = self.parse_expr();
+                StmtKind::Var { name, ty, value }
+            }
             Tok::Kw(Kw::Let) => {
                 self.bump();
                 // `let Some(x) = opt else { ... }` (Rust habit) means the same as
@@ -1435,7 +1448,7 @@ impl<'c> Parser<'c> {
     }
 
     fn parse_mul(&mut self) -> PResult<Expr> {
-        let mut lhs = self.parse_unary()?;
+        let mut lhs = self.parse_cast()?;
         loop {
             let op = match self.peek() {
                 Tok::Star => BinOp::Mul,
@@ -1445,9 +1458,45 @@ impl<'c> Parser<'c> {
             };
             self.bump();
             self.skip_nl();
-            let rhs = self.parse_unary()?;
+            let rhs = self.parse_cast()?;
             lhs = self.bin(op, lhs, rhs);
         }
+    }
+
+    /// Rust's `x as f64` (binds tighter than `*`, as in Rust): AIOL converts with methods.
+    /// One error with the method, and parsing goes on as if it were written.
+    fn parse_cast(&mut self) -> PResult<Expr> {
+        let mut e = self.parse_unary()?;
+        while self.at_kw(Kw::As) {
+            self.bump();
+            let t = self.parse_base_type()?;
+            let name = match &t.kind {
+                TypeExprKind::Path { path, .. } if path.len() == 1 => path[0].name.clone(),
+                _ => String::new(),
+            };
+            let at = Span::new(t.span.file, e.span.end, t.span.end);
+            let method = match name.as_str() {
+                "f64" | "f32" | "Float" => Some("to_float"),
+                "String" | "str" | "Str" => Some("to_str"),
+                _ => None,
+            };
+            let d = match method {
+                Some(m) => Diagnostic::error("E0013", at, format!("`as` is not an operator in AIOL: convert with `.{m}()`"))
+                    .fix(Fix::new(format!("Use `.{m}()`"), vec![Edit { span: at, replacement: format!(".{m}()") }])),
+                // Int is the only integer type: from an Int the cast goes away, a Float or
+                // Decimal uses `.to_int()` (truncates toward zero).
+                None => Diagnostic::error("E0013", at, "`as` is not an operator in AIOL: `Int` is the only integer type, so an Int needs no cast; a Float or Decimal uses `.to_int()`")
+                    .fix(Fix::manual("Remove the cast", vec![Edit { span: at, replacement: String::new() }])),
+            };
+            self.diags.push(d);
+            if let Some(m) = method {
+                let span = e.span.to(t.span);
+                let name = Ident { name: m.into(), span: t.span };
+                let field = self.mk(ExprKind::Field { base: Box::new(e), name, optional: false }, span);
+                e = self.mk(ExprKind::Call { callee: Box::new(field), type_args: Vec::new(), args: Vec::new(), trailing: None, multiline: false }, span);
+            }
+        }
+        Ok(e)
     }
 
     fn parse_unary(&mut self) -> PResult<Expr> {

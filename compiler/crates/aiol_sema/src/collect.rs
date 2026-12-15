@@ -516,6 +516,43 @@ impl Sema {
                             );
                             Ty::Error
                         }
+                        None if rust_type(name).is_some() => {
+                            // A Rust type: say the AIOL one, and go on with it so one habit is one error.
+                            let (aiol, arity) = rust_type(name).unwrap();
+                            let (fix, ty) = match aiol {
+                                "?" | "" if arg_tys.len() == 1 => {
+                                    let inner = &args[0].span;
+                                    let edits = vec![
+                                        Edit { span: Span::new(te.span.file, te.span.start, inner.start), replacement: String::new() },
+                                        Edit { span: Span::new(te.span.file, inner.end, te.span.end), replacement: aiol.into() },
+                                    ];
+                                    let t = if aiol == "?" { Ty::opt(arg_tys[0].clone()) } else { arg_tys[0].clone() };
+                                    let what = if aiol == "?" { "Write `T?`".to_string() } else { "Use the inner type".to_string() };
+                                    (Fix::new(what, edits), t)
+                                }
+                                _ => {
+                                    let t = match aiol {
+                                        "Int" => Ty::Int,
+                                        "Float" => Ty::Float,
+                                        "Bool" => Ty::Bool,
+                                        "Str" => Ty::Str,
+                                        "List" if arg_tys.len() == 1 => Ty::List(Box::new(arg_tys[0].clone())),
+                                        "Set" if arg_tys.len() == 1 => Ty::Set(Box::new(arg_tys[0].clone())),
+                                        "Map" if arg_tys.len() == 2 => Ty::Map(Box::new(arg_tys[0].clone()), Box::new(arg_tys[1].clone())),
+                                        _ => Ty::Error,
+                                    };
+                                    let _ = arity;
+                                    (Fix::new(format!("Use `{aiol}`"), vec![Edit { span: path[0].span, replacement: aiol.into() }]), t)
+                                }
+                            };
+                            let shown = match aiol {
+                                "?" => "an optional is `T?`".to_string(),
+                                "" => format!("AIOL has no `{name}`: use the type inside"),
+                                _ => format!("AIOL's type is `{aiol}`"),
+                            };
+                            self.diags.push(Diagnostic::error("E1013", path[0].span, format!("unknown type `{name}`: {shown}")).fix(fix));
+                            ty
+                        }
                         None => {
                             let cands = self.all_type_names(m);
                             let mut d = Diagnostic::error("E1013", path[0].span, format!("unknown type `{name}`"));
@@ -865,4 +902,21 @@ impl Sema {
         }
         let _ = is_pascal;
     }
+}
+
+/// The AIOL type for a Rust one (`Vec` is `List`); `"?"` means `T?` (`Option<T>`) and `""`
+/// the type inside (`Box<T>`). The number is the type arguments it takes.
+fn rust_type(name: &str) -> Option<(&'static str, usize)> {
+    Some(match name {
+        "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64" | "u128" | "usize" => ("Int", 0),
+        "f32" | "f64" => ("Float", 0),
+        "bool" => ("Bool", 0),
+        "String" | "str" | "char" => ("Str", 0),
+        "Vec" | "VecDeque" => ("List", 1),
+        "HashMap" | "BTreeMap" => ("Map", 2),
+        "HashSet" | "BTreeSet" => ("Set", 1),
+        "Option" => ("?", 1),
+        "Box" | "Rc" | "Arc" => ("", 1),
+        _ => return None,
+    })
 }

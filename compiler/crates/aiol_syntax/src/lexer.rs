@@ -279,10 +279,19 @@ impl<'a> Lexer<'a> {
                     Tok::Kw(Kw::Not)
                 }
             }
+            '&' if next != Some('&') => {
+                // Rust's `&x`, `&mut x`, `&str`, `&self`: AIOL has no references, and without
+                // the `&` they read as AIOL (`mut x` is a `mut` argument, `mut self` a method
+                // that changes it), so drop it and go on.
+                let sp = self.span(start, self.pos);
+                self.diags.push(
+                    Diagnostic::error("E0013", sp, "`&` is not in AIOL: values are passed as they are (`&mut x` is `mut x`)")
+                        .fix(Fix::new("Remove `&`", vec![Edit { span: sp, replacement: String::new() }])),
+                );
+                return;
+            }
             '&' => {
-                if next == Some('&') {
-                    self.pos += 1;
-                }
+                self.pos += 1;
                 let sp = self.span(start, self.pos);
                 self.diags.push(
                     Diagnostic::error("E0013", sp, "`&&` is not an operator in AIOL; use `and`")

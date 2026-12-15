@@ -102,3 +102,20 @@ test "json" {
   let bad: Result<Line, json.DecodeError> = json.decode(r"""{"item":"x","price":true,"qty":1}""")
   expect bad.is_err()
 }
+
+test "div_round rounds once" {
+  // The quotient is 0.1234499999999999999999966...: `/` keeps 0.12345000000000000000,
+  // which rounds again to 0.1235.
+  let a = 0.37034999999999999999999d
+  expect (a / 3d).round(4) == 0.1235d
+  expect a.div_round(3d, 4) == 0.1234d
+  expect 1d.div_round(3d, 2) == 0.33d
+  expect 2d.div_round(3d, 2) == 0.67d
+  expect (-2d).div_round(3d, 2) == -0.67d
+  expect 1d.div_round(8d, 2) == 0.13d
+  expect (-1d).div_round(8d, 2) == -0.13d
+  expect 10d.div_round(4d, 0) == 3d
+  expect 0d.div_round(7d, 3).to_str() == "0.000"
+  expect 1.5d.div_round(0.25d, 1).to_str() == "6.0"
+  expect panics(|| 1d.div_round(0d, 2))
+}

@@ -82,13 +82,15 @@ impl Float {
 
 /// Exact decimal numbers for money and other amounts: `19.99d`, or an Int
 /// literal where a Decimal is expected. `+`, `-` and `*` are exact; `/` rounds
-/// to 20 decimals. A value keeps its decimals: `2.50d` shows as `2.50`, and
+/// to 20 decimals (`div_round` rounds once to the decimals you ask for). A value keeps its decimals: `2.50d` shows as `2.50`, and
 /// equals `2.5d`.
 impl Decimal {
   /// Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
   pub extern "aiol" fn parse(text: Str) -> Result<Decimal, ParseError>
   /// Rounded to `places` decimals (0 to 30), halves away from zero: `2.345d.round(2)` is `2.35`.
   pub extern "aiol" fn round(self, places: Int) -> Decimal
+  /// `self / other` rounded once to `places` decimals, halves away from zero: exact for any divisor, where `(a / b).round(places)` rounds twice.
+  pub extern "aiol" fn div_round(self, other: Decimal, places: Int) -> Decimal
   /// Text with exactly `digits` decimals, rounding halves away from zero: `2.5d.to_fixed(2)` is `"2.50"`.
   pub extern "aiol" fn to_fixed(self, digits: Int) -> Str
   /// Text with the decimals the value has (`"2.50"`); `"${d}"` does the same.
