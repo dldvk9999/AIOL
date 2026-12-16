@@ -1,4 +1,4 @@
-//! Rust spellings (DOGFOOD rows 63-70) are one error each with a fix, and `aiol fix` turns
+//! Rust spellings (DOGFOOD rows 63-70, 74) are one error each with a fix, and `aiol fix` turns
 //! them into AIOL that runs.
 
 use std::process::Command;
@@ -26,7 +26,7 @@ fn main() uses io {
   let mut b = Bag { items: [] }
   b.add(3)
   b.add(4)
-  let mut n = total(&b.items)
+  let mut n = total(&b.items) + (Int.parse("x") ?? 0)
   n += 1
   io.print("${n} ${n as f64 / 2.0} ${b.expect(1) ?? 0}")
 }
@@ -42,9 +42,9 @@ fn aiol_fix_turns_rust_habits_into_aiol() {
     let aiol = env!("CARGO_BIN_EXE_aiol");
     let check = Command::new(aiol).args(["check", "--json"]).current_dir(&dir).output().unwrap();
     let text = String::from_utf8_lossy(&check.stdout).to_string();
-    // One error per habit, none cascading: &mut self, &self, i64 x3, usize, Option, &Vec, let mut x2, &b, as f64.
+    // One error per habit, none cascading: &mut self, &self, i64 x3, usize, Option, &Vec, let mut x2, &b, as f64, ?? on a Result.
     let errors = text.matches("\"severity\":\"error\"").count();
-    assert!((10..=14).contains(&errors), "{errors} errors:\n{text}");
+    assert!((11..=15).contains(&errors), "{errors} errors:\n{text}");
     let fix = Command::new(aiol).arg("fix").current_dir(&dir).output().unwrap();
     let fixed = String::from_utf8_lossy(&fix.stdout).to_string() + &String::from_utf8_lossy(&fix.stderr);
     assert!(fixed.contains("0 error(s)"), "{fixed}\n{}", std::fs::read_to_string(dir.join("src/main.aiol")).unwrap());

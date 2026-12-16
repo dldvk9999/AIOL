@@ -158,14 +158,14 @@ were fixed afterwards and measured in round 8.
 The hard tasks again, 2 runs each, with the compiler and card before and after rows 63–70 and
 Python as the control (`results/ab-2026-12-15`, see the README). Every run solved every case.
 Three of the six runs before the fixes hit rows 64 and 65; none after. Tokens did not change.
-What the agents reported next is open.
+Rows 74 to 77 are what the agents reported next, fixed afterwards.
 
 | # | friction | fix |
 |---|---|---|
-| 74 | `Decimal.parse(s) ?? 0d`: the error says the left side is a `Result`, but its fix is "Remove `?? ...`", which leaves a `Result` (1 run) | open: suggest `.unwrap_or(...)` (or `.ok() ?? ...`) for a `Result` |
-| 75 | A recursive formula parser segfaults on the native target at about 4 000–8 000 levels (nested parentheses or a long `+` chain), with no message. Two `sheet-eval` runs found it; one spent about 30k tokens rewriting without recursion | open: a larger main stack, or a "stack overflow" message |
-| 76 | "A local name is used once per function": three runs were unsure whether it covers loop variables in separate loops, other branches or `match` arm bindings, and used new names to be safe | open: the card says where a name may be used again |
-| 77 | `Int` overflow panics and std has no checked or wrapping arithmetic, and the card does not say how large a `Decimal` gets; `reg-vm` runs wrote their own overflow checks and one `sheet-eval` run used scaled `Int` to be safe | open |
+| 74 | `Decimal.parse(s) ?? 0d`: the error says the left side is a `Result`, but its fix is "Remove `?? ...`", which leaves a `Result` (1 run) | `??` on a `Result` is its own E2001 with an auto-applicable fix to `.unwrap_or(...)` (parenthesized when the left side is not simple), and checking goes on with the `Ok` type. `rust_habits` test |
+| 75 | A recursive formula parser segfaults on the native target at about 4 000–8 000 levels (nested parentheses or a long `+` chain), with no message. Two `sheet-eval` runs found it; one spent about 30k tokens rewriting without recursion | a native program runs on a thread with a 1 GiB stack (reserved, not committed; `aiol_run_main` in `aiol_pal.c`), so about 5 000 000 levels of a simple recursion work; past that, a guard region turns the segfault into `panic: stack overflow: the recursion is too deep` (exit 101) on Linux and macOS. Windows gets the same stack. Cross-compiled with zig for Windows, macOS and musl. The web target keeps Node's stack |
+| 76 | "A local name is used once per function": three runs were unsure whether it covers loop variables in separate loops, other branches or `match` arm bindings, and used new names to be safe | the checker only refuses a name that is still in scope; the card now says so ("separate loops, branches and `match` arms may reuse a name") and E1006 says "already a local in scope here" |
+| 77 | `Int` overflow panics and std has no checked or wrapping arithmetic, and the card does not say how large a `Decimal` gets; `reg-vm` runs wrote their own overflow checks and one `sheet-eval` run used scaled `Int` to be safe | `Int.checked_add`/`checked_sub`/`checked_mul`/`checked_div` return `Int?` (as in Rust; on the web, outside ±2^53 is `none`), listed in the generated std section; the card says `Decimal` has no size limit. Conformance test on both backends |
 
 ## What the compiler caught in the references
 

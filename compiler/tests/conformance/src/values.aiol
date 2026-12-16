@@ -112,3 +112,14 @@ test "sets" {
   expect not s.contains(1)
   expect s.to_list() == [3, 2, 5]
 }
+
+test "checked arithmetic gives none instead of a panic" {
+  let big = 4503599627370496
+  expect 5.checked_add(3) == 8
+  expect 5.checked_sub(8) == -3
+  expect 6.checked_mul(7) == 42
+  expect big.checked_mul(big) == none
+  expect (-7).checked_div(2) == -3
+  expect 7.checked_div(0) == none
+  expect (big.checked_mul(big) ?? -1) == -1
+}

@@ -485,7 +485,7 @@ impl Sema {
         if ident.name != "_" {
             if self.lookup_local(&ident.name).is_some() {
                 self.diags.push(
-                    Diagnostic::error("E1006", ident.span, format!("`{}` is already declared in this function (shadowing is not allowed)", ident.name))
+                    Diagnostic::error("E1006", ident.span, format!("`{}` is already a local in scope here (shadowing is not allowed)", ident.name))
                         .fix(Fix::manual(format!("Rename to `{}_2`", ident.name), vec![Edit { span: ident.span, replacement: format!("{}_2", ident.name) }])),
                 );
             } else {
@@ -2334,6 +2334,32 @@ impl Sema {
                         let i = self.fresh();
                         self.unify(&lt, &Ty::opt(i.clone()));
                         i
+                    }
+                    Ty::Result(ok, _) => {
+                        // Rust has no `??`; a `Result` default is `unwrap_or`, as in Rust.
+                        let os = self.ty_str(&lt);
+                        let file = e.span.file;
+                        let mut edits = vec![];
+                        let simple = is_simple_expr(lhs);
+                        if !simple {
+                            edits.push(Edit { span: lhs.span.empty_at_start(), replacement: "(".into() });
+                        }
+                        edits.push(Edit {
+                            span: Span::new(file, lhs.span.end, rhs.span.start),
+                            replacement: if simple { ".unwrap_or(".into() } else { ").unwrap_or(".into() },
+                        });
+                        edits.push(Edit { span: rhs.span.empty_at_end(), replacement: ")".into() });
+                        self.diags.push(
+                            Diagnostic::error("E2001", lhs.span, format!("`??` takes an optional, and the left side is `{os}`"))
+                                .help("a `Result` falls back with `.unwrap_or(x)`, or `.ok() ?? x`")
+                                .fix(Fix::new("Use `.unwrap_or(...)`", edits)),
+                        );
+                        let ok = *ok;
+                        let rt = self.expr(rhs, Some(&ok));
+                        if !self.coerce(&rt, &ok) {
+                            self.mismatch(rhs, &ok, &rt);
+                        }
+                        return ok;
                     }
                     other => {
                         let os = self.ty_str(&other);

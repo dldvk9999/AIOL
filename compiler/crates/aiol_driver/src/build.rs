@@ -128,7 +128,10 @@ pub fn compile_c(source: &str, target: &str, c_path: &Path, exe: &Path, release:
             cmd.args(["-lwinhttp", "-lshell32"]);
         }
         "linux" => {
-            cmd.arg("-ldl");
+            cmd.args(["-ldl", "-pthread"]);
+        }
+        "macos" => {
+            cmd.arg("-pthread");
         }
         _ => {}
     }

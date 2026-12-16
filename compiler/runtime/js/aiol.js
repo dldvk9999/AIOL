@@ -351,6 +351,11 @@ const $rt = (() => {
     Int_min: (a, b) => Math.min(a, b),
     Int_max: (a, b) => Math.max(a, b),
     Int_clamp: (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x),
+    // The web target's Int range is +-2^53, so a result outside it is `none` here.
+    Int_checked_add: (a, b) => { const r = a + b; return Number.isSafeInteger(r) ? r : null; },
+    Int_checked_sub: (a, b) => { const r = a - b; return Number.isSafeInteger(r) ? r : null; },
+    Int_checked_mul: (a, b) => { const r = a * b; return Number.isSafeInteger(r) ? r : null; },
+    Int_checked_div: (a, b) => { if (b === 0) return null; const r = Math.trunc(a / b); return Number.isSafeInteger(r) ? r : null; },
     Int_pow: (b, e) => { if (e < 0) panic("negative exponent"); let r = 1; for (let i = 0; i < e; i++) r = imul(r, b); return r; },
     Float_parse: (s) => (/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(s) ? Ok(Number(s)) : parseErr("invalid float: " + quote(s))),
     Float_to_int: (f) => { if (!Number.isFinite(f)) panic("cannot convert " + fmtFloat(f) + " to Int"); return ck(Math.trunc(f)); },

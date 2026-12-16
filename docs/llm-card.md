@@ -16,7 +16,7 @@ Write it as you would write Rust. This card lists every difference that matters;
 | `Vec<T>` `HashMap` `HashSet` | `List<T>` `[1, 2]`, `Map<K, V>` `["a": 1]` `[:]` (insertion ordered), `Set<T>` `Set.from(xs)` |
 | `Option<T>` `Some(x)` `None` | `T?`, a plain value or `Some(x)`, `none`; `opt ?? default`, `opt?.field` |
 | `let mut x` | `var x` (locals only; no global mutable state) |
-| shadowing | none: a local name is used once per function and differs from the file's functions, constants and modules (`let total = total(xs)` is an error) |
+| shadowing | none: a local cannot take the name of a local still in scope, or of the file's functions, constants and modules (`let total = total(xs)` is an error); separate loops, branches and `match` arms may reuse a name |
 | `struct P { x: i64 }` | `type P = { x: Int }` (fields on their own lines, or comma-separated; `nick: Str? = none` is a default); `P { x: 1 }`, `P { x }`, `P { ...p, x: 2 }` |
 | `enum E { A(i64), B }` | `enum E { A(n: Int) B }`, one variant per line, fields named; `E.A(n: 1)`, or `.A(n: 1)` where the type is known; pattern `A(n)` |
 | `impl P { fn f(&self) fn g(&mut self) fn new() -> Self }` | `impl P { fn f(self) fn g(mut self) fn new() -> P }`; `P.new()`; call `g` on a `var` |
@@ -46,7 +46,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 7. `let n = opt else { ... }` unwraps an optional; `let Num(n) = v else`, `let Some(Cell(to)) = x else` and `let Ok(v) = res else` work as in Rust. A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
 8. Closures cannot change captured `var`s: use a `for` loop.
 9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
-10. Decimal: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
+10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
 Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
@@ -63,6 +63,8 @@ Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `B
 Short signatures: parameter names only, no `()` on a method without arguments, and no return type when it is `Bool`, `Int`, `()` or the receiver's own type.
 Int:      Int.parse(text) -> Result<Int, ParseError> · to_float -> Float · to_str -> Str · abs
           min(other) · max(other) · clamp(lo, hi) · pow(exp) · to_decimal -> Decimal
+          checked_add(other) -> Int? · checked_sub(other) -> Int? · checked_mul(other) -> Int?
+          checked_div(other) -> Int?
 Float:    Float.parse(text) -> Result<Float, ParseError> · to_int · to_str -> Str · abs
           min(other) · max(other) · floor · ceil · round · to_fixed(digits) -> Str · sqrt
           is_nan

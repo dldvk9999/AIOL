@@ -72,14 +72,14 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
     // entry
     match entry {
         Entry::Main => {
-            out.push_str("int main(int argc, char** argv) {\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n");
             match air.main {
                 Some(m) => {
-                    let _ = writeln!(out, "  AV r = {}();\n  return aiol_finish_main(r, {});", air.fns[m as usize].name, air.main_returns_result as i32);
+                    // The body runs on a thread with a large stack (`aiol_run_main`).
+                    let _ = writeln!(out, "static int aiol_body(void) {{\n  AV r = {}();\n  return aiol_finish_main(r, {});\n}}", air.fns[m as usize].name, air.main_returns_result as i32);
+                    out.push_str("int main(int argc, char** argv) {\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n  return aiol_run_main(aiol_body);\n}\n");
                 }
-                None => out.push_str("  fputs(\"error: this package has no `main` function\\n\", stderr);\n  return 1;\n"),
+                None => out.push_str("int main(int argc, char** argv) {\n  (void)argc;\n  (void)argv;\n  fputs(\"error: this package has no `main` function\\n\", stderr);\n  return 1;\n}\n"),
             }
-            out.push_str("}\n");
         }
         Entry::Tests => {
             for (i, t) in air.tests.iter().enumerate() {
@@ -97,7 +97,8 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
                 out.push_str("  {0}\n");
             }
             out.push_str("};\n");
-            let _ = writeln!(out, "int main(int argc, char** argv) {{\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n  return aiol_run_tests(TESTS, {});\n}}", air.tests.len());
+            let _ = writeln!(out, "static int aiol_body(void) {{ return aiol_run_tests(TESTS, {}); }}", air.tests.len());
+            out.push_str("int main(int argc, char** argv) {\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n  return aiol_run_main(aiol_body);\n}\n");
         }
     }
     out

@@ -12,6 +12,9 @@
 #include <sys/stat.h>
 #include <dirent.h>
 #include <dlfcn.h>
+#include <pthread.h>
+#include <signal.h>
+#include <sys/mman.h>
 #endif
 
 /* ---------------------------------------------------------------- panics and test control */
@@ -532,6 +535,76 @@ static int aiol_finish_main(AV r, int is_result) {
   fflush(stdout);
   return 0;
 }
+
+/* ---------------------------------------------------------------- the program's stack
+ * The program runs on a thread with a 1 GiB stack. It is reserved, not committed, so deep
+ * recursion (a parser on 100 000 nested parentheses) works, and running past it is a panic
+ * with a message instead of a bare segfault. */
+#define AIOL_STACK ((size_t)1 << 30)
+#define AIOL_GUARD ((size_t)1 << 20)
+typedef int (*AMain)(void);
+typedef struct AMainCall { AMain f; int r; } AMainCall;
+#ifdef _WIN32
+static DWORD WINAPI aiol_main_thread(LPVOID p) {
+  AMainCall* c = p;
+  c->r = c->f();
+  return 0;
+}
+static int aiol_run_main(AMain f) {
+  AMainCall c = {f, 0};
+  HANDLE h = CreateThread(NULL, AIOL_STACK, aiol_main_thread, &c, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+  if (!h) return f();
+  WaitForSingleObject(h, INFINITE);
+  CloseHandle(h);
+  return c.r;
+}
+#else
+static char* g_guard;
+static void aiol_on_fault(int sig, siginfo_t* si, void* uc) {
+  (void)uc;
+  char* a = (char*)si->si_addr;
+  if (g_guard && a >= g_guard && a < g_guard + AIOL_GUARD) {
+    static const char m[] = "panic: stack overflow: the recursion is too deep\n";
+    if (write(2, m, sizeof m - 1) < 0) _exit(101);
+    _exit(101);
+  }
+  signal(sig, SIG_DFL); /* any other fault crashes as before */
+}
+static void* aiol_main_thread(void* p) {
+  AMainCall* c = p;
+  static char alt[1 << 16];
+  stack_t ss;
+  memset(&ss, 0, sizeof ss);
+  ss.ss_sp = alt;
+  ss.ss_size = sizeof alt;
+  sigaltstack(&ss, NULL);
+  struct sigaction sa;
+  memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = aiol_on_fault;
+  sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+  sigemptyset(&sa.sa_mask);
+  sigaction(SIGSEGV, &sa, NULL);
+  sigaction(SIGBUS, &sa, NULL);
+  c->r = c->f();
+  return NULL;
+}
+static int aiol_run_main(AMain f) {
+  AMainCall c = {f, 0};
+  char* m = mmap(NULL, AIOL_STACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+  if (m == MAP_FAILED) return f();
+  mprotect(m, AIOL_GUARD, PROT_NONE);
+  pthread_attr_t at;
+  pthread_t t;
+  pthread_attr_init(&at);
+  if (pthread_attr_setstack(&at, m + AIOL_GUARD, AIOL_STACK - AIOL_GUARD) != 0 || pthread_create(&t, &at, aiol_main_thread, &c) != 0) {
+    munmap(m, AIOL_STACK);
+    return f();
+  }
+  g_guard = m;
+  pthread_join(t, NULL);
+  return c.r;
+}
+#endif
 
 /* ---------------------------------------------------------------- tests */
 typedef AV (*ATestFn)(AV* args);

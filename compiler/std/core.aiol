@@ -51,6 +51,14 @@ impl Int {
   pub extern "aiol" fn pow(self, exp: Int) -> Int
   /// The same number as an exact Decimal.
   pub extern "aiol" fn to_decimal(self) -> Decimal
+  /// `self + other`, or `none` when it overflows (`+` panics instead).
+  pub extern "aiol" fn checked_add(self, other: Int) -> Int?
+  /// `self - other`, or `none` when it overflows.
+  pub extern "aiol" fn checked_sub(self, other: Int) -> Int?
+  /// `self * other`, or `none` when it overflows.
+  pub extern "aiol" fn checked_mul(self, other: Int) -> Int?
+  /// `self / other` (truncated), or `none` when `other` is 0 or the result overflows.
+  pub extern "aiol" fn checked_div(self, other: Int) -> Int?
 }
 
 impl Float {

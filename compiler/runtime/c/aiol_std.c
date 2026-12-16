@@ -33,6 +33,10 @@ static AV rt_Int_pow(AV b, AV e) {
   for (int64_t i = 0; i < e.u.i; i++) r = aiol_imul(r, b);
   return r;
 }
+static AV rt_Int_checked_add(AV a, AV b) { int64_t r; return __builtin_add_overflow(a.u.i, b.u.i, &r) ? AV_NONE : AV_INT(r); }
+static AV rt_Int_checked_sub(AV a, AV b) { int64_t r; return __builtin_sub_overflow(a.u.i, b.u.i, &r) ? AV_NONE : AV_INT(r); }
+static AV rt_Int_checked_mul(AV a, AV b) { int64_t r; return __builtin_mul_overflow(a.u.i, b.u.i, &r) ? AV_NONE : AV_INT(r); }
+static AV rt_Int_checked_div(AV a, AV b) { return b.u.i == 0 || (a.u.i == INT64_MIN && b.u.i == -1) ? AV_NONE : AV_INT(a.u.i / b.u.i); }
 static AV rt_Float_parse(AV s) {
   const char* p = STR(s)->d;
   int64_t n = STR(s)->len, i = 0, digits = 0;
