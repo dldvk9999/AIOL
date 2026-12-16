@@ -1,0 +1,87 @@
+{
+ "name": "ab2-old",
+ "lang": "aiol",
+ "agent": "subagent (Opus 5.5, general-purpose)",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 0,
+   "secs": 300.1,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 87196
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 1,
+   "secs": 373.9,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 96759
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 2,
+   "secs": 408.0,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 103827
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 3,
+   "secs": 281.3,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 86268
+   },
+   "failures": []
+  }
+ ]
+}

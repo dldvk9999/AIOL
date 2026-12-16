@@ -167,6 +167,18 @@ Rows 74 to 77 are what the agents reported next, fixed afterwards.
 | 76 | "A local name is used once per function": three runs were unsure whether it covers loop variables in separate loops, other branches or `match` arm bindings, and used new names to be safe | the checker only refuses a name that is still in scope; the card now says so ("separate loops, branches and `match` arms may reuse a name") and E1006 says "already a local in scope here" |
 | 77 | `Int` overflow panics and std has no checked or wrapping arithmetic, and the card does not say how large a `Decimal` gets; `reg-vm` runs wrote their own overflow checks and one `sheet-eval` run used scaled `Int` to be safe | `Int.checked_add`/`checked_sub`/`checked_mul`/`checked_div` return `Int?` (as in Rust; on the web, outside ±2^53 is `none`), listed in the generated std section; the card says `Decimal` has no size limit. Conformance test on both backends |
 
+## Round 9: rows 74–77, measured on `sheet-eval`
+
+4 runs before and after rows 74–77, Python as the control (`results/ab2-2026-12-16`). Every run
+solved every case. Tokens fell 9% (93.5k to 85.1k), mostly because no run had to work around a
+stack overflow. What the runs hit next is open.
+
+| # | friction | fix |
+|---|---|---|
+| 78 | `var left = self.term() else { ... }`: "expected newline or `}` after statement, found `else`", then a follow-on E2001; the run rewrote it as `let` plus `var` (1 run) | open: accept `var x = opt else { ... }`, or say that only `let` takes `else` |
+| 79 | `const LIMIT: Int = 1000000000000` then `v.abs() >= LIMIT` with a `Decimal` `v`: "cannot compare `Decimal` with `Int`". The card says Int literals fit where a Decimal is expected, and the run read that as covering an `Int` constant (1 run) | open: a fix that writes `LIMIT.to_decimal()` (or declares the constant `Decimal`) |
+| 80 | The card does not say that `Decimal.to_str` keeps the scale (`2.50`, `7.5000`); two runs looked it up or wrote their own formatter | open |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

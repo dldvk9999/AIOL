@@ -333,6 +333,22 @@ None of the six runs with the fixes did; their one compile error was `??` on a `
 Tokens did not move (+1.3%, inside the ±15k spread of `sheet-eval`). The gap to Python is mostly
 `sheet-eval` (AIOL 94k–124k, Python 67k); on `cron-next` it is about 15% and on `reg-vm` within noise.
 
+### Friction fixes (DOGFOOD rows 74–77)
+
+Same session, `sheet-eval` only (where most of the gap to Python was), 4 runs per AIOL arm and
+2 of Python ([results/ab2-2026-12-16](results/ab2-2026-12-16)): the compiler and card of `0b23d8f`,
+then `d310c74`. Seven runs hit the usage limit and were prepared again and rerun from scratch.
+
+| run | fully solved | first attempt builds | toolchain calls | failing calls | tokens (mean) | tokens (range) |
+|---|---|---|---|---|---|---|
+| `0b23d8f` | 4 of 4 | 4 of 4 | 12.2 | 0.8 | 93.5k | 86k–104k |
+| `d310c74` | 4 of 4 | 4 of 4 | 11.5 | 1.0 | 85.1k (−9%) | 84k–87k |
+| Python | 2 of 2 | 2 of 2 | 28.0 | 10.5 | 70.0k | 65k–74k |
+
+Two of the four `0b23d8f` runs found that their recursive formula parser segfaults at about
+4 500 levels and spent 10k–17k extra tokens making it shallower (row 75); no `d310c74` run did, and
+their spread fell from 18k to 3.5k. The gap to Python on this task went from about +55% to +22%.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

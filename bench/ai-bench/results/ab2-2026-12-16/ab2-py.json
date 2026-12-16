@@ -1,0 +1,47 @@
+{
+ "name": "ab2-py",
+ "lang": "python",
+ "agent": "subagent (Opus 5.5, general-purpose)",
+ "results": [
+  {
+   "lang": "python",
+   "task": "sheet-eval",
+   "run": 0,
+   "secs": 276.9,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 28,
+   "first_builds": true,
+   "tool_calls": 34,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 74493
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "sheet-eval",
+   "run": 1,
+   "secs": 193.7,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 28,
+   "first_builds": true,
+   "tool_calls": 22,
+   "tool_failures": 11,
+   "usage": {
+    "total_tokens": 65412
+   },
+   "failures": []
+  }
+ ]
+}
