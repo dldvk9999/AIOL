@@ -314,6 +314,25 @@ Token differences are within ±0.4%, which is noise at this size. The code chang
 (`pub` items 48 → 10, `unwrap_or_else` and type arguments used) and the card shrank from 5.8k to
 5.7k tokens. Both 92-of-98 rows are one `notes` run each that used `RelPath.parse(".")` (row 62).
 
+### Friction fixes (DOGFOOD rows 63–70)
+
+Same session, the three hard tasks × 2 runs per arm
+([results/ab-2026-12-15](results/ab-2026-12-15)): the compiler and card of `fb87920`, then the
+compiler and card with rows 63–70 fixed, and Python as the control. Seven runs hit the 5-hour
+usage limit and were prepared again and rerun from scratch the next day.
+
+| run | fully solved | first attempt builds | first attempt hidden | toolchain calls | failing calls | tokens (mean) |
+|---|---|---|---|---|---|---|
+| `fb87920` | 6 of 6 | 5 of 6 | 100 of 190 | 10.5 | 1.0 | 85.6k |
+| rows 63–70 fixed | 6 of 6 | 5 of 6 | 134 of 190 | 10.7 | 0.8 | 86.8k |
+| Python | 6 of 6 | 6 of 6 | 190 of 190 | 93.7 | 27.3 | 68.5k |
+
+Three of the six `fb87920` runs hit a friction that was fixed: both `sheet-eval` runs named a
+variant `Err` (row 64) and one `reg-vm` run wrote `let Tok.Word(text) = toks[0] else` (row 65).
+None of the six runs with the fixes did; their one compile error was `??` on a `Result` (row 74).
+Tokens did not move (+1.3%, inside the ±15k spread of `sheet-eval`). The gap to Python is mostly
+`sheet-eval` (AIOL 94k–124k, Python 67k); on `cron-next` it is about 15% and on `reg-vm` within noise.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

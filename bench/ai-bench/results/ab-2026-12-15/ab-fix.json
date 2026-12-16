@@ -1,0 +1,127 @@
+{
+ "name": "ab-fix",
+ "lang": "aiol",
+ "agent": "subagent (Opus 5.5, general-purpose)",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "cron-next",
+   "run": 0,
+   "secs": 194.9,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 69176
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "cron-next",
+   "run": 1,
+   "secs": 255.6,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 78687
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "reg-vm",
+   "run": 0,
+   "secs": 223.9,
+   "timed_out": false,
+   "passed": 34,
+   "cases": 34,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 34,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 78322
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "reg-vm",
+   "run": 1,
+   "secs": 260.2,
+   "timed_out": false,
+   "passed": 34,
+   "cases": 34,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 34,
+   "first_builds": true,
+   "tool_calls": 8,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 76648
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 0,
+   "secs": 339.8,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 10,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 93680
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "sheet-eval",
+   "run": 1,
+   "secs": 589.2,
+   "timed_out": false,
+   "passed": 28,
+   "cases": 28,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 124026
+   },
+   "failures": []
+  }
+ ]
+}

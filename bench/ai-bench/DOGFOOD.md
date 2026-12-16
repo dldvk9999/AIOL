@@ -137,7 +137,7 @@ languages. Their Python and AIOL references were written independently and agree
 cases. Then 36 runs (Python, TypeScript, Rust and three AIOL cards, 2 runs of each task) solved
 every case: the agents wrote their own reference implementations and fuzzed against them. The hard
 tasks split tokens and time, not correctness (results in `results/hard-2026-12-12`). Rows 63 to 70
-are open.
+were fixed afterwards and measured in round 8.
 
 | # | friction | fix |
 |---|---|---|
@@ -152,6 +152,20 @@ are open.
 | 71 | The card's helper `fn usage() -> Never uses io, env { io.eprint(USAGE); env.exit(2) }` does not compile: `;` does not separate statements | the card describes the helper in words |
 | 72 | Harness: `node --check` on Node 22.23 does not strip types, so a TypeScript file with `type X = ...` counted as not building | `run.py` strips types with `module.stripTypeScriptTypes` and checks the result |
 | 73 | Card A/B on the three hard tasks (same session, 6 runs per card, all solved): the card's complete program had two `test` blocks and the `aiol new` template one, and runs wrote and ran tests before the program worked. Without them (D2) tokens fell 5%, first builds went from 3/6 to 5/6. A card written as differences from Rust with a short-signature std (stage 6, 5.97k to 4.38k tokens) fell 7%, first builds 5/6, failing calls per run 1.8 to 0.7 | both adopted: tests out of the card's example and the templates; the card is a Rust → AIOL table plus rules Rust does not have; the std section is generated in the short form (T10) |
+
+## Round 8: the friction fixes, measured
+
+The hard tasks again, 2 runs each, with the compiler and card before and after rows 63–70 and
+Python as the control (`results/ab-2026-12-15`, see the README). Every run solved every case.
+Three of the six runs before the fixes hit rows 64 and 65; none after. Tokens did not change.
+What the agents reported next is open.
+
+| # | friction | fix |
+|---|---|---|
+| 74 | `Decimal.parse(s) ?? 0d`: the error says the left side is a `Result`, but its fix is "Remove `?? ...`", which leaves a `Result` (1 run) | open: suggest `.unwrap_or(...)` (or `.ok() ?? ...`) for a `Result` |
+| 75 | A recursive formula parser segfaults on the native target at about 4 000–8 000 levels (nested parentheses or a long `+` chain), with no message. Two `sheet-eval` runs found it; one spent about 30k tokens rewriting without recursion | open: a larger main stack, or a "stack overflow" message |
+| 76 | "A local name is used once per function": three runs were unsure whether it covers loop variables in separate loops, other branches or `match` arm bindings, and used new names to be safe | open: the card says where a name may be used again |
+| 77 | `Int` overflow panics and std has no checked or wrapping arithmetic, and the card does not say how large a `Decimal` gets; `reg-vm` runs wrote their own overflow checks and one `sheet-eval` run used scaled `Int` to be safe | open |
 
 ## What the compiler caught in the references
 

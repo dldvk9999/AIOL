@@ -352,7 +352,10 @@ def score_run(lang, task, run, base, ws, out_dir, stdout="", secs=None, timed_ou
         for root, _, files in os.walk(first_dir):
             for f in files:
                 src = os.path.join(root, f)
-                shutil.copy(src, os.path.join(fws, os.path.relpath(src, first_dir)))
+                dst = os.path.join(fws, os.path.relpath(src, first_dir))
+                # The snapshot can hold a folder the agent removed later.
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy(src, dst)
         first = evaluate(lang, fws, task)
     else:
         first = final
