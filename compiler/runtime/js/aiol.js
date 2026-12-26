@@ -872,12 +872,49 @@ const $rt = (() => {
     runEffect(e);
   }
   function untrack(f) { const prev = observer; observer = null; try { return f(); } finally { observer = prev; } }
-  function newOwner(parent) { const o = { effects: [], children: [], dead: false }; if (parent) parent.children.push(o); return o; }
+  function newOwner(parent) { const o = { effects: [], children: [], cleanups: [], dead: false }; if (parent) parent.children.push(o); return o; }
   function dispose(o) {
     o.dead = true;
     for (const e of o.effects) { e.dead = true; unsubscribe(e); }
     for (const c of o.children) dispose(c);
-    o.effects = []; o.children = [];
+    for (const f of o.cleanups) uiGuard(f);
+    o.effects = []; o.children = []; o.cleanups = [];
+  }
+  // Routes in the address: `Detail(id: 5)` is `/detail/5`, the first variant (with no fields) `/`.
+  const kebab = (n) => n.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  function routePath(v, t) {
+    const d = T[t];
+    if (!d || d.k !== "enum") return "/" + encodeURIComponent(jsonStr(v, t));
+    const [name, fields] = d.variants[v.$v];
+    if (v.$v === 0 && fields.length === 0) return "/";
+    const parts = [kebab(name)];
+    for (const [f, ft] of fields) {
+      const k = T[ft] ? T[ft].k : "dyn";
+      parts.push(encodeURIComponent(k === "str" ? v[f] : k === "int" || k === "float" || k === "bool" ? String(v[f]) : jsonStr(v[f], ft)));
+    }
+    return "/" + parts.join("/");
+  }
+  function routeParse(path, t) {
+    const d = T[t];
+    const segs = path.replace(/^\/+|\/+$/g, "").split("/").filter((x) => x !== "").map(decodeURIComponent);
+    if (!d || d.k !== "enum") { const r = segs.length ? decodeJson(t, segs[0]) : null; return r && r.ok ? r.v : null; }
+    if (segs.length === 0) return d.variants[0][1].length === 0 ? { $a: d.adt, $v: 0 } : null;
+    const vi = d.variants.findIndex(([n]) => kebab(n) === segs[0]);
+    if (vi < 0) return null;
+    const fields = d.variants[vi][1];
+    if (segs.length !== fields.length + 1) return null;
+    const o = { $a: d.adt, $v: vi };
+    for (let i = 0; i < fields.length; i++) {
+      const [f, ft] = fields[i];
+      const k = T[ft] ? T[ft].k : "dyn";
+      const raw = segs[i + 1];
+      if (k === "str") o[f] = raw;
+      else if (k === "int") { if (!/^-?\d+$/.test(raw)) return null; o[f] = Number(raw); }
+      else if (k === "float") { const n = Number(raw); if (raw === "" || Number.isNaN(n)) return null; o[f] = n; }
+      else if (k === "bool") { if (raw !== "true" && raw !== "false") return null; o[f] = raw === "true"; }
+      else { const r = decodeJson(ft, raw); if (!r.ok) return null; o[f] = r.v; }
+    }
+    return o;
   }
   function insert(h, node) { h.el.insertBefore(node, h.before); }
   function marker() { return document.createComment(""); }
@@ -894,6 +931,8 @@ const $rt = (() => {
     content({ el: e, before: null, owner: h.owner });
   }
   const TEXT_STYLES = ["body", "title", "caption"];
+  const COLORS = ["default", "muted", "primary", "danger", "success"];
+  const BUTTON_STYLES = ["default", "primary", "danger", "plain"];
   const U = {
     ui_state: (v) => ({ v, subs: new Set() }),
     ui_computed: (fn) => ({ computed: true, fn, v: undefined, dirty: true, deps: new Set(), subs: new Set() }),
@@ -977,17 +1016,18 @@ const $rt = (() => {
     },
     std_ui_Column: (h, gap, padding, content) => box(h, "aiol-col", gap, padding, content),
     std_ui_Row: (h, gap, padding, content) => box(h, "aiol-row", gap, padding, content),
-    std_ui_Text: (h, text, style, strike) => {
+    std_ui_Text: (h, text, style, color, strike) => {
       const e = elem("span", "aiol-text");
       insert(h, e);
       effect(h.owner, () => { e.textContent = text(); });
-      effect(h.owner, () => { e.dataset.style = TEXT_STYLES[style().$v]; e.classList.toggle("aiol-strike", strike()); });
+      effect(h.owner, () => { e.dataset.style = TEXT_STYLES[style().$v]; e.dataset.color = COLORS[color().$v]; e.classList.toggle("aiol-strike", strike()); });
     },
-    std_ui_Button: (h, label, onClick) => {
+    std_ui_Button: (h, label, onClick, style, disabled) => {
       const e = elem("button", "aiol-button");
       e.type = "button";
       insert(h, e);
       effect(h.owner, () => { e.textContent = label(); });
+      effect(h.owner, () => { e.dataset.style = BUTTON_STYLES[style().$v]; e.disabled = disabled(); });
       e.addEventListener("click", () => call(onClick));
     },
     std_ui_TextField: (h, value, placeholder, onSubmit) => {
@@ -1034,6 +1074,59 @@ const $rt = (() => {
       });
     },
     std_ui_Spacer: (h) => { insert(h, elem("div", "aiol-spacer")); },
+    std_ui_Divider: (h) => { insert(h, elem("hr", "aiol-divider")); },
+    std_ui_Spinner: (h, label) => {
+      const e = elem("div", "aiol-spinner");
+      e.setAttribute("role", "status");
+      insert(h, e);
+      effect(h.owner, () => { e.setAttribute("aria-label", label()); });
+    },
+    std_ui_Scroll: (h, maxHeight, gap, content) => {
+      const e = elem("div", "aiol-scroll aiol-col");
+      insert(h, e);
+      effect(h.owner, () => { e.style.maxHeight = maxHeight() + "px"; e.style.gap = gap() + "px"; });
+      content({ el: e, before: null, owner: h.owner });
+    },
+    std_ui_Image: (h, src, alt, width, height) => {
+      const e = elem("img", "aiol-image");
+      insert(h, e);
+      effect(h.owner, () => { e.src = src(); });
+      effect(h.owner, () => { const a = alt(); e.alt = a === null ? "" : a; if (a === null) e.setAttribute("role", "presentation"); else e.removeAttribute("role"); });
+      effect(h.owner, () => { const w = width(), ht = height(); e.style.width = w > 0 ? w + "px" : ""; e.style.height = ht > 0 ? ht + "px" : ""; });
+    },
+    // `task(deps) { ... }`: runs now and when a dependency's value changes.
+    ui_task: (h, deps, body) => {
+      let run = null, prev;
+      h.owner.cleanups.push(() => { if (run) run.alive = false; });
+      effect(h.owner, () => {
+        const d = deps();
+        if (run && eq(d, prev)) return;
+        prev = d;
+        untrack(() => {
+          if (run) run.alive = false;
+          const r = run = { alive: true };
+          call(body, r);
+        });
+      });
+    },
+    ui_task_set: (run, c, v) => { if (run.alive) U.ui_set(c, v); },
+    std_ui_Router: (t, h, route, content) => {
+      const hasHistory = typeof window !== "undefined" && window.history && window.location;
+      const here = () => (hasHistory ? window.location.hash.replace(/^#/, "") : "");
+      if (hasHistory) {
+        const start = routeParse(here() || "/", t);
+        if (start !== null && here() !== "") route.set(start);
+        else history.replaceState(history.state, "", "#" + routePath(untrack(route.get), t));
+        const onPop = () => { const r = routeParse(here() || "/", t); if (r !== null) route.set(r); };
+        window.addEventListener("popstate", onPop);
+        h.owner.cleanups.push(() => window.removeEventListener("popstate", onPop));
+        effect(h.owner, () => {
+          const p = routePath(route.get(), t);
+          if (p !== here()) history.pushState(null, "", "#" + p);
+        });
+      }
+      content(h);
+    },
   };
 
   // ---------------------------------------------------------------- program entry

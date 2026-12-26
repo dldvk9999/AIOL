@@ -1256,7 +1256,9 @@ impl<'c> Parser<'c> {
                 let value = self.parse_expr();
                 StmtKind::State { name, ty, value }
             }
-            Tok::Ident(s) if s == "task" && self.in_view && matches!(self.peek_n(1), Tok::LParen | Tok::LBrace) => {
+            // `task {` outside a view still parses, so the checker can say where it belongs
+            // (`task(x)` there stays a call of a function named `task`).
+            Tok::Ident(s) if s == "task" && (self.in_view && matches!(self.peek_n(1), Tok::LParen | Tok::LBrace) || matches!(self.peek_n(1), Tok::LBrace)) => {
                 self.bump();
                 let mut deps = Vec::new();
                 if self.eat(&Tok::LParen) {

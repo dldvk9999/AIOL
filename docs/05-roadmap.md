@@ -154,8 +154,8 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 3a | `view`·`state`·파생 `let`·`bind`·`key`·view 안 `fn`, `Row { ... }` 자식 블록, `std.ui` 위젯 8개, 세밀 반응성 JS 런타임(시그널·키 리스트·분기 영역), `view Main` 진입점, `aiol build --target web`, `aiol spec ui`, 진단 E2025~E2027 | 완료 (12-26, todo가 브라우저에서 추가·체크·필터·저장까지 동작) |
-| 3b | `task`(비동기 로딩·취소), `Router`, 테마 토큰·색, 위젯 더(`Scroll`, `Image` alt 필수, `Spinner`…), 전역 상태(Q3) | 다음 |
-| 3c | 개발 서버 + 핫 리로드(state 유지) | |
+| 3b | `task`(의존 값 바뀌면 재실행, 밀려난 실행의 쓰기 버림), `Router(bind route)`(enum 라우트 ↔ `#/detail/5`, 뒤로가기·새로고침), 테마 색(`Color`, `ButtonStyle`, 다크 모드), `Scroll`·`Image`(alt 필수)·`Spinner`·`Divider`, 전역 상태(Q3: view에 두고 `bind`로 내려주기) | 완료 (12-26) |
+| 3c | 개발 서버 + 핫 리로드(state 유지) | 다음 |
 | 3d | 데스크톱 셸: WebView2(Windows), WebKitGTK(Linux) | |
 | 3e | `aiol ui tree`, UI 스냅샷 테스트, AI-bench UI 과제 | |
 
@@ -217,4 +217,4 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 1. ~~새 과제로 측정~~ (12-26 완료: 10런 전부 100%, AIOL 토큰 +25%·+16%, 마찰 2건 수정. DOGFOOD 11차). 남은 것: `http`에 리다이렉트 안 따라가는 옵션, 그리고 HTTP 과제에서 AIOL이 std 문서를 9~16번 찾아보는 비용 줄이기.
 2. **과제 확장**: 21개 → 30개. 남은 종류: 간단한 서버(가짜 클라이언트), 더 큰 편집 과제(10파일 이상), 상태 기계·데이터 변환.
 3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음, 웹 타깃 깊은 재귀(Node 스택 그대로).
-4. Phase 3(UI): 3a 완료(12-26). 다음은 3b(`task`·`Router`·테마) → 3c(핫 리로드) → 3d(데스크톱 셸) → 3e(`aiol ui tree`·UI 과제).
+4. Phase 3(UI): 3a·3b 완료(12-26). 다음은 3c(핫 리로드) → 3d(데스크톱 셸) → 3e(`aiol ui tree`·UI 과제).

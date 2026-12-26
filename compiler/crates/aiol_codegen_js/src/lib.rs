@@ -76,7 +76,25 @@ pub fn html_page(title: &str, script: &str) -> String {
   .aiol-col {{ flex-direction: column; }}
   .aiol-row {{ flex-direction: row; align-items: center; }}
   .aiol-row > .aiol-field {{ flex: 1; }}
+  .aiol-col > :is(.aiol-button, .aiol-seg, .aiol-check, .aiol-spinner, .aiol-image) {{ align-self: flex-start; }}
+  :root {{ --aiol-fg: #1d1d1f; --aiol-muted: #6e6e73; --aiol-primary: #0a66d9; --aiol-danger: #c62828; --aiol-success: #1e7d34; --aiol-line: #c7c7cc; --aiol-surface: #fff; --aiol-hover: #f2f2f7; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --aiol-fg: #f2f2f7; --aiol-muted: #98989d; --aiol-primary: #4c9bff; --aiol-danger: #ff6b6b; --aiol-success: #4cd964; --aiol-line: #48484a; --aiol-surface: #2c2c2e; --aiol-hover: #3a3a3c; }} }}
   .aiol-text {{ font-size: 15px; line-height: 1.4; }}
+  .aiol-text[data-color="muted"] {{ color: var(--aiol-muted); }}
+  .aiol-text[data-color="primary"] {{ color: var(--aiol-primary); }}
+  .aiol-text[data-color="danger"] {{ color: var(--aiol-danger); }}
+  .aiol-text[data-color="success"] {{ color: var(--aiol-success); }}
+  .aiol-button[data-style="primary"] {{ background: var(--aiol-primary); border-color: var(--aiol-primary); color: #fff; }}
+  .aiol-button[data-style="danger"] {{ background: var(--aiol-danger); border-color: var(--aiol-danger); color: #fff; }}
+  .aiol-button[data-style="plain"] {{ background: transparent; border-color: transparent; color: var(--aiol-primary); }}
+  .aiol-button[data-style="primary"]:hover, .aiol-button[data-style="danger"]:hover {{ filter: brightness(1.08); }}
+  .aiol-button:disabled {{ opacity: .45; cursor: default; filter: none; }}
+  .aiol-divider {{ border: 0; border-top: 1px solid var(--aiol-line); margin: 4px 0; width: 100%; }}
+  .aiol-scroll {{ overflow-y: auto; display: flex; flex-direction: column; }}
+  .aiol-image {{ max-width: 100%; display: block; }}
+  .aiol-spinner {{ width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--aiol-line); border-top-color: var(--aiol-primary); animation: aiol-spin .8s linear infinite; }}
+  @keyframes aiol-spin {{ to {{ transform: rotate(360deg); }} }}
+  @media (prefers-reduced-motion: reduce) {{ .aiol-spinner {{ animation-duration: 2.4s; }} }}
   .aiol-text[data-style="title"] {{ font-size: 24px; font-weight: 650; }}
   .aiol-text[data-style="caption"] {{ font-size: 13px; color: #6e6e73; }}
   .aiol-strike {{ text-decoration: line-through; color: #8e8e93; }}

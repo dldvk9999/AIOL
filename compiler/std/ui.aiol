@@ -15,6 +15,23 @@ pub enum TextStyle {
   Caption
 }
 
+/// Colors from the theme (they follow light and dark mode): no raw colors, no CSS.
+pub enum Color {
+  Default
+  Muted
+  Primary
+  Danger
+  Success
+}
+
+/// How a button looks: `Primary` for the main action, `Danger` for a destructive one.
+pub enum ButtonStyle {
+  Default
+  Primary
+  Danger
+  Plain
+}
+
 /// Children top to bottom, `gap` pixels apart, inside `padding` pixels.
 pub extern "aiol" view Column(gap: Int = 0, padding: Int = 0, content: fn()) uses ui
 
@@ -22,10 +39,10 @@ pub extern "aiol" view Column(gap: Int = 0, padding: Int = 0, content: fn()) use
 pub extern "aiol" view Row(gap: Int = 0, padding: Int = 0, content: fn()) uses ui
 
 /// A line of text; `strike` draws a line through it.
-pub extern "aiol" view Text(text: Str, style: TextStyle = .Body, strike: Bool = false) uses ui
+pub extern "aiol" view Text(text: Str, style: TextStyle = .Body, color: Color = .Default, strike: Bool = false) uses ui
 
-/// A push button.
-pub extern "aiol" view Button(label: Str, on_click: fn()) uses ui
+/// A push button; `label` is also what screen readers say.
+pub extern "aiol" view Button(label: Str, on_click: fn(), style: ButtonStyle = .Default, disabled: Bool = false) uses ui
 
 /// A one-line text input bound to a `Str` state; Enter calls `on_submit`.
 pub extern "aiol" view TextField(value: Binding<Str>, placeholder: Str = "", on_submit: fn() = || {}) uses ui
@@ -38,3 +55,21 @@ pub extern "aiol" view SegmentedControl<T>(selection: Binding<T>, options: List<
 
 /// Takes the free space in a `Column` or `Row`.
 pub extern "aiol" view Spacer() uses ui
+
+/// Children top to bottom in a box that scrolls when they are taller than `max_height` pixels.
+pub extern "aiol" view Scroll(max_height: Int, gap: Int = 0, content: fn()) uses ui
+
+/// A picture. `alt` says what it shows; `alt: none` marks it as decoration.
+pub extern "aiol" view Image(src: Str, alt: Str?, width: Int = 0, height: Int = 0) uses ui
+
+/// A busy indicator, while something loads.
+pub extern "aiol" view Spinner(label: Str = "Loading") uses ui
+
+/// A thin line between parts of a page.
+pub extern "aiol" view Divider() uses ui
+
+/// Shows the page for `route` (a state of an enum: `Router(bind route) { match route { ... } }`).
+/// On the web the route is in the address (`#/detail/5` for `Detail(id: 5)`, `#/` for the first
+/// variant), so links, reload and the back button work; setting the state navigates.
+@reflect
+pub extern "aiol" view Router<R>(route: Binding<R>, content: fn()) uses ui

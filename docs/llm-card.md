@@ -49,7 +49,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; a value shows the decimals it has (`2.50d`, `x.round(4)` shows 4), `.normalize()` drops trailing zeros; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
-Not in this compiler yet, so do not use: `task`, `Router` and widgets beyond `std.ui`, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
+Not in this compiler yet, so do not use: widgets beyond `std.ui`, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
 
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values; a `Url` value at the very start goes in as it is (`url"${base}/s?q=${q}"`, with `base` from `Url.parse`).
@@ -108,7 +108,7 @@ use std.fs  (uses fs)
 use std.json
     json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
-Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer, uses ui) · Url · FakeNet
+Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
@@ -214,6 +214,38 @@ pub view Main() {                       // the app's entry when there is no `fn 
 }
 ```
 Views are drawn only in a view's body and in the `{ ... }` children of views in it; closures such as `on_click` change state. Add `"ui"` to `[capabilities] allow`. A view's parameters are read again when the caller's state changes; `Row { ... }` needs no `()`.
+
+```aiol
+pub enum Route {
+  Home
+  Detail(id: Int)
+}
+
+view DetailPage(id: Int, route: Binding<Route>) uses net {
+  state info: Result<Item, LoadError>? = none
+  task(id) { info = fetch_item(id) }    // runs when shown and when `id` changes; a replaced run's writes are dropped
+
+  Column(gap: 8) {
+    match info {
+      none => Spinner()
+      Ok(it) => Text(it.name)
+      Err(e) => Text("Failed: ${e}", color: .Danger)
+    }
+    Button("Back", on_click: || route.set(.Home), style: .Plain)
+  }
+}
+
+pub view Main() uses net {
+  state route = Route.Home              // shared state lives in a view and is passed down with `bind`
+  Router(bind route) {                  // the address is `#/` or `#/detail/5`; back and reload work
+    match route {
+      Home => Button("Open 5", on_click: || route = .Detail(id: 5), style: .Primary)
+      Detail(id) => DetailPage(id: id, route: bind route)
+    }
+  }
+}
+```
+Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
 <!-- ui:end -->
 
 <!-- planned:begin -->
@@ -234,20 +266,8 @@ pub actor Counter {
 ```
 
 ### UI
-```aiol
-pub view Profile(id: Int) uses net {
-  state user: Result<User, LoadError>? = none
-  task(id) { user = fetch_user(id) }    // runs on mount and when `id` changes
-  match user {
-    none => Spinner()
-    Ok(u) => Text(u.name)
-    Err(e) => Text("Failed: ${e}", color: .danger)
-  }
-}
-```
-- Styling is typed props + theme tokens (`.primary`, `.danger`, `.title`). No CSS.
-- Icon-only `Button` requires `label:`; `Image` requires `alt:`.
-- Routing: `Router(start: Route.Home) |route| { match route { ... } }` with `pub enum Route`.
+- Icon-only `Button` requires `label:`.
+- Desktop windows (Windows, Linux) and hot reload come in later Phase 3 steps.
 
 ### Platform code (rarely needed)
 ```aiol

@@ -25,6 +25,8 @@ struct Cx {
     ui_parent: Option<VarId>,
     /// The `if`/`match` a region's closure is drawing (not a region again inside itself).
     region_skip: Option<ast::ExprId>,
+    /// Inside a `task` body: its run, so a run that a newer one replaced changes no state.
+    task_run: Option<VarId>,
 }
 
 enum Place {
@@ -1317,7 +1319,10 @@ impl<'a> L<'a> {
                 let ops = self.call_args_by_value(&ci, &arg_exprs);
                 self.set_tmp(ty, Rv::CallClosure(c, ops))
             }
-            Callee::Fn(f, _) if self.prog.fns[*f as usize].is_view && self.cx.ui_parent.is_some() => self.view_call(*f, &ci, &arg_exprs),
+            Callee::Fn(f, targs) if self.prog.fns[*f as usize].is_view && self.cx.ui_parent.is_some() => {
+                let targs = targs.clone();
+                self.view_call(*f, &targs, &ci, &arg_exprs)
+            }
             Callee::Fn(f, targs) | Callee::Method(f, targs) => {
                 let is_method = matches!(ci.callee, Callee::Method(..));
                 if is_method {
@@ -1580,7 +1585,10 @@ impl<'a> L<'a> {
     }
 
     fn ui_set(&mut self, cell: VarId, val: Operand) {
-        self.emit(Stmt::Eval(Rv::CallExt { name: "ui_set".into(), args: vec![Operand::Var(cell), val], tds: vec![], awaits: false, async_variant: false }));
+        match self.cx.task_run {
+            Some(run) => self.ui_ext("ui_task_set", vec![Operand::Var(run), Operand::Var(cell), val]),
+            None => self.ui_ext("ui_set", vec![Operand::Var(cell), val]),
+        }
     }
 
     fn ui_ext(&mut self, name: &str, args: Vec<Operand>) {
@@ -1678,9 +1686,43 @@ impl<'a> L<'a> {
                 _ => self.stmt(s),
             }
         }
-        for s in b.stmts.iter().filter(|s| !is_decl(s)) {
+        let is_task = |s: &ast::Stmt| matches!(s.kind, StmtKind::Task { .. });
+        for s in b.stmts.iter().filter(|s| !is_decl(s) && !is_task(s)) {
             self.stmt(s);
         }
+        // Tasks start once the view is drawn.
+        for s in b.stmts.iter() {
+            if let StmtKind::Task { deps, body } = &s.kind {
+                self.ui_task(deps, body);
+            }
+        }
+    }
+
+    /// `task(deps) { ... }`: `ui_task` runs the body now and again when a dependency changes;
+    /// writes from a run that a newer run (or the view going away) replaced are dropped.
+    fn ui_task(&mut self, deps: &'a [Expr], body: &'a ast::Block) {
+        let Some(h) = self.cx.ui_parent else { return };
+        let dep_list = self.lift(
+            false,
+            |_| vec![],
+            |s| {
+                let ops = s.exprs_esc(deps);
+                s.set_tmp(Ty::Unit, Rv::List(ops))
+            },
+        );
+        let run = self.lift(
+            false,
+            |s| {
+                let r = s.new_var("run", Ty::Unit);
+                s.cx.task_run = Some(r);
+                vec![r]
+            },
+            |s| {
+                s.block(body);
+                Operand::Unit
+            },
+        );
+        self.ui_ext("ui_task", vec![Operand::Var(h), dep_list, run]);
     }
 
     /// `let x = e` in drawing code: a derived value, worked out again when what it read changes.
@@ -1758,7 +1800,7 @@ impl<'a> L<'a> {
 
     /// A view drawn by a view: the handle, then per parameter a binding (`bind x`), a
     /// drawing closure (a trailing `{ ... }`), the value (functions and bindings) or a thunk.
-    fn view_call(&mut self, f: FnId, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr]) -> Operand {
+    fn view_call(&mut self, f: FnId, targs: &[Ty], ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr]) -> Operand {
         let Some(h) = self.cx.ui_parent else { return Operand::Unit };
         let prog = self.prog;
         let def = &prog.fns[f as usize];
@@ -1797,7 +1839,8 @@ impl<'a> L<'a> {
             ops.push(op);
         }
         if def.abi.is_some() {
-            self.ui_ext(&mangle(&def.qual), ops);
+            let tds = if def.reflect { targs.iter().map(|t| self.td(t)).collect() } else { Vec::new() };
+            self.emit(Stmt::Eval(Rv::CallExt { name: mangle(&def.qual), args: ops, tds, awaits: false, async_variant: false }));
         } else {
             let idx = self.fn_index(f);
             self.emit(Stmt::Eval(Rv::Call(idx, ops)));

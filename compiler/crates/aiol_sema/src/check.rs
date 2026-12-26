@@ -908,8 +908,16 @@ impl Sema {
                 self.prog.tables.state_locals.insert(id);
                 false
             }
-            StmtKind::Task { .. } => {
-                self.err("E9001", s.span, "`task` is only valid inside views");
+            StmtKind::Task { deps, body } => {
+                let top = self.cx.in_view && self.cx.lambdas.is_empty() && self.cx.scopes.len() == self.cx.view_depth;
+                if !top {
+                    let msg = if self.cx.in_view { "`task` is declared at the top of a view's body" } else { "`task` is only valid inside views" };
+                    self.err("E2026", Span::new(s.span.file, s.span.start, s.span.start + 4), msg);
+                }
+                for d in deps {
+                    self.expr(d, None);
+                }
+                self.task_body(body);
                 false
             }
             StmtKind::Error => false,
@@ -967,6 +975,18 @@ impl Sema {
             self.err("E2001", f.body.span, format!("`{}` must return `{x}`, but its body produces `{y}`", f.sig.name.name));
         }
         self.cx.scopes.pop();
+        let fr = self.cx.lambdas.pop().unwrap();
+        self.cx.loops = fr.saved_loops;
+        self.cx.ui = saved_ui;
+    }
+
+    /// `task(deps) { ... }`: code that runs when the view appears and again when a
+    /// dependency changes; like a view's `fn`, it may change `state` and draws nothing.
+    fn task_body(&mut self, b: &ast::Block) {
+        let saved_loops = std::mem::take(&mut self.cx.loops);
+        let saved_ui = std::mem::replace(&mut self.cx.ui, false);
+        self.cx.lambdas.push(LambdaFrame { ret: Ty::Unit, captures: Vec::new(), calls: Vec::new(), indirect: false, saved_loops });
+        self.block(b, Some(&Ty::Unit), true);
         let fr = self.cx.lambdas.pop().unwrap();
         self.cx.loops = fr.saved_loops;
         self.cx.ui = saved_ui;
@@ -2217,6 +2237,10 @@ impl Sema {
         if !missing.is_empty() {
             let list: Vec<String> = missing.iter().map(|&i| format!("{}: {}", params[i].name, self.ty_str(&ptys[i]))).collect();
             let mut d = Diagnostic::error("E2005", e.span, format!("missing argument(s) for `{fname}`: {}", list.join(", ")));
+            // Accessibility arguments have no default on purpose (docs/02 12.5).
+            if missing.iter().any(|&i| params[i].name == "alt") {
+                d = d.help("`alt` says what the picture shows to people who cannot see it; write `alt: none` when it is only decoration");
+            }
             if let ExprKind::Call { trailing: None, .. } = &e.kind {
                 let ins: Vec<String> = missing.iter().map(|&i| format!("{}: {}", params[i].name, placeholder_for(&self.zonk(&ptys[i])))).collect();
                 let sep = if args.is_empty() { "" } else { ", " };

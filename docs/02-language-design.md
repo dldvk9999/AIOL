@@ -530,14 +530,15 @@ pub view WeatherCard(city: Str) uses net {
   match result {
     none => Spinner()
     Ok(w) => Text("${city}: ${w.temp_c}°C")
-    Err(e) => Text("불러오기 실패: ${e}", color: .danger)
+    Err(e) => Text("불러오기 실패: ${e}", color: .Danger)
   }
 }
 ```
+- 구현(3b): `task`는 view 맨 위 수준에만 쓴다(아니면 E2026). 의존 값(`city`)을 읽어서 값이 바뀌면 다시 돌고, 새 실행이 시작되거나 view가 사라지면 이전 실행이 state에 쓰는 건 버려진다(늦게 온 응답이 화면을 덮지 않음). 진행 중인 요청 자체를 끊는 건 아직 아님.
 
 ### 12.3 스타일링 — 전역 CSS 없음 (P5)
-- 스타일은 **타입이 있는 속성**으로만: `Text("안녕", size: 18, weight: .bold, color: .primary)`.
-- 색·간격·폰트는 테마 토큰(`.primary`, `.danger`, `.title`)을 쓴다. 한 컴포넌트의 스타일 변경이 다른 곳에 새지 않는다.
+- 스타일은 **타입이 있는 속성**으로만: `Text("안녕", style: .Title, color: .Primary)`, `Button("삭제", on_click: ..., style: .Danger)`.
+- 색·크기는 테마 토큰(`Color`: `Default Muted Primary Danger Success`, `TextStyle`: `Body Title Caption`, `ButtonStyle`: `Default Primary Danger Plain`)만 쓴다. 라이트·다크 모드를 따라간다. 한 컴포넌트의 스타일 변경이 다른 곳에 새지 않는다.
 - 반응형 레이아웃: `if screen.width > 600 { Row { ... } } else { Column { ... } }`
 
 ### 12.4 내비게이션 — enum 기반 라우팅
@@ -548,20 +549,22 @@ pub enum Route {
 }
 
 pub view Main() uses storage, net {
-  Router(start: Route.Home) |route| {
+  state route = Route.Home
+  Router(bind route) {
     match route {
-      Home => HomePage()
-      Detail(id) => DetailPage(id: id)
+      Home => HomePage(open: |id| route = .Detail(id: id))
+      Detail(id) => DetailPage(id: id, route: bind route)
     }
   }
 }
 ```
-- 웹에서는 URL(`/`, `/detail/5`)로, 모바일에서는 스택 내비게이션으로 자동 매핑된다.
+- 라우트는 그냥 view의 `state`다. 이동은 그 state를 바꾸는 것(`route = .Detail(id: 5)`), 하위 화면에는 `bind route`(`Binding<Route>`)나 클로저로 넘긴다. 새 문법 없이 state·bind 규칙 그대로.
+- 웹에서는 주소(`#/`, `#/detail/5`: 첫 variant가 `/`, 나머지는 이름을 kebab-case로 + 필드 값)로 매핑돼서 새로고침·뒤로가기·링크가 된다. 모르는 주소면 지금 route로 되돌린다. 모바일에서는 스택 내비게이션으로 매핑할 예정.
 - 라우트가 enum이므로 **없는 페이지로 이동하는 코드는 컴파일이 안 된다**.
 
 ### 12.5 접근성 기본값 (P7)
-- 아이콘만 있는 `Button`은 `label` 인자가 필수.
-- `Image`는 `alt` 필수(장식용이면 `alt: none` 명시).
+- 아이콘만 있는 `Button`은 `label` 인자가 필수(아이콘 버튼이 생길 때).
+- `Image`는 `alt` 필수(장식용이면 `alt: none` 명시). 빠지면 E2005에 이유와 `alt: none` 안내.
 
 ---
 
@@ -671,7 +674,7 @@ extern "js" fn alert(msg: Str) uses ffi          // web 타깃 전용
 |---|---|---|
 | Q1 | 세미콜론 없는 문장 구분의 경계 사례(여러 줄 식) | Go/Kotlin식 규칙 + 포매터가 정규화. EBNF 작성 시 확정 |
 | Q2 | 사용자 정의 효과(algebraic effects) 허용 여부 | v1은 내장 효과만. 수요 보고 v2 검토 |
-| Q3 | 앱 전역 상태 모델 (`store` 선언?) | Phase 3 UI 구현 때 결정 |
+| Q3 | 앱 전역 상태 모델 (`store` 선언?) | 결정(12-26, 3b): 새 문법 없이 상태는 view(보통 `Main`)에 두고 `bind`·인자로 내려준다. UI 벤치 과제에서 넘기는 게 마찰로 나오면 `store`를 다시 검토 |
 | Q4 | 문자열 보간 `{}`가 JSON 등과 충돌 | 해결: 보간은 `${expr}`, 중괄호는 그냥 글자. 1차 비교에서 에이전트가 `"(a[b]{c})"`의 `{c}`를 보간으로 만든 사고 이후 변경. `{지역변수}`는 W2004로 `${}` 수정안 |
 | Q5 | 숫자 타입 세분화 범위 | 기본 `Int`/`Float`/`Decimal`, 나머지는 `std.num` |
 | Q6 | `Float`의 `==`(NaN 처리) | IEEE 동치 + 린트 경고 검토 |

@@ -283,3 +283,35 @@ fn bind_takes_a_state_and_a_binding_parameter() {
     let after = fixed(&src, "E2027");
     assert!(after.contains("Text(draft)"), "{after}");
 }
+
+const ROUTER_APP: &str = "use std.ui.{Binding, Button, Column, Router, Spinner, Text}\n\npub enum Route {\n  Home\n  Detail(id: Int)\n}\n\nview Detail(id: Int, route: Binding<Route>) {\n  state info: Str? = none\n\n  task(id) {\n    info = \"item ${id}\"\n  }\n\n  Column {\n    if let s = info { Text(s, color: .Success) } else { Spinner() }\n    Button(\"Back\", on_click: || route.set(.Home), style: .Plain)\n  }\n}\n\npub view Main() {\n  state route = Route.Home\n\n  Router(bind route) {\n    match route {\n      Home => Button(\"Open\", on_click: || route = .Detail(id: 1), style: .Primary)\n      Detail(id) => Detail(id: id, route: bind route)\n    }\n  }\n}\n";
+
+#[test]
+fn tasks_and_routes_build_for_the_web() {
+    let ds = check(ROUTER_APP);
+    assert!(ds.is_empty(), "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    let dir = std::env::temp_dir().join(format!("aiol-router-{}-{}", std::process::id(), rand_suffix()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"routes\"\n\n[capabilities]\nallow = [\"ui\"]\n").unwrap();
+    std::fs::write(dir.join("src/main.aiol"), ROUTER_APP).unwrap();
+    let comp = frontend(&dir.canonicalize().unwrap(), &FrontOptions::default()).unwrap();
+    aiol_driver::build::build_web(&comp, &dir.join("dist")).unwrap();
+    let js = std::fs::read_to_string(dir.join("dist/app.js")).unwrap();
+    // The router gets the route type's descriptor (to read and write `#/detail/1`).
+    let call = js.lines().find(|l| l.contains("$rt.std_ui_Router(")).expect("router call");
+    assert!(call.trim_start().starts_with("$rt.std_ui_Router(") && call.split(['(', ',']).nth(1).is_some_and(|a| a.trim().parse::<u32>().is_ok()), "{call}");
+    assert!(js.contains("$rt.ui_task(") && js.contains("$rt.ui_task_set("), "a task's writes go through its run");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn task_and_alt_mistakes_are_explained() {
+    let ds = check("pub fn f() {\n  task { }\n}\n");
+    assert_eq!(codes(&ds), ["E2026"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    let src = ROUTER_APP.replace("  task(id) {\n    info = \"item ${id}\"\n  }\n", "").replace("    Button(\"Back\"", "    task(id) { info = \"x\" }\n    Button(\"Back\"");
+    assert!(codes(&check(&src)).contains(&"E2026"), "a task inside a child block");
+    // `Image` has no default `alt`: the error says why.
+    let ds = check("use std.ui.{Image}\n\npub view Main() {\n  Image(src: \"a.png\")\n}\n");
+    assert_eq!(codes(&ds), ["E2005"]);
+    assert!(ds[0].help.as_deref().is_some_and(|h| h.contains("alt: none")), "{:?}", ds[0].help);
+}
