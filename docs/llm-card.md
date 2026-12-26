@@ -74,10 +74,10 @@ Decimal:  Decimal.parse(text) -> Result<Decimal, ParseError> · round(places)
 Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_letter · contains(part)
           starts_with(prefix) · ends_with(suffix) · strip_prefix(prefix) -> Str?
           strip_suffix(suffix) -> Str? · index_of(part) -> Int? · trim · trim_start · trim_end
-          to_upper · to_lower · split(sep) -> List<Str> · words -> List<Str> · lines -> List<Str>
-          replace(from, to) · repeat(count) · pad_start(width, fill) · pad_end(width, fill)
-          chars -> List<Str> · code_points -> List<Int> · Str.from_code_point(code) -> Str?
-          slice(start, end)
+          to_upper · to_lower · to_ascii_upper · to_ascii_lower · split(sep) -> List<Str>
+          words -> List<Str> · lines -> List<Str> · replace(from, to) · repeat(count)
+          pad_start(width, fill) · pad_end(width, fill) · chars -> List<Str>
+          code_points -> List<Int> · Str.from_code_point(code) -> Str? · slice(start, end)
 List:     len · is_empty · get(index) -> T? · first -> T? · last -> T? · contains(item)
           index_of(item) -> Int? · mut push(item) · mut pop -> T? · mut insert(index, item)
           mut remove_at(index) -> T · mut clear · mut sort · map(f) -> List<U> · filter(keep)

@@ -1,0 +1,87 @@
+{
+ "name": "new-py",
+ "lang": "python",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "python",
+   "task": "budget-edit",
+   "run": 0,
+   "secs": 60.5,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 7,
+   "usage": {
+    "total_tokens": 46335
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "budget-edit",
+   "run": 1,
+   "secs": 414.0,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 2133,
+   "tool_failures": 1538,
+   "usage": {
+    "total_tokens": 51329
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "pkg-search",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 37,
+   "cases": 37,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 55826
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "pkg-search",
+   "run": 1,
+   "secs": 311.7,
+   "timed_out": false,
+   "passed": 37,
+   "cases": 37,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 59,
+   "tool_failures": 49,
+   "usage": {
+    "total_tokens": 56853
+   },
+   "failures": []
+  }
+ ]
+}

@@ -1890,8 +1890,15 @@ impl<'c> Parser<'c> {
                     return Ok(self.mk(ExprKind::Map(entries, multiline), start.to(self.prev_span())));
                 }
                 let mut items = vec![first];
-                while self.eat(&Tok::Comma) {
-                    if self.at(&Tok::RBrack) {
+                loop {
+                    if self.eat(&Tok::Comma) {
+                        if self.at(&Tok::RBrack) {
+                            break;
+                        }
+                    } else if self.starts_element() {
+                        // Elements need commas even one per line; type fields don't, so this slips.
+                        self.missing_comma("list elements");
+                    } else {
                         break;
                     }
                     items.push(self.parse_expr());
@@ -1920,6 +1927,34 @@ impl<'c> Parser<'c> {
     }
 
     /// True when the source token right after `open` starts on a new line.
+    /// A token that can only begin another element here: the previous element is complete,
+    /// so a name, literal or bracket after it means a missing `,`.
+    fn starts_element(&self) -> bool {
+        matches!(
+            self.peek(),
+            Tok::Ident(_)
+                | Tok::Int(_)
+                | Tok::Float(..)
+                | Tok::Decimal(_)
+                | Tok::Str(_)
+                | Tok::Tagged(..)
+                | Tok::LBrack
+                | Tok::LParen
+                | Tok::Kw(Kw::True | Kw::False | Kw::None | Kw::SelfLower | Kw::SelfUpper | Kw::Not)
+        )
+    }
+
+    /// One error with an auto-applicable fix; parsing goes on as if the `,` were there.
+    fn missing_comma(&mut self, between: &str) {
+        let prev = self.prev_span();
+        let t = self.peek_tok().clone();
+        let at = Span::new(self.file, prev.end, prev.end);
+        self.diags.push(
+            Diagnostic::error("E0010", t.span, format!("expected `,` between {between}, found {}", t.tok.describe()))
+                .fix(Fix::new("Insert `,`", vec![Edit { span: at, replacement: ",".into() }])),
+        );
+    }
+
     fn source_has_newline_after(&self, _open: Span) -> bool {
         false
     }

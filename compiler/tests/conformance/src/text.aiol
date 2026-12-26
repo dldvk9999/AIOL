@@ -35,6 +35,9 @@ test "string basics" {
   expect t.byte_len() == 14
   expect t.to_upper() == "HÉLLO, 세계"
   expect "ÀB".to_lower() == "àb"
+  expect "straße µ ÿ ς".to_upper() == "STRAßE µ Ÿ Σ"
+  expect "ÉA Ж".to_ascii_lower() == "Éa Ж"
+  expect "éa ж".to_ascii_upper() == "éA ж"
   expect t.index_of("세") == 7
   expect t.slice(0, 5) == "héllo"
   expect t.chars().len() == 9

@@ -189,6 +189,20 @@ every case, tokens the same (80.4k, 79.2k). Writing the references of the two ne
 |---|---|---|
 | 81 | `url"${base}/search?q=${q}"` with `base` from `Url.parse` percent-encoded the base too (`http%3A%2F%2F...`), so there was no way to put a query on a base URL from the command line except string concatenation, which loses the encoding of `q` | a `Url` value at the very start of `url"..."` goes in as it is; everywhere else (and every `Str`) is still encoded, so `url"http://x/?next=${base}"` encodes it. The card's `Url` line says so. Conformance test on both backends |
 
+## Round 11: the two new tasks, measured
+
+3 AIOL and 2 Python runs of `pkg-search` and `budget-edit` (`results/new-2026-12-26`, see the
+README): every run passed every case. AIOL cost 25% more tokens on `pkg-search` and 16% more on
+`budget-edit`.
+
+| # | friction | fix |
+|---|---|---|
+| 82 | A list of records written one per line without commas: "expected `]` or `,`, found identifier `Entry`", then a follow-on "expected newline or `}` after statement" (1 run; type fields may go without commas, list elements may not) | a name, literal or bracket after a complete list element is one E0010, "expected `,` between list elements", with an auto-applicable fix that inserts the `,`; parsing goes on as if it were there. Diagnostics test |
+| 83 | `Str.to_lower` said only "Lowercase copy". All three `budget-edit` runs looked it up, could not tell whether it maps `É`, and wrote an ASCII-only helper. It also differed between targets: the C runtime maps Latin-1, Latin Extended-A, Greek and Cyrillic one character for one, the JS runtime used `toLowerCase` (`ß` → `SS` in `to_upper`) | `Str.to_ascii_lower` and `to_ascii_upper` (as in Rust) map only `A`-`Z`/`a`-`z`; `to_lower`/`to_upper` say which letters they map, and the JS runtime now uses the C table, so both targets agree. Conformance test on both backends |
+
+Open: `http.get` follows redirects and std has no way to see a 3xx (3 runs noticed; no case
+tests it). A `downloads` count past 64 bits is a JSON decode error for an `Int` field.
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

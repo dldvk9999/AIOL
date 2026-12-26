@@ -306,6 +306,34 @@ const $rt = (() => {
 
   // ---------------------------------------------------------------- strings
   const WS = /^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g;
+  // Simple case mapping, the same table as the C runtime: ASCII, Latin-1, Latin Extended-A, Greek,
+  // Cyrillic; one code point for one (`toUpperCase` would turn `ß` into `SS`).
+  const upperCp = (c) => {
+    if (c >= 0x61 && c <= 0x7a) return c - 32;
+    if (c < 0x80) return c;
+    if (c >= 0xe0 && c <= 0xfe && c !== 0xf7) return c - 32;
+    if (c === 0xff) return 0x178;
+    if ((c >= 0x100 && c <= 0x137) || (c >= 0x14a && c <= 0x177)) return c & ~1;
+    if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17e)) return c & 1 ? c : c - 1;
+    if (c >= 0x3b1 && c <= 0x3c9 && c !== 0x3c2) return c - 32;
+    if (c === 0x3c2) return 0x3a3;
+    if (c >= 0x430 && c <= 0x44f) return c - 32;
+    if (c >= 0x450 && c <= 0x45f) return c - 80;
+    return c;
+  };
+  const lowerCp = (c) => {
+    if (c >= 0x41 && c <= 0x5a) return c + 32;
+    if (c < 0x80) return c;
+    if (c >= 0xc0 && c <= 0xde && c !== 0xd7) return c + 32;
+    if (c === 0x178) return 0xff;
+    if ((c >= 0x100 && c <= 0x137) || (c >= 0x14a && c <= 0x177)) return c | 1;
+    if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17e)) return c & 1 ? c + 1 : c;
+    if (c >= 0x391 && c <= 0x3a9 && c !== 0x3a2) return c + 32;
+    if (c >= 0x410 && c <= 0x42f) return c + 32;
+    if (c >= 0x400 && c <= 0x40f) return c + 80;
+    return c;
+  };
+  const mapCps = (s, f) => { let o = ""; for (const ch of s) o += String.fromCodePoint(f(ch.codePointAt(0))); return o; };
   function utf8len(s) {
     let n = 0;
     for (const ch of s) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
@@ -337,8 +365,10 @@ const $rt = (() => {
     Str_trim: (s) => s.replace(WS, ""),
     Str_trim_start: (s) => s.replace(/^[\t\n\v\f\r ]+/, ""),
     Str_trim_end: (s) => s.replace(/[\t\n\v\f\r ]+$/, ""),
-    Str_to_upper: (s) => s.toUpperCase(),
-    Str_to_lower: (s) => s.toLowerCase(),
+    Str_to_upper: (s) => mapCps(s, upperCp),
+    Str_to_lower: (s) => mapCps(s, lowerCp),
+    Str_to_ascii_upper: (s) => s.replace(/[a-z]+/g, (m) => m.toUpperCase()),
+    Str_to_ascii_lower: (s) => s.replace(/[A-Z]+/g, (m) => m.toLowerCase()),
     Str_split: (s, sep) => (sep === "" ? [...s] : s.split(sep)),
     Str_words: (s) => s.split(/[\t\n\v\f\r ]+/).filter((w) => w !== ""),
     Str_lines: (s) => { if (s === "") return []; const ls = s.split("\n").map((l) => (l.endsWith("\r") ? l.slice(0, -1) : l)); if (s.endsWith("\n")) ls.pop(); return ls; },

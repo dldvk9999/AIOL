@@ -126,6 +126,21 @@ fn var_else_unwraps_like_let_else() {
 }
 
 #[test]
+fn a_missing_comma_between_list_elements_is_one_error_with_a_fix() {
+    let src = "pub type P = { x: Int }\n\npub fn ps() -> List<P> {\n  [\n    P { x: 1 }\n    P { x: 2 }\n  ]\n}\n";
+    assert_eq!(codes(&check(src)), ["E0010"]);
+    let after = fixed(src, "E0010");
+    assert!(after.contains("P { x: 1 },\n"), "{after}");
+    assert!(check(&after).is_empty());
+}
+
+#[test]
+fn ascii_case_functions_exist() {
+    let src = "pub fn f(s: Str) -> Bool {\n  s.to_ascii_lower().contains(\"a\") or s.to_ascii_upper() == \"A\"\n}\n";
+    assert!(check(src).is_empty());
+}
+
+#[test]
 fn float_money_fields_warn() {
     let src = "pub type Item = {\n  name: Str\n  price: Float\n}\n";
     assert_eq!(codes(&check(src)), ["W2002"]);

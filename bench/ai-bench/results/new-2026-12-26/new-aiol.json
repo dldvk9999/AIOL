@@ -1,0 +1,127 @@
+{
+ "name": "new-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "budget-edit",
+   "run": 0,
+   "secs": 86.5,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 23,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 54061
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "budget-edit",
+   "run": 1,
+   "secs": 105.8,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 57875
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "budget-edit",
+   "run": 2,
+   "secs": 102.4,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 23,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 57408
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "pkg-search",
+   "run": 0,
+   "secs": 207.5,
+   "timed_out": false,
+   "passed": 37,
+   "cases": 37,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 68332
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "pkg-search",
+   "run": 1,
+   "secs": 194.0,
+   "timed_out": false,
+   "passed": 37,
+   "cases": 37,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 69519
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "pkg-search",
+   "run": 2,
+   "secs": 234.1,
+   "timed_out": false,
+   "passed": 37,
+   "cases": 37,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 74038
+   },
+   "failures": []
+  }
+ ]
+}

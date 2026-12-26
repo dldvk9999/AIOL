@@ -360,6 +360,10 @@ static AV map_cps(AV s, uint32_t (*f)(uint32_t)) {
 }
 static AV rt_Str_to_upper(AV s) { return map_cps(s, to_upper_cp); }
 static AV rt_Str_to_lower(AV s) { return map_cps(s, to_lower_cp); }
+static uint32_t ascii_upper_cp(uint32_t c) { return (c >= 'a' && c <= 'z') ? c - 32 : c; }
+static uint32_t ascii_lower_cp(uint32_t c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
+static AV rt_Str_to_ascii_upper(AV s) { return map_cps(s, ascii_upper_cp); }
+static AV rt_Str_to_ascii_lower(AV s) { return map_cps(s, ascii_lower_cp); }
 static AV rt_Str_chars(AV s) {
   AV l = aiol_list_new(STR(s)->len);
   int64_t i = 0, n = STR(s)->len;

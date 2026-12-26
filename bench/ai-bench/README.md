@@ -369,6 +369,31 @@ No difference: rows 78–80 each cost one run a few calls, and none of these six
 `sheet-eval` has stopped finding friction, so the next measurements need new tasks
 (`pkg-search`, `budget-edit`).
 
+### New tasks: `pkg-search` and `budget-edit`
+
+Same session, compiler `c76d3fd`, 3 AIOL runs and 2 Python runs per task
+([results/new-2026-12-26](results/new-2026-12-26)). Every run passed every hidden case, the
+security cases included, and every first attempt built.
+
+| task | language | tokens (mean) | tokens (range) | AIOL vs Python |
+|---|---|---|---|---|
+| `pkg-search` | AIOL | 70.6k | 68k–74k | +25% |
+| `pkg-search` | Python | 56.3k | 56k–57k | |
+| `budget-edit` | AIOL | 56.4k | 54k–58k | +16% |
+| `budget-edit` | Python | 48.8k | 46k–51k | |
+
+- `pkg-search`: each AIOL run read the `http`, `Url`, `json` and `FakeNet` docs and searched std
+  (9–16 lookups); one wrote its own JSON parser so that download counts past 64 bits would work
+  (the highest-token run). All three found that `http.get` follows redirects with no way to stop
+  it; the cases do not test redirects.
+- `budget-edit`: all three AIOL runs looked up `Str.to_lower`, could not tell whether it maps
+  non-ASCII letters, and wrote an ASCII-only helper (row 83). One run left out the commas in a
+  list of records, one per line (row 82).
+- Toolchain calls are not compared: Python runs called `python3` from 0 to 2 133 times (one
+  diffed 50 000 random journals against the starter).
+- For an editing task, "first attempt" is the first build, which these runs made before they
+  had finished editing, so its pass count says little.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

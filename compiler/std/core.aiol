@@ -146,10 +146,14 @@ impl Str {
   pub extern "aiol" fn trim_start(self) -> Str
   /// Without trailing ASCII whitespace.
   pub extern "aiol" fn trim_end(self) -> Str
-  /// Uppercase copy.
+  /// Uppercase copy: ASCII, Latin-1, Latin Extended-A, Greek and Cyrillic letters (`é` → `É`), one character for one (`ß` stays); other characters unchanged. Same on every target.
   pub extern "aiol" fn to_upper(self) -> Str
-  /// Lowercase copy.
+  /// Lowercase copy, for the same letters as `to_upper` (`É` → `é`).
   pub extern "aiol" fn to_lower(self) -> Str
+  /// Only `a`-`z` uppercased; every other character unchanged.
+  pub extern "aiol" fn to_ascii_upper(self) -> Str
+  /// Only `A`-`Z` lowercased; every other character unchanged (`"ÉA"` → `"Éa"`), for matching that ignores ASCII case.
+  pub extern "aiol" fn to_ascii_lower(self) -> Str
   /// Pieces between occurrences of `sep`, empty ones kept: `"a,,b"` → `["a", "", "b"]`, `""` → `[""]` (an empty `sep` splits into characters).
   pub extern "aiol" fn split(self, sep: Str) -> List<Str>
   /// Split on runs of ASCII whitespace: the words, never empty (`" a  b "` → `["a", "b"]`).

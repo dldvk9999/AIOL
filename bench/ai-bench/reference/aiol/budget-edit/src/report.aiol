@@ -31,18 +31,14 @@ pub fn monthly(entries: List<Entry>) -> List<Str> {
 
 /// The entries whose note contains `text` (ignoring ASCII case), then their total.
 pub fn find(entries: List<Entry>, text: Str) -> List<Str> {
-  let wanted = ascii_lower(text)
-  let found = entries.filter(|e| ascii_lower(e.note).contains(wanted))
+  let wanted = text.to_ascii_lower()
+  let found = entries.filter(|e| e.note.to_ascii_lower().contains(wanted))
   if found.is_empty() {
     return ["no entries"]
   }
   var lines = found.map(|e| "${e.date} ${e.category} ${money.show(e.cents)} ${e.note}")
   lines.push("total ${money.show(found.map(|e| e.cents).sum())}")
   lines
-}
-
-fn ascii_lower(text: Str) -> Str {
-  text.chars().map(|c| if c >= "A" and c <= "Z" { c.to_lower() } else { c }).join("")
 }
 
 /// The `count` biggest expenses (lowest amounts) among the negative ones, ties in input order.
