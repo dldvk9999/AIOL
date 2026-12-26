@@ -111,7 +111,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 > 이 단계에서 문법이 바뀔 수 있다. 그래서 UI·모바일보다 먼저 한다. 사용자가 많아진 뒤에 문법을 바꾸면 비싸다.
 
-### Phase 2 진행 결과 (툴체인·pilot·축소 비교·본 비교 완료, 마찰 반영 후 재측정 대기)
+### Phase 2 진행 결과 (툴체인·비교·마찰 수정 반복 중, 새 과제로 측정 대기)
 
 | 영역 | 상태 |
 |---|---|
@@ -121,7 +121,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | LSP | 완료: `aiol lsp`. 진단(편집 중 오버레이), hover, 정의 이동, 참조(지역 변수 포함), 문서 심볼, 포맷, 코드 액션(자동 수정안 → WorkspaceEdit) |
 | LLM 카드 | 완료: 표준 라이브러리 절은 `std/*.aiol`에서 자동 생성(`aiol spec std`). `cargo test`가 카드의 모든 코드 블록 파싱, 완전한 프로그램 블록의 타입 검사, 나열된 명령의 존재, 8K 토큰 이하를 검사 |
 | 진단 | 진단마다 안정된 id(`CODE@파일:줄:열`). MCP·LSP가 id로 수정안 적용 |
-| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 16개(편집 과제 1개 포함), 숨은 케이스 184개(보안 케이스 11개). Python·AIOL 레퍼런스가 전부 통과. 비교 언어: Python, TypeScript, **Rust**(`rustc`, 크레이트 없음). 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, **보안 케이스 통과율**, 리포트 생성. 에이전트 작업 공간은 저장소 밖(`--work-dir`), 중첩 세션용 `--clean-env` |
+| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 21개(편집 과제 2개, 어려운 과제 3개, HTTP 클라이언트 1개 포함), 숨은 케이스 357개(보안 케이스 18개). `pkg-search`는 `run.py`가 케이스마다 띄우는 로컬 가짜 HTTP 서버(`tools/fake_http.py`)와 통신. Python·AIOL 레퍼런스가 전부 통과. 비교 언어: Python, TypeScript, **Rust**(`rustc`, 크레이트 없음). 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, **보안 케이스 통과율**, 리포트 생성. 에이전트 작업 공간은 저장소 밖(`--work-dir`), 중첩 세션용 `--clean-env` |
 | 도그푸딩 수정 | AIOL 레퍼런스를 직접 짜며 걸린 마찰 26건을 언어·표준 라이브러리·진단·카드에서 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md)). 1차: `while let`, `env.exit`, `io.read_all`, `Float.to_fixed`, `Str.is_ascii_digit/letter`, 미-import 모듈 자동 수정, `{` 오류 폭포 제거 등. 2차: 아래 |
 | `Decimal` | 완료: 임의 정밀도 정확 연산(C는 10⁹진 limb, JS는 BigInt). `+ - * / %`, 비교, `round`/`to_fixed`/`parse`, JSON, `List.sum`. `/`는 소수 20자리 반올림. Int 리터럴은 Decimal 자리에 그대로, Float 리터럴은 `1.5d` 자동 수정, Int 섞기는 `.to_decimal()` 자동 수정. Python `decimal`과 무작위 3000건 대조, C/JS 동일. W2002(돈에 Float) 재활성화 |
 | 진단 추가 | W2003(옵셔널 보간 → `?? 기본값` 수정안), `let ... else`에 `Result` → `.ok()` 수정안, Rust식 `f()?.g()` → `(f()?).g()` 수정안, 본문에 에러가 있으면 W3001 생략 |
@@ -134,7 +134,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | 본 비교 | pilot 과제 8개(보안 케이스 11개, 편집 과제 포함) × 4언어 × 3회 = 96회. 정답은 AIOL 24/24, 나머지 21~22/24인데 놓친 건 전부 vending의 탭만 있는 줄 케이스(과제 문구 버그, 수정). 그걸 빼면 4언어 전부 24/24, 보안 케이스 100%. 첫 시도 빌드는 AIOL 22/24(둘 다 Rust 습관 문법), 토큰은 AIOL이 약 27% 더 듦([README](../bench/ai-bench/README.md#full-comparison)) |
 | 본 비교 반영 | `let Some(x) = opt else` 허용(= `let x = opt else`), `f<T>(...)`는 에러 하나 + 수정 안내로 복구, 카드에 `-> Never` 헬퍼와 타입 주석으로 decode, vending 문구 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md) 5차) |
 
-**아직 안 한 것**: 5차 수정 뒤 재측정(마찰 난 json-people·todo-file 위주). 정답률로는 여전히 언어가 안 갈린다: 이 과제들은 모델이 어느 언어로든 푼다. 차이는 비용(토큰 +27%)과 첫 시도 마찰이고, 둘 다 다른 언어 습관에서 온다. 과제는 계획한 30개 중 16개라 더 어려운 과제가 필요하다.
+**그 뒤(12-11~12-26)**: 5차 재측정, 어려운 과제 3개(`sheet-eval`·`cron-next`·`reg-vm`, 정답은 4언어 전부 100%), 토큰 절감(카드 2단 구조·Rust 대비 표), 언어 설계 1~6단계, DOGFOOD 63~81 수정과 같은 세션 A/B 측정 3번. `sheet-eval`에서 AIOL 토큰은 Python 대비 +55% → +22%. 정답률은 여전히 언어가 안 갈리고, 차이는 비용과 첫 시도 마찰이다. 자세한 숫자는 [README](../bench/ai-bench/README.md).
 
 ---
 
@@ -204,8 +204,9 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 
 ## 바로 다음 할 일
 
-1. **재측정**: 5차 수정 반영한 컴파일러로 json-people·todo-file을 4언어 × 3회 다시 돌려 첫 시도 빌드가 오르는지 확인(`run.py prepare`/`score --usage`, 과제 하나씩 12런).
-2. **비용 줄이기**: AIOL 토큰 +27%의 원인(카드·조회)을 줄이고, 모델이 어느 언어로든 푸는 쉬운 과제 대신 정답률이 갈리는 어려운 과제 추가.
-3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음.
-4. AI-bench 확장: 과제 30개(서버·HTTP 클라이언트 과제는 가짜 네트워크로), 다른 에이전트.
-5. 그다음 Phase 3(UI).
+(2026-12-26 기준)
+
+1. **새 과제로 측정**: `pkg-search`(HTTP 클라이언트)와 `budget-edit`(4파일 수정)을 AIOL·Python 각 2~3회. 첫 시도 빌드, 토큰, 보안 케이스를 보고 나온 마찰을 고친다. 무거운 과제는 5시간 한도에 10런 안팎만 돈다.
+2. **과제 확장**: 21개 → 30개. 남은 종류: 간단한 서버(가짜 클라이언트), 더 큰 편집 과제(10파일 이상), 상태 기계·데이터 변환.
+3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음, 웹 타깃 깊은 재귀(Node 스택 그대로).
+4. 그다음 Phase 3(UI).

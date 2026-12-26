@@ -52,7 +52,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
 
 ## Security types
-- `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values.
+- `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values; a `Url` value at the very start goes in as it is (`url"${base}/s?q=${q}"`, with `base` from `Url.parse`).
 - `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
   `RelPath.parse("${name}.txt")?` (in the current directory) or `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`; `.` is not a `RelPath`. A `RelPath` reads as a `Str`.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.

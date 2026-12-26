@@ -592,12 +592,19 @@ impl<'a> L<'a> {
             ExprKind::Str(segs) => self.str_segs(segs),
             ExprKind::Tagged { parts, .. } => {
                 let mut items = Vec::new();
-                for p in parts {
+                for (i, p) in parts.iter().enumerate() {
                     match p {
                         ast::StrSeg::Text(t) => items.push((Operand::Str(t.clone()), false)),
                         ast::StrSeg::Expr(x) => {
                             let xt = self.ty(x);
                             let v = self.expr(x);
+                            // A `Url` at the very start is the base (`url"${base}/search?q=${q}"`):
+                            // it is already a URL, so it goes in as it is. Anywhere else it is a
+                            // value like any other and gets encoded.
+                            if i == 0 && matches!(&xt, Ty::Adt(a, _) if Some(*a) == self.prog.known.url) {
+                                items.push((v, false));
+                                continue;
+                            }
                             let s = if xt == Ty::Str {
                                 v
                             } else {

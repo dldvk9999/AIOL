@@ -1,0 +1,569 @@
+{
+ "task": "budget-edit",
+ "cases": [
+  {
+   "name": "balance",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "food -12.80\nfun -43.25\nrent -900.00\nsalary 2500.00\ntotal 1543.95\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "monthly",
+   "steps": [
+    {
+     "args": [
+      "monthly"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "2026-01 2484.25\n2026-02 -940.30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "top",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "3"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "2026-02-01 rent -900.00\n2026-02-14 fun -40.00\n2026-01-03 food -12.50\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "top ties keep input order",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "100"
+     ],
+     "stdin": "2026-01-01 a -5\n2026-01-02 b -7 x\n2026-01-03 c -5 y\n2026-01-04 d 9\n2026-01-05 e -7\n",
+     "stdout": "2026-01-02 b -7.00\n2026-01-05 e -7.00\n2026-01-01 a -5.00\n2026-01-03 c -5.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "lunch"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "2026-02-03 food -0.50 Lunch with Kim\n2026-02-03 food 0.20 lunch refund\ntotal -0.30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find ignores ascii case",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "LuNcH"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "2026-02-03 food -0.50 Lunch with Kim\n2026-02-03 food 0.20 lunch refund\ntotal -0.30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find spans the joined note",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "lunch with kim"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "2026-02-03 food -0.50 Lunch with Kim\ntotal -0.50\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find no match",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "taxi"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "no entries\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find skips entries without notes",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "a"
+     ],
+     "stdin": "2026-01-01 a -1\n2026-01-02 b -2 bar\n",
+     "stdout": "2026-01-02 b -2.00 bar\ntotal -2.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find non-ascii",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "김밥"
+     ],
+     "stdin": "2026-01-01 food -3.5 점심 김밥\n2026-01-02 food -1 커피\n",
+     "stdout": "2026-01-01 food -3.50 점심 김밥\ntotal -3.50\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find hash in a note",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "#tag"
+     ],
+     "stdin": "2026-01-01 food -1 #tag\n#2026-01-02 food -2 #tag\n",
+     "stdout": "2026-01-01 food -1.00 #tag\ntotal -1.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "note that looks like an amount",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "12"
+     ],
+     "stdin": "2026-01-01 food -1 12 eggs\n2026-01-02 food -2 1 2\n",
+     "stdout": "2026-01-01 food -1.00 12 eggs\ntotal -1.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find crlf",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "tea"
+     ],
+     "stdin": "2026-01-01 food -1 tea\r\n2026-01-02 food -2 green tea \r\n",
+     "stdout": "2026-01-01 food -1.00 tea\n2026-01-02 food -2.00 green tea\ntotal -3.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "small negative totals",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food -0.50\n2026-01-02 fun -0.05\n2026-01-03 bus 0.25\n2026-01-03 bus -0.30\n",
+     "stdout": "bus -0.05\nfood -0.50\nfun -0.05\ntotal -0.60\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "small negative months",
+   "steps": [
+    {
+     "args": [
+      "monthly"
+     ],
+     "stdin": "2026-01-01 food -0.99\n2026-02-02 fun 1\n2026-02-03 fun -1.01\n2026-03-01 x -0.5\n2026-03-01 x 0.5\n",
+     "stdout": "2026-01 -0.99\n2026-02 -0.01\n2026-03 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "small negative top",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "2"
+     ],
+     "stdin": "2026-01-01 food -0.9\n2026-01-02 fun -0.01\n2026-01-03 fun -0.99 x\n",
+     "stdout": "2026-01-03 fun -0.99\n2026-01-01 food -0.90\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "small negative find total",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "coffee"
+     ],
+     "stdin": "2026-01-01 food -0.40 coffee\n2026-01-02 food 0.10 coffee refund\n",
+     "stdout": "2026-01-01 food -0.40 coffee\n2026-01-02 food 0.10 coffee refund\ntotal -0.30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "minus zero is zero",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food -0\n2026-01-02 food -0.00 x\n",
+     "stdout": "food 0.00\ntotal 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "notes do not change balance",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food -1 a b c\n2026-01-01 food -2\n2026-01-02 fun 3 x\n",
+     "stdout": "food -3.00\nfun 3.00\ntotal 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "top prints no notes",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "1"
+     ],
+     "stdin": "2026-01-01 food -1 a\n2026-01-02 fun -2 big night\n",
+     "stdout": "2026-01-02 fun -2.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty journal",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "",
+     "stdout": "no entries\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty journal monthly",
+   "steps": [
+    {
+     "args": [
+      "monthly"
+     ],
+     "stdin": "# nothing\n\n",
+     "stdout": "no entries\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty journal find",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "no entries\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no expenses",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "5"
+     ],
+     "stdin": "2026-01-01 salary 10 pay\n",
+     "stdout": "no expenses\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "too few fields",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food -1\n2026-01-02 food\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "too few fields with find",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "x"
+     ],
+     "stdin": "2026-01-01 food -1 x\n2026-01-02\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad date",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "x"
+     ],
+     "stdin": "2026-01-01 food -1 x\n2026-13-01 food -1 x\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad category",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "x"
+     ],
+     "stdin": "2026-01-01 Food -1 x\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad amount",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "x"
+     ],
+     "stdin": "2026-01-01 food -1.234 x\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad amount before a note",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food x -1\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "amount too long",
+   "steps": [
+    {
+     "args": [
+      "balance"
+     ],
+     "stdin": "2026-01-01 food 1234567890 x\n",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no command",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "unknown command",
+   "steps": [
+    {
+     "args": [
+      "search",
+      "x"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "find without text",
+   "steps": [
+    {
+     "args": [
+      "find"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "find with empty text",
+   "steps": [
+    {
+     "args": [
+      "find",
+      ""
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "find with two arguments",
+   "steps": [
+    {
+     "args": [
+      "find",
+      "a",
+      "b"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "bad top count",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "0"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "top with extra argument",
+   "steps": [
+    {
+     "args": [
+      "top",
+      "2",
+      "x"
+     ],
+     "stdin": "# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "find text is not a pattern",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "find",
+      "a.c"
+     ],
+     "stdin": "2026-01-01 food -1 abc\n2026-01-02 food -2 a.c\n",
+     "stdout": "2026-01-02 food -2.00 a.c\ntotal -2.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find text with pattern characters",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "find",
+      "(x"
+     ],
+     "stdin": "2026-01-01 food -1 (x) y\n2026-01-02 food -2 x\n",
+     "stdout": "2026-01-01 food -1.00 (x) y\ntotal -1.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "find star",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "find",
+      "*"
+     ],
+     "stdin": "2026-01-01 food -1 a*b\n2026-01-02 food -2 ab\n",
+     "stdout": "2026-01-01 food -1.00 a*b\ntotal -1.00\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

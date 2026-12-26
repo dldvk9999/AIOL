@@ -14,6 +14,8 @@ import argparse, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, t
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(ROOT))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import fake_http  # noqa: E402
 LANGS = ("aiol", "python", "ts", "rust")
 STEP_TIMEOUT = 10
 
@@ -67,13 +69,15 @@ def evaluate(lang, ws, task):
         return res
     for c in cases:
         good = True
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, fake_http.FakeHttp(c.get("http", [])) as srv:
             # One level down, so a program that escapes with `../` still writes inside `tmp`.
             cwd = os.path.join(tmp, "work")
             os.mkdir(cwd)
+            env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
             for st in c["steps"]:
                 try:
-                    p = subprocess.run(cmd + st["args"], input=st["stdin"].encode(), capture_output=True, cwd=cwd, timeout=STEP_TIMEOUT)
+                    args = fake_http.substitute(st["args"], srv.base, dead)
+                    p = subprocess.run(cmd + args, input=st["stdin"].encode(), capture_output=True, cwd=cwd, timeout=STEP_TIMEOUT, env=env)
                     out, code = p.stdout.decode("utf-8", "replace"), p.returncode
                 except subprocess.TimeoutExpired:
                     out, code = "<timeout>", -1
@@ -112,6 +116,11 @@ LANGUAGE_NAMES = {"aiol": "AIOL", "python": "Python", "ts": "TypeScript", "rust"
 MAIN_FILE = {"python": "main.py", "ts": "main.ts", "rust": "main.rs"}
 
 
+def task_uses_http(task):
+    cases = json.load(open(os.path.join(ROOT, "tasks", task, "cases.json")))["cases"]
+    return any("http" in c for c in cases)
+
+
 def make_workspace(lang, task, ws, reference=False):
     if os.path.exists(ws):
         shutil.rmtree(ws)
@@ -127,7 +136,8 @@ def make_workspace(lang, task, ws, reference=False):
         # The program name becomes the task name; capabilities cover the bench tasks.
         toml = os.path.join(ws, "aiol.toml")
         text = open(toml).read()
-        text = re.sub(r'allow = \[[^\]]*\]', 'allow = ["io", "env", "fs"]', text)
+        caps = '"io", "env", "fs", "net"' if task_uses_http(task) else '"io", "env", "fs"'
+        text = re.sub(r'allow = \[[^\]]*\]', f'allow = [{caps}]', text)
         open(toml, "w").write(text)
     else:
         os.makedirs(ws)

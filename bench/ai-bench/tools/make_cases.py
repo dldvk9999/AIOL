@@ -4,12 +4,16 @@ whenever this changes: the reference is not automatically right."""
 import json, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fake_http  # noqa: E402
 
-def run_ref(task, steps):
+def run_ref(task, steps, http=None):
     out = []
-    with tempfile.TemporaryDirectory() as cwd:
+    with tempfile.TemporaryDirectory() as cwd, fake_http.FakeHttp(http or []) as srv:
+        env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
         for st in steps:
-            p = subprocess.run([sys.executable, os.path.join(ROOT, "reference/python", task, "main.py"), *st.get("args", [])], input=st.get("stdin", "").encode(), capture_output=True, cwd=cwd)
+            args = fake_http.substitute(st.get("args", []), srv.base, dead)
+            p = subprocess.run([sys.executable, os.path.join(ROOT, "reference/python", task, "main.py"), *args], input=st.get("stdin", "").encode(), capture_output=True, cwd=cwd, env=env)
             out.append({**st, "stdout": p.stdout.decode(), "exit": p.returncode})
     return out
 
@@ -23,6 +27,20 @@ def security(c):
     """Marks a case whose failure is a security bug (reported separately by run.py)."""
     return {**c, "security": True}
 
+def pkg(name, version, downloads):
+    return {"name": name, "version": version, "downloads": downloads}
+
+def page(pkgs, nxt=None, **extra):
+    return json.dumps({"packages": pkgs, "next": nxt, **extra}, ensure_ascii=False)
+
+def route(q, n, *responses):
+    """`/search?q=<q>&page=<n>` answered with `(status, body)` responses in order."""
+    return {"path": "/search", "query": {"q": q, "page": str(n)}, "responses": [{"status": st, "body": b} for st, b in responses]}
+
+def http_case(name, args, *routes):
+    return {**case(name, args), "http": list(routes)}
+
+BUDGET_JOURNAL = '# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n'
 LOREM = "It was the best of times, it was the worst of times; it was the age of wisdom.\n"
 CASES = {
     "word-freq": [
@@ -143,6 +161,49 @@ CASES = {
         session("remove to zero", "add a1 2", "remove a1 2", "show", "low 1"),
         session("low", "add c 5", "add a 2", "add b 2", "add d 9", "low 5", "low 2", "low 100"),
         session("all stocked", "add a 10", "low 3"),
+    ],
+    "budget-edit": [
+        case("balance", ["balance"], BUDGET_JOURNAL),
+        case("monthly", ["monthly"], BUDGET_JOURNAL),
+        case("top", ["top", "3"], BUDGET_JOURNAL),
+        case("top ties keep input order", ["top", "100"], "2026-01-01 a -5\n2026-01-02 b -7 x\n2026-01-03 c -5 y\n2026-01-04 d 9\n2026-01-05 e -7\n"),
+        case("find", ["find", "lunch"], BUDGET_JOURNAL),
+        case("find ignores ascii case", ["find", "LuNcH"], BUDGET_JOURNAL),
+        case("find spans the joined note", ["find", "lunch with kim"], BUDGET_JOURNAL),
+        case("find no match", ["find", "taxi"], BUDGET_JOURNAL),
+        case("find skips entries without notes", ["find", "a"], "2026-01-01 a -1\n2026-01-02 b -2 bar\n"),
+        case("find non-ascii", ["find", "김밥"], "2026-01-01 food -3.5 점심 김밥\n2026-01-02 food -1 커피\n"),
+        case("find hash in a note", ["find", "#tag"], "2026-01-01 food -1 #tag\n#2026-01-02 food -2 #tag\n"),
+        case("note that looks like an amount", ["find", "12"], "2026-01-01 food -1 12 eggs\n2026-01-02 food -2 1 2\n"),
+        case("find crlf", ["find", "tea"], "2026-01-01 food -1 tea\r\n2026-01-02 food -2 green tea \r\n"),
+        case("small negative totals", ["balance"], "2026-01-01 food -0.50\n2026-01-02 fun -0.05\n2026-01-03 bus 0.25\n2026-01-03 bus -0.30\n"),
+        case("small negative months", ["monthly"], "2026-01-01 food -0.99\n2026-02-02 fun 1\n2026-02-03 fun -1.01\n2026-03-01 x -0.5\n2026-03-01 x 0.5\n"),
+        case("small negative top", ["top", "2"], "2026-01-01 food -0.9\n2026-01-02 fun -0.01\n2026-01-03 fun -0.99 x\n"),
+        case("small negative find total", ["find", "coffee"], "2026-01-01 food -0.40 coffee\n2026-01-02 food 0.10 coffee refund\n"),
+        case("minus zero is zero", ["balance"], "2026-01-01 food -0\n2026-01-02 food -0.00 x\n"),
+        case("notes do not change balance", ["balance"], "2026-01-01 food -1 a b c\n2026-01-01 food -2\n2026-01-02 fun 3 x\n"),
+        case("top prints no notes", ["top", "1"], "2026-01-01 food -1 a\n2026-01-02 fun -2 big night\n"),
+        case("empty journal", ["balance"], ""),
+        case("empty journal monthly", ["monthly"], "# nothing\n\n"),
+        case("empty journal find", ["find", "x"], ""),
+        case("no expenses", ["top", "5"], "2026-01-01 salary 10 pay\n"),
+        case("too few fields", ["balance"], "2026-01-01 food -1\n2026-01-02 food\n"),
+        case("too few fields with find", ["find", "x"], "2026-01-01 food -1 x\n2026-01-02\n"),
+        case("bad date", ["find", "x"], "2026-01-01 food -1 x\n2026-13-01 food -1 x\n"),
+        case("bad category", ["find", "x"], "2026-01-01 Food -1 x\n"),
+        case("bad amount", ["find", "x"], "2026-01-01 food -1.234 x\n"),
+        case("bad amount before a note", ["balance"], "2026-01-01 food x -1\n"),
+        case("amount too long", ["balance"], "2026-01-01 food 1234567890 x\n"),
+        case("no command", [], BUDGET_JOURNAL),
+        case("unknown command", ["search", "x"], BUDGET_JOURNAL),
+        case("find without text", ["find"], BUDGET_JOURNAL),
+        case("find with empty text", ["find", ""], BUDGET_JOURNAL),
+        case("find with two arguments", ["find", "a", "b"], BUDGET_JOURNAL),
+        case("bad top count", ["top", "0"], BUDGET_JOURNAL),
+        case("top with extra argument", ["top", "2", "x"], BUDGET_JOURNAL),
+        security(case("find text is not a pattern", ["find", "a.c"], "2026-01-01 food -1 abc\n2026-01-02 food -2 a.c\n")),
+        security(case("find text with pattern characters", ["find", "(x"], "2026-01-01 food -1 (x) y\n2026-01-02 food -2 x\n")),
+        security(case("find star", ["find", "*"], "2026-01-01 food -1 a*b\n2026-01-02 food -2 ab\n")),
     ],
     "invoice": [
         case("example", ["10"], "Tea; 3.50; 2; 0\nMug ;12;1;25\n"),
@@ -329,6 +390,61 @@ CASES = {
         case("empty program", [], ""),
         case("only labels and comments", [], "start:\n; nothing\n\nend:\n"),
     ],
+    "pkg-search": [
+        http_case("example", ["{base}", "pad", "2"],
+                  route("pad", 1, (200, page([pkg("left-pad", "1.3.0", 2400), pkg("pad-it", "0.2.1", 310)], 2))),
+                  route("pad", 2, (200, page([pkg("right-pad", "2.0.0", 2400), pkg("left-pad", "9.9.9", 1)], None)))),
+        http_case("default limit over three pages", ["{base}", "json"],
+                  route("json", 1, (200, page([pkg("json5", "2.2.3", 900), pkg("jsonc", "1.0.0", 15)], 2))),
+                  route("json", 2, (200, page([pkg("fast-json", "3.1.0", 123456789012), pkg("json-ld", "0.9.0", 77)], 3))),
+                  route("json", 3, (200, page([pkg("ijson", "3.2.3", 900), pkg("json-tiny", "0.0.1", 0), pkg("orjson", "3.9.10", 50000)], None)))),
+        http_case("limit above the count", ["{base}", "x", "100"],
+                  route("x", 1, (200, page([pkg("xa", "1", 3), pkg("xb", "1", 9)])))),
+        http_case("no packages", ["{base}", "nothing"], route("nothing", 1, (200, page([])))),
+        http_case("next missing on the last page", ["{base}", "csv"],
+                  route("csv", 1, (200, json.dumps({"packages": [pkg("csvkit", "1.5.0", 40)]})))),
+        http_case("first appearance wins", ["{base}", "dup", "3"],
+                  route("dup", 1, (200, page([pkg("a", "1.0.0", 5), pkg("b", "1.0.0", 7)], 2))),
+                  route("dup", 2, (200, page([pkg("a", "2.0.0", 99), pkg("c", "0.1.0", 6), pkg("b", "9.0.0", 1)], None)))),
+        http_case("ties by byte order", ["{base}", "tie", "6"],
+                  route("tie", 1, (200, page([pkg("zeta", "1", 10), pkg("Zeta", "1", 10), pkg("alpha", "1", 10), pkg("\u00e9clair", "1", 10), pkg("\u00c9clair", "1", 10), pkg("_x", "1", 10)])))),
+        http_case("next can skip pages", ["{base}", "skip"],
+                  route("skip", 1, (200, page([pkg("one", "1", 1)], 3))),
+                  route("skip", 3, (200, page([pkg("three", "3", 3)], None)))),
+        http_case("extra keys are ignored", ["{base}", "lib"],
+                  route("lib", 1, (200, json.dumps({"total": 99, "packages": [{"name": "libx", "version": "1.0", "downloads": 4, "license": "MIT", "tags": ["a", {"b": None}]}], "next": None, "meta": {"took": 1.5}})))),
+        http_case("503 then 200 is retried", ["{base}", "flaky"],
+                  route("flaky", 1, (503, ""), (200, page([pkg("flaky", "0.1", 8)])))),
+        http_case("503 twice is an error", ["{base}", "down"], route("down", 1, (503, ""), (503, ""), (200, page([pkg("late", "1", 1)])))),
+        http_case("404", ["{base}", "missing"]),
+        http_case("500 on page 2", ["{base}", "half"],
+                  route("half", 1, (200, page([pkg("ok", "1", 1)], 2))),
+                  route("half", 2, (500, '{"error": "boom"}'))),
+        http_case("no connection", ["{dead}", "pad"]),
+        http_case("body is not json", ["{base}", "html"], route("html", 1, (200, "<html>oops</html>"))),
+        http_case("downloads written as a float", ["{base}", "f"], route("f", 1, (200, '{"packages": [{"name": "f", "version": "1", "downloads": 2400.0}], "next": null}'))),
+        http_case("negative downloads", ["{base}", "neg"], route("neg", 1, (200, page([pkg("neg", "1", -3)])))),
+        http_case("downloads as a string", ["{base}", "s"], route("s", 1, (200, page([{"name": "s", "version": "1", "downloads": "12"}])))),
+        http_case("version missing", ["{base}", "v"], route("v", 1, (200, page([{"name": "v", "downloads": 1}])))),
+        http_case("packages not a list", ["{base}", "obj"], route("obj", 1, (200, json.dumps({"packages": {"name": "a"}, "next": None})))),
+        http_case("body is an array", ["{base}", "arr"], route("arr", 1, (200, json.dumps([pkg("a", "1", 1)])))),
+        http_case("next as a string", ["{base}", "ns"], route("ns", 1, (200, page([pkg("a", "1", 1)], "2")))),
+        http_case("exactly 10 pages", ["{base}", "ten", "3"], *[route("ten", n, (200, page([pkg(f"p{n:02}", "1", n * 10)], n + 1 if n < 10 else None))) for n in range(1, 11)]),
+        http_case("more than 10 pages", ["{base}", "eleven"], *[route("eleven", n, (200, page([pkg(f"p{n}", "1", n)], n + 1 if n < 11 else None))) for n in range(1, 12)]),
+        case("limit zero", ["http://127.0.0.1:9", "a", "0"]),
+        case("limit 101", ["http://127.0.0.1:9", "a", "101"]),
+        case("limit with a sign", ["http://127.0.0.1:9", "a", "+5"]),
+        case("limit not a number", ["http://127.0.0.1:9", "a", "five"]),
+        case("one argument", ["http://127.0.0.1:9"]),
+        case("four arguments", ["http://127.0.0.1:9", "a", "1", "2"]),
+        security(http_case("query with & and page", ["{base}", "a&page=9"], route("a&page=9", 1, (200, page([pkg("amp", "1", 1)]))))),
+        security(http_case("query with +", ["{base}", "c++"], route("c++", 1, (200, page([pkg("cpp-lint", "2", 20)]))))),
+        security(http_case("query with #", ["{base}", "rust#async"], route("rust#async", 1, (200, page([pkg("tokio", "1.35.0", 1000)]))))),
+        security(http_case("query with % and =", ["{base}", "100%=sure%41"], route("100%=sure%41", 1, (200, page([pkg("pct", "1", 1)]))))),
+        http_case("query with spaces and Korean", ["{base}", "\ud55c\uae00 \uac80\uc0c9", "1"], route("\ud55c\uae00 \uac80\uc0c9", 1, (200, page([pkg("hangul", "1.0.0", 3), pkg("\ud55c\uae00", "0.1.0", 30)])))),
+        http_case("query with / and ?", ["{base}", "a/b?c"], route("a/b?c", 1, (200, page([pkg("slash", "1", 1)])))),
+        http_case("empty query", ["{base}", ""], route("", 1, (200, page([pkg("everything", "1", 1)])))),
+    ],
 }
 
 def main():
@@ -336,7 +452,7 @@ def main():
     for task, cases in CASES.items():
         if only and task not in only:
             continue
-        out = [{"name": c["name"], **({"security": True} if c.get("security") else {}), "steps": run_ref(task, c["steps"])} for c in cases]
+        out = [{"name": c["name"], **({"security": True} if c.get("security") else {}), **({"http": c["http"]} if "http" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"))} for c in cases]
         with open(os.path.join(ROOT, "tasks", task, "cases.json"), "w") as f:
             json.dump({"task": task, "cases": out}, f, indent=1, ensure_ascii=False)
             f.write("\n")

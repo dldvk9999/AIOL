@@ -1,0 +1,78 @@
+// Budget report: reads a journal from standard input and prints one report.
+use std.io
+use std.env
+use app.journal
+use app.report
+
+const USAGE: Str = "usage: main balance | monthly | top <n> | find <text>"
+
+enum Command {
+  Balance
+  Monthly
+  Top(count: Int)
+  Find(text: Str)
+}
+
+/// Prints the report; a bad journal line prints `error: line <n>: ...` (exit 1),
+/// a bad command line prints the usage line (exit 2).
+pub fn main() uses io, env {
+  let command = parse_command(env.args()) else {
+    io.eprint(USAGE)
+    env.exit(2)
+  }
+  let entries = match journal.parse(io.read_all()) {
+    Ok(entries) => entries
+    Err(message) => {
+      io.eprint("error: ${message}")
+      env.exit(1)
+    }
+  }
+  let lines = match command {
+    Balance => report.balance(entries)
+    Monthly => report.monthly(entries)
+    Top(count) => report.top(entries, count)
+    Find(text) => report.find(entries, text)
+  }
+  for line in lines {
+    io.print(line)
+  }
+}
+
+/// The command from the arguments (the first one is the program), or `none`.
+fn parse_command(args: List<Str>) -> Command? {
+  let name = args.get(1) ?? ""
+  if name == "balance" and args.len() == 2 {
+    return .Balance
+  }
+  if name == "monthly" and args.len() == 2 {
+    return .Monthly
+  }
+  if name == "top" and args.len() == 3 {
+    return parse_count(args[2]).map(|n| Command.Top(count: n))
+  }
+  if name == "find" and args.len() == 3 and not args[2].is_empty() {
+    return .Find(text: args[2])
+  }
+  none
+}
+
+/// `top`'s argument: a whole number from 1 to 100.
+fn parse_count(text: Str) -> Int? {
+  if not text.is_ascii_digit() or text.byte_len() > 3 {
+    return none
+  }
+  let n = Int.parse(text).unwrap_or(0)
+  if n < 1 or n > 100 {
+    return none
+  }
+  n
+}
+
+test "commands" {
+  expect parse_command(["main", "balance"]) == .Balance
+  expect parse_command(["main", "top", "3"]) == .Top(count: 3)
+  expect parse_command(["main", "top", "0"]) == none
+  expect parse_command(["main", "balance", "x"]) == none
+  expect parse_command(["main", "find", "a b"]) == .Find(text: "a b")
+  expect parse_command(["main", "find", ""]) == none
+}

@@ -35,9 +35,15 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | sheet-eval | 28 | **hard**: a formula parser, exact decimals with rounding, error precedence, cycles found statically |
 | cron-next | 33 | **hard**: cron fields with steps and names, the day-of-month/day-of-week rule, calendar math, a never-matching schedule in under a second |
 | reg-vm | 34 | **hard**: an assembler and interpreter with 64-bit overflow, truncating `div`/`mod`, two stacks, a step limit and first-invalid-line errors |
+| pkg-search | 37 (4 security) | an HTTP client against a local fake server: paging, a retry, strict response checks, and a query that must be percent-encoded |
+| budget-edit | 41 (3 security) | **editing** a program split over four files: a sign bug in one, and a feature (notes, `find <text>`) through parsing, reports and the command line |
 
-The tasks are language-neutral, standard-library-only and need no network. `inventory-edit`
-ships a starter program for each language under `tasks/inventory-edit/starter/<lang>/`.
+The tasks are language-neutral and standard-library-only. `pkg-search` talks HTTP to a server that
+`run.py` starts on `127.0.0.1` for each case (`tools/fake_http.py`); `{base}` in a case's arguments is its URL.
+The others need no network. `inventory-edit` and `budget-edit`
+ship a starter program for each language under `tasks/<task>/starter/<lang>/`; the four
+`budget-edit` starters are the same program file for file (`main`, `journal`, `money`, `report`) and
+pass the same 12 of its 41 cases before the change.
 
 **Security cases.** A case marked `"security": true` checks hostile input where a wrong program
 is a security bug, not just a wrong answer: a note name like `../x` or `/etc/hostname` that must
@@ -348,6 +354,20 @@ then `d310c74`. Seven runs hit the usage limit and were prepared again and rerun
 Two of the four `0b23d8f` runs found that their recursive formula parser segfaults at about
 4 500 levels and spent 10k–17k extra tokens making it shallower (row 75); no `d310c74` run did, and
 their spread fell from 18k to 3.5k. The gap to Python on this task went from about +55% to +22%.
+
+### Friction fixes (DOGFOOD rows 78–80)
+
+Same session, `sheet-eval`, 3 runs per arm ([results/ab3-2026-12-26](results/ab3-2026-12-26)):
+`d310c74`, then `494f9fb`. No Python control this time.
+
+| run | fully solved | first attempt builds | toolchain calls | failing calls | tokens (mean) | tokens (range) |
+|---|---|---|---|---|---|---|
+| `d310c74` | 3 of 3 | 3 of 3 | 6.7 | 0.3 | 80.4k | 74k–90k |
+| `494f9fb` | 3 of 3 | 3 of 3 | 7.7 | 0.7 | 79.2k | 79k–80k |
+
+No difference: rows 78–80 each cost one run a few calls, and none of these six runs hit them.
+`sheet-eval` has stopped finding friction, so the next measurements need new tasks
+(`pkg-search`, `budget-edit`).
 
 ## Fairness notes
 

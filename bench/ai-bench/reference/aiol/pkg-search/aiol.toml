@@ -1,0 +1,9 @@
+[package]
+name = "pkg_search"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env", "net"]
+
+[targets]
+build = ["linux", "windows"]

@@ -1,0 +1,36 @@
+// Amounts are kept as whole cents.
+
+/// `12`, `-3.5`, `0.25` as cents, or `none`: at most 9 digits before the point, 1 or 2 after it.
+pub fn parse(text: Str) -> Int? {
+  let negative = text.starts_with("-")
+  let parts = (text.strip_prefix("-") ?? text).split(".")
+  let whole = parts[0]
+  if parts.len() > 2 or not whole.is_ascii_digit() or whole.byte_len() > 9 {
+    return none
+  }
+  var cents = Int.parse(whole).unwrap_or(0) * 100
+  if parts.len() == 2 {
+    let frac = parts[1]
+    if not frac.is_ascii_digit() or frac.byte_len() > 2 {
+      return none
+    }
+    cents += Int.parse(frac.pad_end(2, "0")).unwrap_or(0)
+  }
+  if negative { -cents } else { cents }
+}
+
+/// Cents as `-12.50`, `3.00`.
+pub fn show(cents: Int) -> Str {
+  let frac = (cents % 100).abs().to_str().pad_start(2, "0")
+  "${cents / 100}.${frac}"
+}
+
+test "amounts" {
+  expect parse("12") == 1200
+  expect parse("-3.5") == -350
+  expect parse("0.25") == 25
+  expect parse("1.") == none
+  expect parse("1234567890") == none
+  expect show(-1250) == "-12.50"
+  expect show(300) == "3.00"
+}

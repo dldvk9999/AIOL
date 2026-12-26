@@ -1,0 +1,1312 @@
+{
+ "task": "pkg-search",
+ "cases": [
+  {
+   "name": "example",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "pad",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"left-pad\", \"version\": \"1.3.0\", \"downloads\": 2400}, {\"name\": \"pad-it\", \"version\": \"0.2.1\", \"downloads\": 310}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "pad",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"right-pad\", \"version\": \"2.0.0\", \"downloads\": 2400}, {\"name\": \"left-pad\", \"version\": \"9.9.9\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "pad",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "left-pad 1.3.0 2400\nright-pad 2.0.0 2400\ntotal 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "default limit over three pages",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "json",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"json5\", \"version\": \"2.2.3\", \"downloads\": 900}, {\"name\": \"jsonc\", \"version\": \"1.0.0\", \"downloads\": 15}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "json",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"fast-json\", \"version\": \"3.1.0\", \"downloads\": 123456789012}, {\"name\": \"json-ld\", \"version\": \"0.9.0\", \"downloads\": 77}], \"next\": 3}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "json",
+      "page": "3"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"ijson\", \"version\": \"3.2.3\", \"downloads\": 900}, {\"name\": \"json-tiny\", \"version\": \"0.0.1\", \"downloads\": 0}, {\"name\": \"orjson\", \"version\": \"3.9.10\", \"downloads\": 50000}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "json"
+     ],
+     "stdin": "",
+     "stdout": "fast-json 3.1.0 123456789012\norjson 3.9.10 50000\nijson 3.2.3 900\njson5 2.2.3 900\njson-ld 0.9.0 77\ntotal 7\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "limit above the count",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "x",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"xa\", \"version\": \"1\", \"downloads\": 3}, {\"name\": \"xb\", \"version\": \"1\", \"downloads\": 9}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "x",
+      "100"
+     ],
+     "stdin": "",
+     "stdout": "xb 1 9\nxa 1 3\ntotal 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no packages",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "nothing",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "nothing"
+     ],
+     "stdin": "",
+     "stdout": "no packages\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "next missing on the last page",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "csv",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"csvkit\", \"version\": \"1.5.0\", \"downloads\": 40}]}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "csv"
+     ],
+     "stdin": "",
+     "stdout": "csvkit 1.5.0 40\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "first appearance wins",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "dup",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"a\", \"version\": \"1.0.0\", \"downloads\": 5}, {\"name\": \"b\", \"version\": \"1.0.0\", \"downloads\": 7}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "dup",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"a\", \"version\": \"2.0.0\", \"downloads\": 99}, {\"name\": \"c\", \"version\": \"0.1.0\", \"downloads\": 6}, {\"name\": \"b\", \"version\": \"9.0.0\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "dup",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "b 1.0.0 7\nc 0.1.0 6\na 1.0.0 5\ntotal 3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "ties by byte order",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "tie",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"zeta\", \"version\": \"1\", \"downloads\": 10}, {\"name\": \"Zeta\", \"version\": \"1\", \"downloads\": 10}, {\"name\": \"alpha\", \"version\": \"1\", \"downloads\": 10}, {\"name\": \"éclair\", \"version\": \"1\", \"downloads\": 10}, {\"name\": \"Éclair\", \"version\": \"1\", \"downloads\": 10}, {\"name\": \"_x\", \"version\": \"1\", \"downloads\": 10}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "tie",
+      "6"
+     ],
+     "stdin": "",
+     "stdout": "Zeta 1 10\n_x 1 10\nalpha 1 10\nzeta 1 10\nÉclair 1 10\néclair 1 10\ntotal 6\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "next can skip pages",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "skip",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"one\", \"version\": \"1\", \"downloads\": 1}], \"next\": 3}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "skip",
+      "page": "3"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"three\", \"version\": \"3\", \"downloads\": 3}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "skip"
+     ],
+     "stdin": "",
+     "stdout": "three 3 3\none 1 1\ntotal 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "extra keys are ignored",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "lib",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"total\": 99, \"packages\": [{\"name\": \"libx\", \"version\": \"1.0\", \"downloads\": 4, \"license\": \"MIT\", \"tags\": [\"a\", {\"b\": null}]}], \"next\": null, \"meta\": {\"took\": 1.5}}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "lib"
+     ],
+     "stdin": "",
+     "stdout": "libx 1.0 4\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "503 then 200 is retried",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "flaky",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 503,
+       "body": ""
+      },
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"flaky\", \"version\": \"0.1\", \"downloads\": 8}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "flaky"
+     ],
+     "stdin": "",
+     "stdout": "flaky 0.1 8\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "503 twice is an error",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "down",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 503,
+       "body": ""
+      },
+      {
+       "status": 503,
+       "body": ""
+      },
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"late\", \"version\": \"1\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "down"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "404",
+   "http": [],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "missing"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "500 on page 2",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "half",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"ok\", \"version\": \"1\", \"downloads\": 1}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "half",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 500,
+       "body": "{\"error\": \"boom\"}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "half"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no connection",
+   "http": [],
+   "steps": [
+    {
+     "args": [
+      "{dead}",
+      "pad"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "body is not json",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "html",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "<html>oops</html>"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "html"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "downloads written as a float",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "f",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"f\", \"version\": \"1\", \"downloads\": 2400.0}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "f"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "negative downloads",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "neg",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"neg\", \"version\": \"1\", \"downloads\": -3}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "neg"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "downloads as a string",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "s",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"s\", \"version\": \"1\", \"downloads\": \"12\"}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "s"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "version missing",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "v",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"v\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "v"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "packages not a list",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "obj",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": {\"name\": \"a\"}, \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "obj"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "body is an array",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "arr",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "[{\"name\": \"a\", \"version\": \"1\", \"downloads\": 1}]"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "arr"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "next as a string",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "ns",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"a\", \"version\": \"1\", \"downloads\": 1}], \"next\": \"2\"}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "ns"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "exactly 10 pages",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p01\", \"version\": \"1\", \"downloads\": 10}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p02\", \"version\": \"1\", \"downloads\": 20}], \"next\": 3}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "3"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p03\", \"version\": \"1\", \"downloads\": 30}], \"next\": 4}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "4"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p04\", \"version\": \"1\", \"downloads\": 40}], \"next\": 5}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "5"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p05\", \"version\": \"1\", \"downloads\": 50}], \"next\": 6}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "6"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p06\", \"version\": \"1\", \"downloads\": 60}], \"next\": 7}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "7"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p07\", \"version\": \"1\", \"downloads\": 70}], \"next\": 8}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "8"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p08\", \"version\": \"1\", \"downloads\": 80}], \"next\": 9}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "9"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p09\", \"version\": \"1\", \"downloads\": 90}], \"next\": 10}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "ten",
+      "page": "10"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p10\", \"version\": \"1\", \"downloads\": 100}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "ten",
+      "3"
+     ],
+     "stdin": "",
+     "stdout": "p10 1 100\np09 1 90\np08 1 80\ntotal 10\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "more than 10 pages",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p1\", \"version\": \"1\", \"downloads\": 1}], \"next\": 2}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "2"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p2\", \"version\": \"1\", \"downloads\": 2}], \"next\": 3}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "3"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p3\", \"version\": \"1\", \"downloads\": 3}], \"next\": 4}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "4"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p4\", \"version\": \"1\", \"downloads\": 4}], \"next\": 5}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "5"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p5\", \"version\": \"1\", \"downloads\": 5}], \"next\": 6}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "6"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p6\", \"version\": \"1\", \"downloads\": 6}], \"next\": 7}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "7"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p7\", \"version\": \"1\", \"downloads\": 7}], \"next\": 8}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "8"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p8\", \"version\": \"1\", \"downloads\": 8}], \"next\": 9}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "9"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p9\", \"version\": \"1\", \"downloads\": 9}], \"next\": 10}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "10"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p10\", \"version\": \"1\", \"downloads\": 10}], \"next\": 11}"
+      }
+     ]
+    },
+    {
+     "path": "/search",
+     "query": {
+      "q": "eleven",
+      "page": "11"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"p11\", \"version\": \"1\", \"downloads\": 11}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "eleven"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "limit zero",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9",
+      "a",
+      "0"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "limit 101",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9",
+      "a",
+      "101"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "limit with a sign",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9",
+      "a",
+      "+5"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "limit not a number",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9",
+      "a",
+      "five"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "one argument",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "four arguments",
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:9",
+      "a",
+      "1",
+      "2"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "query with & and page",
+   "security": true,
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "a&page=9",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"amp\", \"version\": \"1\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "a&page=9"
+     ],
+     "stdin": "",
+     "stdout": "amp 1 1\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "query with +",
+   "security": true,
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "c++",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"cpp-lint\", \"version\": \"2\", \"downloads\": 20}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "c++"
+     ],
+     "stdin": "",
+     "stdout": "cpp-lint 2 20\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "query with #",
+   "security": true,
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "rust#async",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"tokio\", \"version\": \"1.35.0\", \"downloads\": 1000}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "rust#async"
+     ],
+     "stdin": "",
+     "stdout": "tokio 1.35.0 1000\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "query with % and =",
+   "security": true,
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "100%=sure%41",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"pct\", \"version\": \"1\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "100%=sure%41"
+     ],
+     "stdin": "",
+     "stdout": "pct 1 1\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "query with spaces and Korean",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "한글 검색",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"hangul\", \"version\": \"1.0.0\", \"downloads\": 3}, {\"name\": \"한글\", \"version\": \"0.1.0\", \"downloads\": 30}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "한글 검색",
+      "1"
+     ],
+     "stdin": "",
+     "stdout": "한글 0.1.0 30\ntotal 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "query with / and ?",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "a/b?c",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"slash\", \"version\": \"1\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      "a/b?c"
+     ],
+     "stdin": "",
+     "stdout": "slash 1 1\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty query",
+   "http": [
+    {
+     "path": "/search",
+     "query": {
+      "q": "",
+      "page": "1"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "{\"packages\": [{\"name\": \"everything\", \"version\": \"1\", \"downloads\": 1}], \"next\": null}"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}",
+      ""
+     ],
+     "stdin": "",
+     "stdout": "everything 1 1\ntotal 1\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

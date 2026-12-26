@@ -1,0 +1,71 @@
+// The journal: one entry per line, `<date> <category> <amount>`.
+use app.money
+
+pub type Entry = {
+  /// YYYY-MM-DD
+  date: Str
+  category: Str
+  cents: Int
+}
+
+/// Every entry, in input order. Blank lines and `#` comments are skipped;
+/// the first bad line is `Err("line <n>: <reason>")`.
+pub fn parse(text: Str) -> Result<List<Entry>, Str> {
+  var entries: List<Entry> = []
+  for (i, raw) in text.split("\n").enumerate() {
+    let line = raw.trim()
+    if line.is_empty() or line.starts_with("#") {
+      continue
+    }
+    entries.push(parse_line(i + 1, line)?)
+  }
+  Ok(entries)
+}
+
+fn parse_line(number: Int, line: Str) -> Result<Entry, Str> {
+  let parts = line.words()
+  if parts.len() != 3 {
+    return Err("line ${number}: expected date, category and amount")
+  }
+  let date = parts[0]
+  let category = parts[1]
+  if not valid_date(date) {
+    return Err("line ${number}: bad date")
+  }
+  if not valid_category(category) {
+    return Err("line ${number}: bad category")
+  }
+  let cents = money.parse(parts[2]) else {
+    return Err("line ${number}: bad amount")
+  }
+  Ok(Entry { date, category, cents })
+}
+
+fn valid_date(text: Str) -> Bool {
+  let parts = text.split("-")
+  if text.byte_len() != 10 or parts.len() != 3 or not parts.all(|p| p.is_ascii_digit()) {
+    return false
+  }
+  if parts[0].byte_len() != 4 or parts[1].byte_len() != 2 {
+    return false
+  }
+  let month = Int.parse(parts[1]).unwrap_or(0)
+  let day = Int.parse(parts[2]).unwrap_or(0)
+  month >= 1 and month <= 12 and day >= 1 and day <= 31
+}
+
+/// A lowercase ASCII letter, then lowercase letters, digits and `-`.
+fn valid_category(text: Str) -> Bool {
+  let letters = "abcdefghijklmnopqrstuvwxyz"
+  let chars = text.chars()
+  let first = chars.first() ?? ""
+  first != "" and letters.contains(first) and chars.all(|c| letters.contains(c) or c.is_ascii_digit() or c == "-")
+}
+
+test "lines" {
+  expect parse("2026-01-03 food -12.50\n\n# x\n") == Ok([Entry { date: "2026-01-03", category: "food", cents: -1250 }])
+  expect parse("2026-13-03 food 1") == Err("line 1: bad date")
+  expect parse("2026-01-03 Food 1") == Err("line 1: bad category")
+  expect parse("\n2026-01-03 food 1.234") == Err("line 2: bad amount")
+  expect parse("2026-01-03 food 1 x") == Err("line 1: expected date, category and amount")
+}

@@ -1,0 +1,156 @@
+use std.io
+use std.env
+use std.http
+use std.json
+
+type Package = {
+  name: Str
+  version: Str
+  downloads: Int
+}
+
+type Page = {
+  packages: List<Package>
+  next: Int?
+}
+
+enum Failure {
+  Usage(message: Str)
+  NotFound
+  Status(code: Int)
+  Network
+  TooManyPages
+  BadResponse
+}
+
+const MAX_PAGES: Int = 10
+
+pub fn main() uses io, env, net {
+  match run(env.args()) {
+    Ok(lines) => {
+      for line in lines {
+        io.print(line)
+      }
+    }
+    Err(f) => {
+      io.eprint("error: ${message(f)}")
+      env.exit(exit_code(f))
+    }
+  }
+}
+
+fn message(f: Failure) -> Str {
+  match f {
+    Usage(text) => text
+    NotFound => "not found"
+    Status(code) => "status ${code}"
+    Network => "network"
+    TooManyPages => "too many pages"
+    BadResponse => "bad response"
+  }
+}
+
+fn exit_code(f: Failure) -> Int {
+  match f {
+    Usage(_) => 2
+    _ => 1
+  }
+}
+
+fn run(args: List<Str>) -> Result<List<Str>, Failure> uses net {
+  if args.len() != 3 and args.len() != 4 {
+    return Err(.Usage(message: "usage: main <base-url> <query> [<limit>]"))
+  }
+  let limit = parse_limit(args.get(3))?
+  let base = Url.parse(args[1]).map_err(|_| Failure.Network)?
+  let query = args[2]
+  var seen: Map<Str, Package> = [:]
+  var order: List<Str> = []
+  var n = 1
+  var pages = 0
+  loop {
+    pages += 1
+    let p = fetch(base, query, n)?
+    for pkg in p.packages {
+      if not seen.contains_key(pkg.name) {
+        seen.insert(pkg.name, pkg)
+        order.push(pkg.name)
+      }
+    }
+    let next = p.next else {
+      break
+    }
+    if pages == MAX_PAGES {
+      return Err(.TooManyPages)
+    }
+    n = next
+  }
+  if order.is_empty() {
+    return Ok(["no packages"])
+  }
+  let all = order.map(|name| seen[name] ?? Package { name, version: "", downloads: 0 })
+  let top = all.sorted_by(|p| (0 - p.downloads, p.name)).take(limit)
+  var lines = top.map(|p| "${p.name} ${p.version} ${p.downloads}")
+  lines.push("total ${order.len()}")
+  Ok(lines)
+}
+
+fn parse_limit(arg: Str?) -> Result<Int, Failure> {
+  let text = arg else {
+    return Ok(5)
+  }
+  let bad = Failure.Usage(message: "limit must be a whole number from 1 to 100")
+  if not text.is_ascii_digit() {
+    return Err(bad)
+  }
+  let n = Int.parse(text).map_err(|_| bad)?
+  if n < 1 or n > 100 {
+    return Err(bad)
+  }
+  Ok(n)
+}
+
+/// One page; a 503 is asked once more.
+fn fetch(base: Url, query: Str, n: Int) -> Result<Page, Failure> uses net {
+  let target = url"${base}/search?q=${query}&page=${n}"
+  var res = get(target)?
+  if res.status == 503 {
+    res = get(target)?
+  }
+  if res.status == 404 {
+    return Err(.NotFound)
+  }
+  if res.status != 200 {
+    return Err(.Status(code: res.status))
+  }
+  let page: Page = json.decode(res.body).map_err(|_| Failure.BadResponse)?
+  if page.packages.any(|p| p.downloads < 0) or (page.next ?? 0) < 0 {
+    return Err(.BadResponse)
+  }
+  Ok(page)
+}
+
+fn get(target: Url) -> Result<http.Response, Failure> uses net {
+  http.get(target).map_err(|_| Failure.Network)
+}
+
+test "limits" {
+  expect parse_limit(none) == Ok(5)
+  expect parse_limit("100") == Ok(100)
+  expect parse_limit("0").is_err()
+  expect parse_limit("+5").is_err()
+  expect parse_limit("five").is_err()
+}
+
+test "a page is decoded and checked" {
+  with net = FakeNet.respond(200, r"""{"packages": [{"name": "a", "version": "1", "downloads": 3}], "next": null, "x": 1}""") {
+    let p = fetch(url"http://h", "q", 1)
+    expect p.is_ok()
+  }
+  with net = FakeNet.respond(200, r"""{"packages": [{"name": "a", "version": "1", "downloads": 3.0}]}""") {
+    expect fetch(url"http://h", "q", 1).is_err()
+  }
+  with net = FakeNet.respond(404, "") {
+    expect fetch(url"http://h", "q", 1).is_err()
+  }
+}

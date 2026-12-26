@@ -279,3 +279,10 @@ test "interpolation is dollar-brace; braces alone are text" {
     {${n}}
     """ == "{3}"
 }
+
+test "a Url at the start of url\"...\" is the base, anywhere else it is encoded" {
+  let base = Url.parse("http://h:1/api").unwrap_or(url"http://x")
+  let q = "a&b c/é"
+  expect url"${base}/search?q=${q}&page=${2}".to_str() == "http://h:1/api/search?q=a%26b%20c%2F%C3%A9&page=2"
+  expect url"http://x/?next=${base}".to_str() == "http://x/?next=http%3A%2F%2Fh%3A1%2Fapi"
+}

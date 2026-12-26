@@ -141,6 +141,7 @@ r"보간 없음 {그대로}"             // raw 문자열
 **타입이 있는 문자열 리터럴** (P7) — 보간 값이 자동으로 안전하게 처리된다.
 ```aiol
 url"https://api.example.com/search?q=${query}"     // query는 퍼센트 인코딩됨 → Url
+url"${base}/search?q=${query}"                    // 맨 앞의 Url 값(base)은 그대로, 나머지는 인코딩
 sql"SELECT * FROM users WHERE id = ${id}"          // id는 바인딩 파라미터가 됨 → Sql
 ```
 

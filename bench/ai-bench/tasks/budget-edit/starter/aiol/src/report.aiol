@@ -1,0 +1,39 @@
+// The reports: each returns the lines to print.
+use app.journal.{Entry}
+use app.money
+
+/// The total of each category, by name, then the overall total.
+pub fn balance(entries: List<Entry>) -> List<Str> {
+  if entries.is_empty() {
+    return ["no entries"]
+  }
+  var totals: Map<Str, Int> = [:]
+  for e in entries {
+    totals.insert(e.category, (totals.get(e.category) ?? 0) + e.cents)
+  }
+  var lines = totals.keys().sorted().map(|c| "${c} ${money.show(totals.get(c) ?? 0)}")
+  lines.push("total ${money.show(entries.map(|e| e.cents).sum())}")
+  lines
+}
+
+/// The total of each month (`YYYY-MM`), oldest first.
+pub fn monthly(entries: List<Entry>) -> List<Str> {
+  if entries.is_empty() {
+    return ["no entries"]
+  }
+  var totals: Map<Str, Int> = [:]
+  for e in entries {
+    let month = e.date.slice(0, 7)
+    totals.insert(month, (totals.get(month) ?? 0) + e.cents)
+  }
+  totals.keys().sorted().map(|m| "${m} ${money.show(totals.get(m) ?? 0)}")
+}
+
+/// The `count` biggest expenses (lowest amounts) among the negative ones, ties in input order.
+pub fn top(entries: List<Entry>, count: Int) -> List<Str> {
+  let spent = entries.filter(|e| e.cents < 0)
+  if spent.is_empty() {
+    return ["no expenses"]
+  }
+  spent.sorted_by(|e| e.cents).take(count).map(|e| "${e.date} ${e.category} ${money.show(e.cents)}")
+}

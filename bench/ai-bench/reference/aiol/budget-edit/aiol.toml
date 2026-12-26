@@ -1,0 +1,10 @@
+[package]
+name = "budget"
+version = "0.1.0"
+edition = "2026"
+
+[capabilities]
+allow = ["io", "env"]
+
+[targets]
+build = ["linux", "windows"]

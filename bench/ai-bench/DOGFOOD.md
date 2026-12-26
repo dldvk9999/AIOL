@@ -179,6 +179,16 @@ stack overflow. Rows 78 to 80 are what the runs hit next, fixed afterwards.
 | 79 | `const LIMIT: Int = 1000000000000` then `v.abs() >= LIMIT` with a `Decimal` `v`: "cannot compare `Decimal` with `Int`". The card says Int literals fit where a Decimal is expected, and the run read that as covering an `Int` constant (1 run) | comparing an `Int` with a `Decimal` is E2013 with an auto-applicable `.to_decimal()` on the `Int` side, as `+ - *` already had. Diagnostics test |
 | 80 | The card does not say that `Decimal.to_str` keeps the scale (`2.50`, `7.5000`); two runs looked it up or wrote their own formatter | `Decimal.normalize()` drops trailing zeros (`2.50` → `2.5`, `7.000` → `7`) on both backends; the card's Decimal rule says a value shows the decimals it has and names `normalize`. Conformance test |
 
+## Round 10: rows 78–80, measured, and two new tasks
+
+3 runs of `sheet-eval` before and after rows 78–80 (`results/ab3-2026-12-26`): every run solved
+every case, tokens the same (80.4k, 79.2k). Writing the references of the two new tasks,
+`pkg-search` (an HTTP client) and `budget-edit` (a four-file edit), found one more.
+
+| # | friction | fix |
+|---|---|---|
+| 81 | `url"${base}/search?q=${q}"` with `base` from `Url.parse` percent-encoded the base too (`http%3A%2F%2F...`), so there was no way to put a query on a base URL from the command line except string concatenation, which loses the encoding of `q` | a `Url` value at the very start of `url"..."` goes in as it is; everywhere else (and every `Str`) is still encoded, so `url"http://x/?next=${base}"` encodes it. The card's `Url` line says so. Conformance test on both backends |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type
