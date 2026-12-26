@@ -119,3 +119,13 @@ test "div_round rounds once" {
   expect 1.5d.div_round(0.25d, 1).to_str() == "6.0"
   expect panics(|| 1d.div_round(0d, 2))
 }
+
+test "normalize drops trailing zeros" {
+  expect "${2.50d.normalize()}" == "2.5"
+  expect "${7.000d.normalize()}" == "7"
+  expect "${(-0.0100d).normalize()}" == "-0.01"
+  expect "${0.00d.normalize()}" == "0"
+  expect "${120d.normalize()}" == "120"
+  expect "${(1d / 8d).round(6).normalize()}" == "0.125"
+  expect 2.50d.normalize() == 2.5d
+}

@@ -146,7 +146,17 @@ fn stmt(v: &mut dyn Visitor, s: &Stmt) {
                 block(v, b);
             }
         }
-        StmtKind::Var { name, ty: t, value } | StmtKind::State { name, ty: t, value } => {
+        StmtKind::Var { name, ty: t, value, else_block } => {
+            v.binding(name);
+            if let Some(t) = t {
+                ty(v, t);
+            }
+            expr(v, value);
+            if let Some(b) = else_block {
+                block(v, b);
+            }
+        }
+        StmtKind::State { name, ty: t, value } => {
             v.binding(name);
             if let Some(t) = t {
                 ty(v, t);

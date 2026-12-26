@@ -103,6 +103,8 @@ impl Decimal {
   pub extern "aiol" fn to_fixed(self, digits: Int) -> Str
   /// Text with the decimals the value has (`"2.50"`); `"${d}"` does the same.
   pub extern "aiol" fn to_str(self) -> Str
+  /// The same value without trailing zeros after the point: `2.50d.normalize()` shows as `2.5`, `7.000d.normalize()` as `7`.
+  pub extern "aiol" fn normalize(self) -> Decimal
   /// The nearest Float.
   pub extern "aiol" fn to_float(self) -> Float
   /// Truncates toward zero.

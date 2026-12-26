@@ -181,6 +181,17 @@ static AV rt_Decimal_neg(AV v) { ADec* x = DEC(v); return dec_new(!x->neg, x->sc
 static AV rt_Decimal_abs(AV v) { ADec* x = DEC(v); return dec_new(0, x->scale, x->d, x->n); }
 static AV rt_Decimal_min(AV a, AV b) { return aiol_rt(dec_cmp(DEC(b), DEC(a)) < 0 ? b : a); }
 static AV rt_Decimal_max(AV a, AV b) { return aiol_rt(dec_cmp(DEC(b), DEC(a)) > 0 ? b : a); }
+/* Trailing zeros after the point dropped: 2.50 -> 2.5, 7.000 -> 7, 0.00 -> 0. */
+static AV rt_Decimal_normalize(AV v) {
+  ADec* x = DEC(v);
+  int n = mag_trim(x->d, x->n), s = x->scale;
+  uint32_t* o = limbs(n + 1);
+  if (n) memcpy(o, x->d, sizeof(uint32_t) * (size_t)n);
+  while (s > 0 && n > 0 && o[0] % 10 == 0) { n = mag_unshift10(o, n, 1, o); s--; }
+  AV r = dec_new(n ? x->neg : 0, n ? s : 0, o, n);
+  free(o);
+  return r;
+}
 static AV rt_Decimal_round(AV v, AV places) {
   ADec* x = DEC(v);
   int64_t p = places.u.i;

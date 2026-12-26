@@ -644,7 +644,7 @@ impl<'a> Fmt<'a> {
                     self.block(b);
                 }
             }
-            StmtKind::Var { name, ty, value } => {
+            StmtKind::Var { name, ty, value, else_block } => {
                 self.w("var ");
                 self.w(&name.name);
                 if let Some(t) = ty {
@@ -653,6 +653,10 @@ impl<'a> Fmt<'a> {
                 }
                 self.w(" = ");
                 self.expr(value);
+                if let Some(b) = else_block {
+                    self.w(" else ");
+                    self.block(b);
+                }
             }
             StmtKind::Expr(e) => self.expr(e),
             StmtKind::Return(v) => {

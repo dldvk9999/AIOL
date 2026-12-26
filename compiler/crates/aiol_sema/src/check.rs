@@ -626,6 +626,48 @@ impl Sema {
         Span::new(s.span.file, s.span.start, s.span.start + 3)
     }
 
+    /// `let x = value else { ... }` and `var x = value else { ... }`: checks that `value` is an
+    /// optional and that the `else` block leaves the scope; returns the type `x` gets.
+    fn else_value(&mut self, value: &Expr, ann: Option<Ty>, eb: &ast::Block, kw: &str) -> Ty {
+        let vt = match &ann {
+            Some(a) => self.expr(value, Some(&Ty::opt(a.clone()))),
+            None => self.expr(value, None),
+        };
+        let inner = match self.shallow(&vt) {
+            Ty::Opt(i) => *i,
+            Ty::Error | Ty::Never => Ty::Error,
+            Ty::Var(_) => {
+                let i = self.fresh();
+                self.unify(&vt, &Ty::opt(i.clone()));
+                i
+            }
+            Ty::Result(ok, _) => {
+                let ts = self.ty_str(&vt);
+                self.diags.push(
+                    Diagnostic::error("E2001", value.span, format!("`{kw} ... else` needs an optional value, found `{ts}`"))
+                        .help("`.ok()` turns a `Result` into an optional (the error is dropped); use `match` to keep the error")
+                        .fix(append_call_fix(value, "Convert with `.ok()`", ".ok()")),
+                );
+                (*ok).clone()
+            }
+            _ => {
+                let ts = self.ty_str(&vt);
+                self.err("E2001", value.span, format!("`{kw} ... else` needs an optional value, found `{ts}`"));
+                Ty::Error
+            }
+        };
+        if let Some(a) = &ann {
+            if !self.coerce(&inner, a) {
+                self.mismatch(value, a, &inner);
+            }
+        }
+        let et = self.block(eb, None, true);
+        if !matches!(self.shallow(&et), Ty::Never | Ty::Error) {
+            self.err("E2001", eb.span, format!("the `else` block of `{kw} ... else` must leave the scope (return, break, continue or panic)"));
+        }
+        ann.unwrap_or(inner)
+    }
+
     /// Returns true if the statement always diverges.
     fn stmt(&mut self, s: &ast::Stmt) -> bool {
         match &s.kind {
@@ -635,43 +677,7 @@ impl Sema {
                 let st = self.cx.self_ty.clone();
                 let ann = ty.as_ref().map(|t| self.resolve_type(t, m, &gens, st.as_ref()));
                 if let Some(eb) = else_block {
-                    let vt = match &ann {
-                        Some(a) => self.expr(value, Some(&Ty::opt(a.clone()))),
-                        None => self.expr(value, None),
-                    };
-                    let inner = match self.shallow(&vt) {
-                        Ty::Opt(i) => *i,
-                        Ty::Error | Ty::Never => Ty::Error,
-                        Ty::Var(_) => {
-                            let i = self.fresh();
-                            self.unify(&vt, &Ty::opt(i.clone()));
-                            i
-                        }
-                        Ty::Result(ok, _) => {
-                            let ts = self.ty_str(&vt);
-                            self.diags.push(
-                                Diagnostic::error("E2001", value.span, format!("`let ... else` needs an optional value, found `{ts}`"))
-                                    .help("`.ok()` turns a `Result` into an optional (the error is dropped); use `match` to keep the error")
-                                    .fix(append_call_fix(value, "Convert with `.ok()`", ".ok()")),
-                            );
-                            (*ok).clone()
-                        }
-                        _ => {
-                            let ts = self.ty_str(&vt);
-                            self.err("E2001", value.span, format!("`let ... else` needs an optional value, found `{ts}`"));
-                            Ty::Error
-                        }
-                    };
-                    if let Some(a) = &ann {
-                        if !self.coerce(&inner, a) {
-                            self.mismatch(value, a, &inner);
-                        }
-                    }
-                    let et = self.block(eb, None, true);
-                    if !matches!(self.shallow(&et), Ty::Never | Ty::Error) {
-                        self.err("E2001", eb.span, "the `else` block of `let ... else` must leave the scope (return, break, continue or panic)");
-                    }
-                    let bt = ann.unwrap_or(inner);
+                    let bt = self.else_value(value, ann, eb, "let");
                     self.bind_letpat(pat, bt, false, Self::kw_span(s));
                 } else {
                     let vt = match &ann {
@@ -685,17 +691,18 @@ impl Sema {
                 }
                 false
             }
-            StmtKind::Var { name, ty, value } => {
+            StmtKind::Var { name, ty, value, else_block } => {
                 let m = self.cx.module;
                 let gens = self.cx.generics.clone();
                 let st = self.cx.self_ty.clone();
-                let vt = match ty {
-                    Some(t) => {
-                        let a = self.resolve_type(t, m, &gens, st.as_ref());
+                let ann = ty.as_ref().map(|t| self.resolve_type(t, m, &gens, st.as_ref()));
+                let vt = match (else_block, ann) {
+                    (Some(eb), ann) => self.else_value(value, ann, eb, "var"),
+                    (None, Some(a)) => {
                         self.check_expr(value, &a);
                         a
                     }
-                    None => self.expr(value, None),
+                    (None, None) => self.expr(value, None),
                 };
                 let id = self.declare_local(name, vt, true);
                 self.decl_kw.insert(id, Self::kw_span(s));
@@ -2398,6 +2405,14 @@ impl Sema {
                     let side = if zl == Ty::Int { lhs } else { rhs };
                     self.diags.push(
                         Diagnostic::error("E2013", side.span, "cannot compare `Int` with `Float`: convert explicitly").fix(append_call_fix(side, "Convert with `.to_float()`", ".to_float()")),
+                    );
+                    return Ty::Bool;
+                }
+                if matches!((&zl, &zr), (Ty::Int, Ty::Decimal) | (Ty::Decimal, Ty::Int)) {
+                    // An Int literal already fits; an Int variable or constant does not.
+                    let side = if zl == Ty::Int { lhs } else { rhs };
+                    self.diags.push(
+                        Diagnostic::error("E2013", side.span, "cannot compare `Int` with `Decimal`: convert explicitly").fix(append_call_fix(side, "Convert with `.to_decimal()`", ".to_decimal()")),
                     );
                     return Ty::Bool;
                 }

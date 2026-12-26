@@ -171,13 +171,13 @@ Rows 74 to 77 are what the agents reported next, fixed afterwards.
 
 4 runs before and after rows 74–77, Python as the control (`results/ab2-2026-12-16`). Every run
 solved every case. Tokens fell 9% (93.5k to 85.1k), mostly because no run had to work around a
-stack overflow. What the runs hit next is open.
+stack overflow. Rows 78 to 80 are what the runs hit next, fixed afterwards.
 
 | # | friction | fix |
 |---|---|---|
-| 78 | `var left = self.term() else { ... }`: "expected newline or `}` after statement, found `else`", then a follow-on E2001; the run rewrote it as `let` plus `var` (1 run) | open: accept `var x = opt else { ... }`, or say that only `let` takes `else` |
-| 79 | `const LIMIT: Int = 1000000000000` then `v.abs() >= LIMIT` with a `Decimal` `v`: "cannot compare `Decimal` with `Int`". The card says Int literals fit where a Decimal is expected, and the run read that as covering an `Int` constant (1 run) | open: a fix that writes `LIMIT.to_decimal()` (or declares the constant `Decimal`) |
-| 80 | The card does not say that `Decimal.to_str` keeps the scale (`2.50`, `7.5000`); two runs looked it up or wrote their own formatter | open |
+| 78 | `var left = self.term() else { ... }`: "expected newline or `}` after statement, found `else`", then a follow-on E2001; the run rewrote it as `let` plus `var` (1 run) | `var x = opt else { ... }` unwraps an optional into a variable, as `let` does (same checks, shared `else_value` in the checker); the formatter keeps it; rule 7 of the card says so. Conformance test on both backends, diagnostics test |
+| 79 | `const LIMIT: Int = 1000000000000` then `v.abs() >= LIMIT` with a `Decimal` `v`: "cannot compare `Decimal` with `Int`". The card says Int literals fit where a Decimal is expected, and the run read that as covering an `Int` constant (1 run) | comparing an `Int` with a `Decimal` is E2013 with an auto-applicable `.to_decimal()` on the `Int` side, as `+ - *` already had. Diagnostics test |
+| 80 | The card does not say that `Decimal.to_str` keeps the scale (`2.50`, `7.5000`); two runs looked it up or wrote their own formatter | `Decimal.normalize()` drops trailing zeros (`2.50` → `2.5`, `7.000` → `7`) on both backends; the card's Decimal rule says a value shows the decimals it has and names `normalize`. Conformance test |
 
 ## What the compiler caught in the references
 

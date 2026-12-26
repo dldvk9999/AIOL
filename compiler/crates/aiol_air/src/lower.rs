@@ -442,9 +442,17 @@ impl<'a> L<'a> {
                 }
                 self.bind_letpat(pat, v, &ty);
             }
-            StmtKind::Var { name, value, .. } => {
+            StmtKind::Var { name, value, else_block, .. } => {
                 let ty = self.ty(value);
                 let v = self.expr(value);
+                if let Some(eb) = else_block {
+                    // `var x = opt else { ... }`: a present optional is its value.
+                    let n = self.set_tmp(Ty::Bool, Rv::IsNone(v.clone()));
+                    let body = self.sub(|s| {
+                        s.block(eb);
+                    });
+                    self.emit(Stmt::If(n, body, vec![]));
+                }
                 let fresh = matches!(value.kind, ExprKind::List(..) | ExprKind::Map(..) | ExprKind::Record { .. } | ExprKind::Tuple(_));
                 let v = if is_container(&ty) && !fresh && matches!(v, Operand::Var(_)) { self.set_tmp(ty.clone(), Rv::Copy(v)) } else { v };
                 let var = self.bind_local(name.span, &name.name);

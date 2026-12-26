@@ -146,6 +146,12 @@ const $rt = (() => {
     Decimal_min: (a, b) => (decCmp(b, a) < 0 ? b : a),
     Decimal_max: (a, b) => (decCmp(b, a) > 0 ? b : a),
     Decimal_round: decRound,
+    Decimal_normalize: (d) => {
+      let m = d.m, s = d.s;
+      if (m === 0n) return new Dec(0n, 0);
+      while (s > 0 && m % 10n === 0n) { m /= 10n; s--; }
+      return new Dec(m, s);
+    },
     // Rounded once, half away from zero, to `p` decimals (see the C runtime).
     Decimal_div_round: (a, b, p) => {
       if (b.m === 0n) panic("division by zero");

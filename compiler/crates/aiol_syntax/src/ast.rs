@@ -283,7 +283,8 @@ pub enum StmtKind {
     /// to `let (n, _) = match v { Num(n) => Some((n, true))  _ => none } else { ... }` (in
     /// `pat`/`value`) and the formatter prints the written form back.
     Let { pat: LetPat, ty: Option<TypeExpr>, value: Expr, else_block: Option<Block>, sugar: Option<Box<Pattern>> },
-    Var { name: Ident, ty: Option<TypeExpr>, value: Expr },
+    /// `var x = value`; `var x = opt else { ... }` unwraps an optional as `let` does.
+    Var { name: Ident, ty: Option<TypeExpr>, value: Expr, else_block: Option<Block> },
     Expr(Expr),
     Return(Option<Expr>),
     Break,

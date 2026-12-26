@@ -43,10 +43,10 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 4. Naming is enforced: `PascalCase` types and variants, `snake_case` functions and locals, `SCREAMING_SNAKE_CASE` constants (`const MAX: Int = 10`).
 5. Never pass a `Bool` literal positionally: `save(doc, overwrite: true)`.
 6. Errors: `Result<T, A | B>` takes an error union and `?` widens into it; otherwise `.map_err(|_| MyError.Bad(s))?`. `f()?.g()` is optional chaining, so write `(f()?).g()`.
-7. `let n = opt else { ... }` unwraps an optional; `let Num(n) = v else`, `let Some(Cell(to)) = x else` and `let Ok(v) = res else` work as in Rust. A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
+7. `let n = opt else { ... }` (or `var n = ...`) unwraps an optional; `let Num(n) = v else`, `let Some(Cell(to)) = x else` and `let Ok(v) = res else` work as in Rust. A helper that always exits returns `Never` (`fn usage() -> Never uses io, env` whose last line is `env.exit(2)`).
 8. Closures cannot change captured `var`s: use a `for` loop.
 9. Strings: escapes `\n \t \r \0 \\ \" \$ \u{1F600}`; raw `r"C:\x"`, and `r"""{"a": 1}"""` may hold `"` and newlines.
-10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; Int literals fit where a Decimal is expected, Float literals do not.
+10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; a value shows the decimals it has (`2.50d`, `x.round(4)` shows 4), `.normalize()` drops trailing zeros; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
 Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
@@ -69,8 +69,8 @@ Float:    Float.parse(text) -> Result<Float, ParseError> · to_int · to_str -> 
           min(other) · max(other) · floor · ceil · round · to_fixed(digits) -> Str · sqrt
           is_nan
 Decimal:  Decimal.parse(text) -> Result<Decimal, ParseError> · round(places)
-          div_round(other, places) · to_fixed(digits) -> Str · to_str -> Str · to_float -> Float
-          to_int · abs · min(other) · max(other)
+          div_round(other, places) · to_fixed(digits) -> Str · to_str -> Str · normalize
+          to_float -> Float · to_int · abs · min(other) · max(other)
 Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_letter · contains(part)
           starts_with(prefix) · ends_with(suffix) · strip_prefix(prefix) -> Str?
           strip_suffix(suffix) -> Str? · index_of(part) -> Int? · trim · trim_start · trim_end

@@ -109,6 +109,23 @@ fn decimal_mixing_gets_fixes() {
 }
 
 #[test]
+fn comparing_an_int_with_a_decimal_gets_a_to_decimal_fix() {
+    let src = "const LIMIT: Int = 1000\n\npub fn big(v: Decimal) -> Bool {\n  v.abs() >= LIMIT\n}\n";
+    assert_eq!(codes(&check(src)), ["E2013"]);
+    let after = fixed(src, "E2013");
+    assert!(after.contains("v.abs() >= LIMIT.to_decimal()"), "{after}");
+    assert!(check(&after).is_empty());
+}
+
+#[test]
+fn var_else_unwraps_like_let_else() {
+    let src = "pub fn f(xs: List<Int>) -> Int {\n  var n = xs.first() else {\n    return 0\n  }\n  n += 1\n  n\n}\n";
+    assert!(check(src).is_empty());
+    let bad = "pub fn f(xs: List<Int>) -> Int {\n  var n = xs.first() else {\n    0\n  }\n  n\n}\n";
+    assert_eq!(codes(&check(bad)), ["E2001"]);
+}
+
+#[test]
 fn float_money_fields_warn() {
     let src = "pub type Item = {\n  name: Str\n  price: Float\n}\n";
     assert_eq!(codes(&check(src)), ["W2002"]);

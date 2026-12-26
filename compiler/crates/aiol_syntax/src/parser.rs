@@ -1078,7 +1078,13 @@ impl<'c> Parser<'c> {
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
                 self.expect(Tok::Eq, "`=`")?;
                 let value = self.parse_expr();
-                StmtKind::Var { name, ty, value }
+                let else_block = if self.at_kw(Kw::Else) {
+                    self.bump();
+                    Some(self.parse_block()?)
+                } else {
+                    None
+                };
+                StmtKind::Var { name, ty, value, else_block }
             }
             Tok::Kw(Kw::Let) => {
                 self.bump();
@@ -1130,7 +1136,13 @@ impl<'c> Parser<'c> {
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
                 self.expect(Tok::Eq, "`=`")?;
                 let value = self.parse_expr();
-                StmtKind::Var { name, ty, value }
+                let else_block = if self.at_kw(Kw::Else) {
+                    self.bump();
+                    Some(self.parse_block()?)
+                } else {
+                    None
+                };
+                StmtKind::Var { name, ty, value, else_block }
             }
             Tok::Kw(Kw::Return) => {
                 self.bump();
