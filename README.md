@@ -3,7 +3,7 @@
 **AI-Optimized, All-In-One Language**
 AI가 바이브 코딩으로 개발하기에 최적화된 언어, 그리고 하나의 코드로 Windows · Linux · Web · Android · iOS를 만드는 컴파일러.
 
-> 상태: **Phase 2 툴체인·AIOL pilot·축소 비교(4개 언어, 32회) 완료, 본 비교 측정 대기.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, AI 에이전트용 MCP 서버(`aiol mcp`), 질의·편집 CLI, LSP, 컴파일러로 검증되는 LLM 카드, AI-bench v0 하네스가 있다. UI(`view`)는 Phase 3a까지 들어가서 [examples/todo](examples/todo)가 `aiol build --target web`으로 브라우저에서 돈다(데스크톱 셸·핫 리로드·`task`는 다음). Android·iOS는 Phase 4. 자세한 범위는 [로드맵](docs/05-roadmap.md).
+> 상태: **Phase 2 툴체인·AIOL pilot·축소 비교(4개 언어, 32회) 완료, 본 비교 측정 대기.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, AI 에이전트용 MCP 서버(`aiol mcp`), 질의·편집 CLI, LSP, 컴파일러로 검증되는 LLM 카드, AI-bench v0 하네스가 있다. UI(`view`)는 Phase 3a까지 들어가서 [examples/todo](examples/todo)가 `aiol build --target web`으로 브라우저에서 돈다(`task`·`Router`·핫 리로드까지 됨, 데스크톱 셸은 다음). Android·iOS는 Phase 4. 자세한 범위는 [로드맵](docs/05-roadmap.md).
 
 ## 빠른 시작
 

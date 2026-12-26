@@ -236,6 +236,8 @@ fn a_view_app_checks_and_builds_for_the_web_only() {
     let js = std::fs::read_to_string(out.join("app.js")).unwrap();
     assert!(js.contains("$rt.ui_mount("), "the page mounts `view Main`");
     assert!(js.contains("$rt.ui_each(") && js.contains("$rt.ui_region(") && js.contains("$rt.ui_getter("));
+    // A state carries its key and type, so a hot reload can give its value back.
+    assert!(js.contains("\"app.main.Main.items\")") && js.contains("\"app.main.Main.draft\")"), "state keys");
     let html = std::fs::read_to_string(out.join("index.html")).unwrap();
     assert!(html.contains("id=\"aiol-root\""));
     let err = aiol_driver::build::build_native(&comp, "linux", &dir.join("native"), false).unwrap_err();

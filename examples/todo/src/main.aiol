@@ -1,5 +1,5 @@
 // 할 일 앱. 같은 코드가 웹·Windows·Linux·Android·iOS에서 돈다.
-// aiol run --target web          → dist/web를 띄우는 개발 서버 (핫 리로드는 Phase 3c)
+// aiol run --target web          → 개발 서버: 저장하면 다시 빌드하고 페이지가 state를 유지한 채 새로고침
 // aiol build --target android    → dist/android/todo.apk
 
 use std.ui.{Button, Checkbox, Column, Row, SegmentedControl, Spacer, Text, TextField}

@@ -930,11 +930,35 @@ const $rt = (() => {
     effect(h.owner, () => { e.style.gap = gap() + "px"; e.style.padding = padding() + "px"; });
     content({ el: e, before: null, owner: h.owner });
   }
+  // Hot reload (`aiol run --target web` sets `__aiolDev`): live state cells by view and
+  // name, saved as typed JSON before the reload and given back to the same cells after it.
+  const DEV = typeof window !== "undefined" && !!window.__aiolDev;
+  const hotLive = new Map();
+  let hotIn = null;
+  if (DEV) {
+    window.__aiolHotSnapshot = () => {
+      const out = {};
+      for (const [k, list] of hotLive) out[k] = list.map(({ c, t }) => { try { return jsonStr(c.v, t); } catch (e) { return null; } });
+      return out;
+    };
+  }
   const TEXT_STYLES = ["body", "title", "caption"];
   const COLORS = ["default", "muted", "primary", "danger", "success"];
   const BUTTON_STYLES = ["default", "primary", "danger", "plain"];
   const U = {
-    ui_state: (v) => ({ v, subs: new Set() }),
+    ui_state: (t, h, v, key) => {
+      const c = { v, subs: new Set() };
+      if (DEV) {
+        let list = hotLive.get(key);
+        if (!list) hotLive.set(key, (list = []));
+        const saved = hotIn && hotIn[key] ? hotIn[key][list.length] : null;
+        if (typeof saved === "string") { const r = decodeJson(t, saved); if (r.ok) c.v = r.v; }
+        const entry = { c, t };
+        list.push(entry);
+        if (h && h.owner) h.owner.cleanups.push(() => { const i = list.indexOf(entry); if (i >= 0) list.splice(i, 1); });
+      }
+      return c;
+    },
     ui_computed: (fn) => ({ computed: true, fn, v: undefined, dirty: true, deps: new Set(), subs: new Set() }),
     ui_get: (c) => {
       if (c.computed && c.dirty) {
@@ -1008,8 +1032,18 @@ const $rt = (() => {
       if (typeof document === "undefined") panic("a view needs a browser: build with `--target web` and open dist/web/index.html");
       const start = () => {
         const root = document.getElementById("aiol-root") || document.body;
+        let scrollY = 0;
+        if (DEV) {
+          try {
+            const hot = JSON.parse(sessionStorage.getItem("aiol:hot") || "null");
+            sessionStorage.removeItem("aiol:hot");
+            if (hot) { hotIn = hot.states || null; scrollY = hot.y || 0; }
+          } catch (e) { hotIn = null; }
+        }
+        const done = () => { hotIn = null; if (scrollY) requestAnimationFrame(() => window.scrollTo(0, scrollY)); };
         const r = uiGuard(() => view({ el: root, before: null, owner: newOwner(null) }));
-        if (r && typeof r.then === "function") r.catch(reportPanic);
+        if (r && typeof r.then === "function") r.then(done, (e) => { done(); reportPanic(e); });
+        else done();
       };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
       else start();

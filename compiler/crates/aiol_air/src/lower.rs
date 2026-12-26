@@ -323,7 +323,7 @@ impl<'a> L<'a> {
             self.emit(Stmt::If(n, vec![Stmt::Panic(Operand::Str(msg))], vec![]));
         }
         if def.is_view {
-            self.view_body(body);
+            self.view_body(body, &def.qual);
             self.emit_return(Operand::Unit);
         } else {
             let r = self.block(body);
@@ -1649,7 +1649,7 @@ impl<'a> L<'a> {
 
     /// A view's body: its functions' boxes first (they may be used before they are
     /// declared), then its `state`, `let` and `fn` in order, then what it draws.
-    fn view_body(&mut self, b: &'a ast::Block) {
+    fn view_body(&mut self, b: &'a ast::Block, view: &str) {
         for s in &b.stmts {
             if let StmtKind::Fn(fd) = &s.kind {
                 let Some(l) = self.prog.tables.bindings.get(&fd.sig.name.span).copied() else { continue };
@@ -1667,7 +1667,12 @@ impl<'a> L<'a> {
                     let t = self.ty(value);
                     let v = self.expr(value);
                     let v = self.esc(v, &t);
-                    let c = self.ext_call(Ty::Unit, "ui_state", vec![v]);
+                    // The key and type let the dev server keep the value across a hot reload.
+                    let st = self.prog.tables.locals[l as usize].ty.clone();
+                    let td = self.td(&st);
+                    let h = self.cx.ui_parent.map_or(Operand::Unit, Operand::Var);
+                    let key = Operand::Str(format!("{view}.{}", name.name));
+                    let c = self.set_tmp(Ty::Unit, Rv::CallExt { name: "ui_state".into(), args: vec![h, v, key], tds: vec![td], awaits: false, async_variant: false });
                     let var = self.new_var(&name.name, Ty::Unit);
                     self.emit(Stmt::Set(var, Rv::Use(c)));
                     self.cx.locals.insert(l, var);

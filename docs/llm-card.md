@@ -246,6 +246,7 @@ pub view Main() uses net {
 }
 ```
 Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
+`aiol run --target web` serves the app and rebuilds on save: the page reloads keeping each view's `state` (a state whose type changed starts over), and compile errors show on the page.
 <!-- ui:end -->
 
 <!-- planned:begin -->
@@ -267,7 +268,7 @@ pub actor Counter {
 
 ### UI
 - Icon-only `Button` requires `label:`.
-- Desktop windows (Windows, Linux) and hot reload come in later Phase 3 steps.
+- Desktop windows (Windows, Linux) come in a later Phase 3 step.
 
 ### Platform code (rarely needed)
 ```aiol

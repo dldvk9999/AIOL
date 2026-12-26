@@ -1,5 +1,6 @@
 //! `aiol` — the AIOL command line.
 
+mod dev;
 mod lsp;
 mod mcp;
 
@@ -19,7 +20,7 @@ commands:
   new <name> [--template cli|web]   create a package
   check [--target T|all] [--json]   type, effect and target checks
   build [--target T] [--release]    build (targets: linux, windows, macos, web)
-  run [--target T] [-- args...]     build and run (web: serves dist/web)
+  run [--target T] [-- args...]     build and run (web: serves dist/web, reloads on save keeping state)
   test [--target native|web] [--filter F] [--json]
   fmt [--check]                     format source files
   fix                               apply auto-applicable fixes
@@ -328,7 +329,7 @@ fn cmd_run(a: &Args) {
         "web" => {
             let dist = comp.root.join("dist").join("web");
             build::build_web(&comp, &dist).unwrap_or_else(|e| fail(e));
-            serve(&dist);
+            dev::serve(comp.root.clone(), dist, sema_target("web"));
         }
         "node" => {
             let script = comp.root.join(".aiol").join("run").join(format!("{}.cjs", comp.manifest.name));
@@ -604,48 +605,3 @@ fn cmd_new(a: &Args) {
     eprintln!("created {} ({template}). Next: cd {} && aiol run", dir.display(), dir.display());
 }
 
-// ------------------------------------------------------------------ web server
-
-fn serve(dir: &Path) -> ! {
-    use std::io::{BufRead, BufReader, Write};
-    let mut listener = None;
-    for port in 8080..8100 {
-        if let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", port)) {
-            listener = Some((l, port));
-            break;
-        }
-    }
-    let (listener, port) = listener.unwrap_or_else(|| fail("no free port between 8080 and 8099"));
-    eprintln!("serving {} at http://127.0.0.1:{port}/  (Ctrl+C to stop)", dir.display());
-    for stream in listener.incoming() {
-        let Ok(mut s) = stream else { continue };
-        let mut line = String::new();
-        if BufReader::new(&s).read_line(&mut line).is_err() {
-            continue;
-        }
-        let path = line.split_whitespace().nth(1).unwrap_or("/").split('?').next().unwrap_or("/").to_string();
-        let rel = if path == "/" { "index.html".to_string() } else { path.trim_start_matches('/').to_string() };
-        let file = dir.join(&rel);
-        let safe = !rel.split('/').any(|c| c == "..");
-        let (status, body, ctype) = match (safe, std::fs::read(&file)) {
-            (true, Ok(b)) => {
-                let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("");
-                let ct = match ext {
-                    "html" => "text/html; charset=utf-8",
-                    "js" => "text/javascript; charset=utf-8",
-                    "css" => "text/css; charset=utf-8",
-                    "json" => "application/json",
-                    "svg" => "image/svg+xml",
-                    "png" => "image/png",
-                    "wasm" => "application/wasm",
-                    _ => "application/octet-stream",
-                };
-                ("200 OK", b, ct)
-            }
-            _ => ("404 Not Found", b"not found".to_vec(), "text/plain"),
-        };
-        let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len());
-        let _ = s.write_all(&body);
-    }
-    exit(0)
-}
