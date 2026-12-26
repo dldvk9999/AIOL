@@ -480,7 +480,7 @@ pub view TodoApp() uses storage {
   let shown = model.visible(todos, filter)  // state가 바뀌면 자동 재계산
 
   Column(gap: 12, padding: 16) {
-    Text("할 일 (${shown.len()})", style: .title)
+    Text("할 일 (${shown.len()})", style: .Title)
     Row(gap: 8) {
       TextField(bind draft, placeholder: "무엇을 할까요?")
       Button("추가", on_click: || add())
@@ -511,7 +511,12 @@ pub view TodoApp() uses storage {
 | `let` (view 안) | 파생 값. 의존하는 state가 바뀌면 자동 재계산 |
 | `bind x` | 양방향 바인딩 (입력 필드 ↔ state) |
 | `for ... key ...` | 반복 렌더링. **key 필수** (React에서 AI가 자주 빼먹는 것) |
-| 뒤따르는 블록 `{ ... }` | 컴포넌트의 `content` 파라미터 (자식 뷰) |
+| 뒤따르는 블록 `{ ... }` | 컴포넌트의 `content` 파라미터 (자식 뷰). 인자가 없으면 `Row { ... }`처럼 괄호 생략 |
+| view 안 `fn` | view 맨 위 수준에 선언. state를 바꿀 수 있고 클로저(`on_click: \|\| add()`)가 부른다 |
+
+- 뷰는 view 본문과 그 안 뷰들의 `{ ... }` 자식 블록에서만 그린다. 함수·클로저에서 뷰를 부르면 E2026.
+- 그리는 `for`에 `key`가 없으면 E2025, `bind`가 state가 아니거나 파라미터가 `Binding<T>`가 아니면 E2027.
+- 구현(3a): view의 값 파라미터는 호출자가 thunk로 넘겨서, 자식이 그 값을 효과 안에서 읽으면 호출자의 state 변화를 따라간다. 그리는 `if`/`match`는 읽은 값이 바뀌면 그 분기만 다시 그리고, 키 리스트는 키와 값이 같은 항목의 위젯을 그대로 둔다.
 
 ### 12.2 비동기 로딩: `task`
 ```aiol

@@ -1276,7 +1276,7 @@ pub enum StdView<'a> {
 
 /// Modules and types the card only names (docs/06-token-budget.md, T3): no benchmark
 /// program used them (0 of 36), and an agent that needs one runs `aiol spec std <name>`.
-pub const ON_DEMAND: &[&str] = &["std.http", "std.time", "std.rand", "std.storage", "Url", "FakeNet"];
+pub const ON_DEMAND: &[&str] = &["std.http", "std.time", "std.rand", "std.storage", "std.ui", "Url", "FakeNet"];
 
 /// The standard library as a compact reference, generated from `std/*.aiol`.
 /// `StdView::Card` is the "Standard library" section of the LLM card.
@@ -1358,7 +1358,20 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         let effects: BTreeSet<&str> = syms.iter().flat_map(|s| s.effects.iter().map(String::as_str)).collect();
         let short = m.trim_start_matches("std.");
         let sig = |s: &Symbol, owner: Option<&str>| if view == StdView::Card { card_sig(&s.signature, owner) } else { short_sig(&s.signature, owner) };
-        let mut items: Vec<String> = syms.iter().filter(|s| s.kind == "fn").map(|s| format!("{short}.{}", sig(s, None).split(" uses ").next().unwrap_or(""))).collect();
+        // Views are imported by name (`use std.ui.{Column}`), so they show without the module.
+        let mut items: Vec<String> = syms
+            .iter()
+            .filter(|s| s.kind == "fn")
+            .map(|s| {
+                let one = sig(s, None);
+                let one = one.split(" uses ").next().unwrap_or("");
+                match one.strip_prefix("view ") {
+                    Some(v) => v.to_string(),
+                    None => format!("{short}.{one}"),
+                }
+            })
+            .collect();
+        let has_views = syms.iter().any(|s| s.kind == "fn" && sig(s, None).starts_with("view "));
         items.extend(syms.iter().filter(|s| matches!(s.kind, "type" | "enum")).map(|s| {
             let d = compact_decl(&s.signature);
             // A long validation rule costs tokens; its doc comment and `aiol query` explain it.
@@ -1372,7 +1385,13 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
             let owner = s.path.rsplit('.').nth(1).unwrap_or("");
             format!("{owner}.{}", sig(s, Some(owner)))
         }));
-        let head = if effects.is_empty() { format!("use {m}") } else { format!("use {m}  (uses {})", effects.into_iter().collect::<Vec<_>>().join(", ")) };
+        let head = if has_views {
+            format!("use {m}.{{Column, Text}}  (views, imported by name)")
+        } else if effects.is_empty() {
+            format!("use {m}")
+        } else {
+            format!("use {m}  (uses {})", effects.into_iter().collect::<Vec<_>>().join(", "))
+        };
         out.push_str(&head);
         out.push('\n');
         emit(&mut out, "   ", items);

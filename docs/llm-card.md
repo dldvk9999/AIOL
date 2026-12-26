@@ -49,7 +49,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; a value shows the decimals it has (`2.50d`, `x.round(4)` shows 4), `.normalize()` drops trailing zeros; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
-Not in this compiler yet, so do not use: `view`/UI, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
+Not in this compiler yet, so do not use: `task`, `Router` and widgets beyond `std.ui`, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
 
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values; a `Url` value at the very start goes in as it is (`url"${base}/s?q=${q}"`, with `base` from `Url.parse`).
@@ -108,7 +108,7 @@ use std.fs  (uses fs)
 use std.json
     json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
-Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · Url · FakeNet
+Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer, uses ui) · Url · FakeNet
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
@@ -186,7 +186,35 @@ aiol explain E3001
 aiol std search "parse csv"   # find std APIs that the list above does not show
 aiol query <symbol>           # signature, effects, doc, location
 aiol context <symbol>         # source, uses, callers and tests of one symbol (also refs, callers, edit)
+aiol spec ui                  # GUI apps: `view`, `state`, std.ui (read it before writing a view)
 ```
+
+<!-- ui:begin: `aiol spec ui` prints this, the agent card leaves it out -->
+## UI: views (`aiol build --target web`)
+```aiol
+use std.ui.{Button, Column, Text, TextField}
+
+pub view Main() {                       // the app's entry when there is no `fn main`
+  state items: List<Str> = []           // changing a state redraws what read it
+  state draft = ""
+  let count = items.len()               // derived: recomputed when `items` changes
+
+  Column(gap: 8, padding: 16) {
+    TextField(bind draft, on_submit: || add())  // `bind`: two-way, takes a state
+    Button("Add", on_click: || add())
+    for item in items key item { Text(item) }   // a `for` that draws needs a unique `key`
+    if count == 0 { Text("Nothing yet", style: .Caption) }
+  }
+
+  fn add() {                            // declared at the top of the view; may change state
+    if draft.is_empty() or items.contains(draft) { return }
+    items.push(draft)
+    draft = ""
+  }
+}
+```
+Views are drawn only in a view's body and in the `{ ... }` children of views in it; closures such as `on_click` change state. Add `"ui"` to `[capabilities] allow`. A view's parameters are read again when the caller's state changes; `Row { ... }` needs no `()`.
+<!-- ui:end -->
 
 <!-- planned:begin -->
 ## Planned (not in the compiler yet)
@@ -207,20 +235,6 @@ pub actor Counter {
 
 ### UI
 ```aiol
-pub view Counter(start: Int = 0) {
-  state count = start
-  state draft = ""
-  state items: List<Item> = []
-  let doubled = count * 2               // derived, recomputed automatically
-
-  Column(gap: 8, padding: 16) {
-    Text("${count} / ${doubled}", style: .title)
-    Button("+1", on_click: || count += 1)
-    for item in items key item.name { Text(item.name) } // `key` is required
-    TextField(bind draft, placeholder: "Type...")       // two-way binding
-  }
-}
-
 pub view Profile(id: Int) uses net {
   state user: Result<User, LoadError>? = none
   task(id) { user = fetch_user(id) }    // runs on mount and when `id` changes
@@ -233,7 +247,6 @@ pub view Profile(id: Int) uses net {
 ```
 - Styling is typed props + theme tokens (`.primary`, `.danger`, `.title`). No CSS.
 - Icon-only `Button` requires `label:`; `Image` requires `alt:`.
-- A GUI app's entry point is `pub view Main()`.
 - Routing: `Router(start: Route.Home) |route| { match route { ... } }` with `pub enum Route`.
 
 ### Platform code (rarely needed)

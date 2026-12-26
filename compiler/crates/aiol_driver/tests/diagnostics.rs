@@ -8,7 +8,7 @@ use aiol_driver::{frontend, FrontOptions};
 fn check(src: &str) -> Vec<Diagnostic> {
     let dir = std::env::temp_dir().join(format!("aiol-diag-{}-{}", std::process::id(), rand_suffix()));
     std::fs::create_dir_all(dir.join("src")).unwrap();
-    std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"diag\"\n\n[capabilities]\nallow = [\"io\", \"env\", \"fs\"]\n").unwrap();
+    std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"diag\"\n\n[capabilities]\nallow = [\"io\", \"env\", \"fs\", \"ui\"]\n").unwrap();
     std::fs::write(dir.join("src/main.aiol"), src).unwrap();
     let comp = frontend(&dir.canonicalize().unwrap(), &FrontOptions::default()).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
@@ -218,4 +218,68 @@ fn explicit_type_arguments_bind_the_generics() {
     let ds = check("fn id(x: Int) -> Int {\n  x\n}\n\npub fn main() {\n  let _x = id<Int>(1)\n}\n");
     assert_eq!(codes(&ds), ["E2016"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
     assert!(ds[0].message.contains("takes 0 type arguments, but 1 was given"), "{}", ds[0].message);
+}
+
+const VIEW_APP: &str = "use std.ui.{Button, Column, Row, Text, TextField}\n\npub view Main() {\n  state items: List<Str> = []\n  state draft = \"\"\n\n  let count = items.len()\n\n  Column(gap: 8) {\n    Row {\n      TextField(bind draft, on_submit: || add())\n      Button(\"add\", on_click: || add())\n    }\n    for (i, item) in items.enumerate() key i {\n      Text(item)\n    }\n    if count == 0 {\n      Text(\"nothing yet\")\n    }\n  }\n\n  fn add() {\n    if draft.is_empty() { return }\n    items.push(draft)\n    draft = \"\"\n  }\n}\n";
+
+#[test]
+fn a_view_app_checks_and_builds_for_the_web_only() {
+    let ds = check(VIEW_APP);
+    assert!(ds.is_empty(), "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    let dir = std::env::temp_dir().join(format!("aiol-view-{}-{}", std::process::id(), rand_suffix()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"viewapp\"\n\n[capabilities]\nallow = [\"ui\"]\n").unwrap();
+    std::fs::write(dir.join("src/main.aiol"), VIEW_APP).unwrap();
+    let comp = frontend(&dir.canonicalize().unwrap(), &FrontOptions::default()).unwrap();
+    let out = dir.join("dist");
+    aiol_driver::build::build_web(&comp, &out).unwrap();
+    let js = std::fs::read_to_string(out.join("app.js")).unwrap();
+    assert!(js.contains("$rt.ui_mount("), "the page mounts `view Main`");
+    assert!(js.contains("$rt.ui_each(") && js.contains("$rt.ui_region(") && js.contains("$rt.ui_getter("));
+    let html = std::fs::read_to_string(out.join("index.html")).unwrap();
+    assert!(html.contains("id=\"aiol-root\""));
+    let err = aiol_driver::build::build_native(&comp, "linux", &dir.join("native"), false).unwrap_err();
+    assert!(err.contains("--target web"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_for_that_draws_needs_a_key() {
+    let src = VIEW_APP.replace("for (i, item) in items.enumerate() key i {", "for item in items {");
+    let ds = check(&src);
+    assert_eq!(codes(&ds), ["E2025"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    assert!(ds[0].message.contains("needs `key`"), "{}", ds[0].message);
+    // `key` outside drawing code is a mistake too.
+    let ds = check("pub fn f(xs: List<Int>) -> Int {\n  var n = 0\n  for x in xs key x {\n    n += x\n  }\n  n\n}\n");
+    assert_eq!(codes(&ds), ["E2025"]);
+}
+
+#[test]
+fn view_only_code_outside_a_view_is_explained() {
+    // `state` in a function.
+    let ds = check("pub fn f() -> Int {\n  state n = 0\n  n\n}\n");
+    assert!(codes(&ds).contains(&"E2026"), "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    // A view called like a function.
+    let ds = check("use std.ui.{Text}\n\npub fn f() {\n  Text(\"hi\")\n}\n");
+    assert_eq!(codes(&ds), ["E2026"], "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
+    assert!(ds[0].message.contains("is a view"), "{}", ds[0].message);
+    // `state` below the top of a view's body.
+    let src = VIEW_APP.replace("    if count == 0 {\n", "    if count == 0 {\n      state x = 1\n");
+    assert!(codes(&check(&src)).contains(&"E2026"));
+}
+
+#[test]
+fn bind_takes_a_state_and_a_binding_parameter() {
+    // `bind` on something that is not a state.
+    let src = VIEW_APP.replace("TextField(bind draft,", "TextField(bind count,");
+    assert!(codes(&check(&src)).contains(&"E2027"));
+    // A state passed to a binding parameter without `bind`: the fix adds it.
+    let src = VIEW_APP.replace("TextField(bind draft,", "TextField(draft,");
+    let after = fixed(&src, "E2027");
+    assert!(after.contains("TextField(bind draft,"), "{after}");
+    assert!(check(&after).is_empty());
+    // `bind` where the parameter is a plain value: the fix removes it.
+    let src = VIEW_APP.replace("Text(item)", "Text(bind draft)");
+    let after = fixed(&src, "E2027");
+    assert!(after.contains("Text(draft)"), "{after}");
 }

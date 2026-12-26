@@ -67,6 +67,7 @@ pub fn analyze(modules: Vec<Module>, opts: Options) -> (Program, Diagnostics) {
             tables: Tables::default(),
             methods: HashMap::new(),
             main: None,
+            main_view: false,
             known: Known::default(),
         },
         diags: Diagnostics::default(),

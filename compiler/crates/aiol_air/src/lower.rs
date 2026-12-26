@@ -21,10 +21,16 @@ struct Cx {
     /// Temporaries holding a value read out of a container (`s.cells` in `s.cells[i]`):
     /// cleared after their one use, so a later change of that container does not copy it.
     reads: HashSet<VarId>,
+    /// Inside a view's drawing code: the handle the widgets go into (`{ el, before, owner }`).
+    ui_parent: Option<VarId>,
+    /// The `if`/`match` a region's closure is drawing (not a region again inside itself).
+    region_skip: Option<ast::ExprId>,
 }
 
 enum Place {
     Root(VarId),
+    /// A view's `state`: a cell, read with `ui_get` and written with `ui_set`.
+    State(VarId),
     Field(Box<Place>, AdtId, u32),
     Tuple(Box<Place>, u32),
     Index(Box<Place>, Operand, bool),
@@ -36,6 +42,8 @@ enum Place {
 enum Taken {
     Root(VarId),
     Sub(Box<Taken>, Slot, VarId),
+    /// A copy of a state cell's value (a fresh value, so setting it back tells the readers).
+    State(VarId, VarId),
 }
 
 enum Slot {
@@ -47,7 +55,7 @@ enum Slot {
 impl Taken {
     fn var(&self) -> VarId {
         match self {
-            Taken::Root(v) | Taken::Sub(_, _, v) => *v,
+            Taken::Root(v) | Taken::Sub(_, _, v) | Taken::State(_, v) => *v,
         }
     }
 }
@@ -75,6 +83,13 @@ struct L<'a> {
     consts: Vec<(String, FnIdx)>,
     tdt: TdTable,
     cx: Cx,
+    /// Locals of views (ids are program-wide, so they keep their kind inside closures):
+    /// `state` and `let` in drawing code are cells, a view's `fn` is a box set once its
+    /// closure exists, and a view's parameter that is not a function or a binding is a
+    /// thunk the caller passes, so reading it inside an effect follows the caller's state.
+    cell_locals: HashSet<LocalId>,
+    box_locals: HashSet<LocalId>,
+    prop_locals: HashSet<LocalId>,
 }
 
 /// Lower the reachable part of a checked program: `main`, tests and what they use.
@@ -90,6 +105,9 @@ pub fn lower(prog: &Program, src: &dyn Fn(Span) -> String) -> Air {
         consts: Vec::new(),
         tdt: TdTable::default(),
         cx: Cx::default(),
+        cell_locals: HashSet::new(),
+        box_locals: HashSet::new(),
+        prop_locals: HashSet::new(),
     };
     let main = prog.main.map(|m| l.fn_index(m));
     let main_returns_result = prog.main.map_or(false, |m| matches!(prog.fns[m as usize].sig.ret, Ty::Result(..)));
@@ -124,6 +142,7 @@ pub fn lower(prog: &Program, src: &dyn Fn(Span) -> String) -> Air {
         consts: l.consts,
         tds: l.tdt.tds,
         main,
+        main_view: prog.main_view,
         main_returns_result,
         main_err_td,
         adt_names: prog.adts.iter().map(|a| a.name.clone()).collect(),
@@ -266,6 +285,11 @@ impl<'a> L<'a> {
         let body = body.expect("function body");
         self.cx = Cx { blocks: vec![Vec::new()], ..Default::default() };
         let mut params = Vec::new();
+        if def.is_view {
+            let h = self.new_var("h", Ty::Unit);
+            self.cx.ui_parent = Some(h);
+            params.push(h);
+        }
         if let Some(is_mut) = def.sig.self_param {
             let v = self.new_var("self", def.self_ty.clone().unwrap_or(Ty::Unit));
             self.cx.self_var = Some(v);
@@ -277,6 +301,12 @@ impl<'a> L<'a> {
         }
         for p in sig.params.iter().filter(|p| !p.is_self) {
             let v = self.bind_local(p.name.span, &p.name.name);
+            if def.is_view {
+                let l = self.prog.tables.bindings[&p.name.span];
+                if self.is_prop(&self.prog.tables.locals[l as usize].ty) {
+                    self.prop_locals.insert(l);
+                }
+            }
             if p.is_mut {
                 self.cx.roots.insert(v);
                 self.cx.outs.push(v);
@@ -290,8 +320,13 @@ impl<'a> L<'a> {
             let msg = format!("requirement failed: {}", (self.src)(r.span));
             self.emit(Stmt::If(n, vec![Stmt::Panic(Operand::Str(msg))], vec![]));
         }
-        let r = self.block(body);
-        self.emit_return(r);
+        if def.is_view {
+            self.view_body(body);
+            self.emit_return(Operand::Unit);
+        } else {
+            let r = self.block(body);
+            self.emit_return(r);
+        }
         let cx = std::mem::take(&mut self.cx);
         AFn {
             name: format!("f{}_{}", f, def.name),
@@ -429,6 +464,8 @@ impl<'a> L<'a> {
 
     fn stmt(&mut self, s: &'a ast::Stmt) {
         match &s.kind {
+            StmtKind::Let { pat: LetPat::Name(id), value, else_block: None, .. } if self.cx.ui_parent.is_some() => self.ui_let(id, value),
+            StmtKind::For { pat, iter, key: Some(k), body } if self.cx.ui_parent.is_some() => self.ui_each(pat, iter, k, body),
             StmtKind::Let { pat, value, else_block, .. } => {
                 let ty = self.ty(value);
                 let v = self.expr(value);
@@ -577,6 +614,11 @@ impl<'a> L<'a> {
     // ------------------------------------------------------------ expressions
 
     fn expr(&mut self, e: &'a Expr) -> Operand {
+        if let Some(h) = self.cx.ui_parent {
+            if self.cx.region_skip != Some(e.id) && self.prog.tables.ui_regions.contains(&e.id) {
+                return self.ui_region(h, e);
+            }
+        }
         let ty = self.ty(e);
         match &e.kind {
             ExprKind::Int(n) => match ty {
@@ -871,7 +913,7 @@ impl<'a> L<'a> {
     fn res_value(&mut self, e: &Expr) -> Operand {
         let ty = self.ty(e);
         match self.prog.tables.res.get(&e.id).cloned() {
-            Some(Res::Local(l)) => Operand::Var(self.local(l)),
+            Some(Res::Local(l)) => self.local_value(l, ty),
             Some(Res::SelfVal) => Operand::Var(self.cx.self_var.expect("self")),
             Some(Res::Const(c)) => {
                 let i = self.const_index(c);
@@ -916,9 +958,9 @@ impl<'a> L<'a> {
                 }
                 ast::FieldInit::Punned(name) => {
                     if let Some(l) = self.prog.tables.punned.get(&name.span) {
-                        let var = self.local(*l);
                         let lt = self.prog.tables.locals[*l as usize].ty.clone();
-                        let v = self.esc(Operand::Var(var), &lt);
+                        let var = self.local_value(*l, lt.clone());
+                        let v = self.esc(var, &lt);
                         if let Some(i) = fdefs.iter().position(|d| d.name == name.name) {
                             given[i] = Some(v);
                         }
@@ -998,6 +1040,13 @@ impl<'a> L<'a> {
     fn place(&mut self, e: &'a Expr) -> Place {
         match &e.kind {
             ExprKind::Name(_) => match self.prog.tables.res.get(&e.id) {
+                Some(Res::Local(l)) if self.cell_locals.contains(l) => Place::State(self.local(*l)),
+                Some(Res::Local(l)) if self.box_locals.contains(l) || self.prop_locals.contains(l) => {
+                    let v = self.expr(e);
+                    let t = self.tmp(self.ty(e));
+                    self.emit(Stmt::Set(t, Rv::Use(v)));
+                    Place::Root(t)
+                }
                 Some(Res::Local(l)) => Place::Root(self.local(*l)),
                 _ => Place::Root(self.cx.self_var.unwrap_or(0)),
             },
@@ -1030,6 +1079,7 @@ impl<'a> L<'a> {
     fn place_read(&mut self, p: &Place) -> Operand {
         match p {
             Place::Root(v) => Operand::Var(*v),
+            Place::State(c) => self.ext_call(Ty::Unit, "ui_get", vec![Operand::Var(*c)]),
             Place::Field(pp, adt, i) => {
                 let b = self.place_read(pp);
                 self.set_tmp(Ty::Unit, Rv::Field(b, *adt, *i))
@@ -1049,6 +1099,12 @@ impl<'a> L<'a> {
     fn place_unique(&mut self, p: &Place) -> VarId {
         match p {
             Place::Root(v) => *v,
+            Place::State(_) => {
+                let cur = self.place_read(p);
+                let t = self.tmp(Ty::Unit);
+                self.emit(Stmt::Set(t, Rv::Copy(cur)));
+                t
+            }
             _ => {
                 let cur = self.place_read(p);
                 let t = self.tmp(Ty::Unit);
@@ -1062,6 +1118,7 @@ impl<'a> L<'a> {
     fn take(&mut self, p: &Place) -> Taken {
         let (pp, slot) = match p {
             Place::Root(v) => return Taken::Root(*v),
+            Place::State(c) => return Taken::State(*c, self.place_unique(p)),
             Place::Field(pp, adt, i) => (pp, Slot::Field(*adt, *i)),
             Place::Tuple(pp, i) => (pp, Slot::Tuple(*i)),
             Place::Index(pp, idx, is_map) => (pp, Slot::Index(idx.clone(), *is_map)),
@@ -1096,6 +1153,7 @@ impl<'a> L<'a> {
                     self.emit(Stmt::Set(v, Rv::Use(val)));
                 }
             }
+            Taken::State(c, _) => self.ui_set(c, val),
             Taken::Sub(par, slot, var) => {
                 let pv = par.var();
                 self.set_slot(pv, &slot, val);
@@ -1114,6 +1172,7 @@ impl<'a> L<'a> {
     fn place_write(&mut self, p: &Place, val: Operand) {
         let (pp, slot) = match p {
             Place::Root(v) => return self.emit(Stmt::Set(*v, Rv::Use(val))),
+            Place::State(c) => return self.ui_set(*c, val),
             Place::Field(pp, adt, i) => (pp, Slot::Field(*adt, *i)),
             Place::Tuple(pp, i) => (pp, Slot::Tuple(*i)),
             Place::Index(pp, idx, is_map) => (pp, Slot::Index(idx.clone(), *is_map)),
@@ -1129,6 +1188,7 @@ impl<'a> L<'a> {
     fn place_write_copy(&mut self, p: &Place, val: Operand) {
         match p {
             Place::Root(v) => self.emit(Stmt::Set(*v, Rv::Use(val))),
+            Place::State(c) => self.ui_set(*c, val),
             Place::Field(pp, adt, i) => {
                 let u = self.place_unique(pp);
                 self.emit(Stmt::SetField(u, *adt, *i, val));
@@ -1257,6 +1317,7 @@ impl<'a> L<'a> {
                 let ops = self.call_args_by_value(&ci, &arg_exprs);
                 self.set_tmp(ty, Rv::CallClosure(c, ops))
             }
+            Callee::Fn(f, _) if self.prog.fns[*f as usize].is_view && self.cx.ui_parent.is_some() => self.view_call(*f, &ci, &arg_exprs),
             Callee::Fn(f, targs) | Callee::Method(f, targs) => {
                 let is_method = matches!(ci.callee, Callee::Method(..));
                 if is_method {
@@ -1495,6 +1556,262 @@ impl<'a> L<'a> {
             self.write_back(c, o);
         }
         r
+    }
+
+    // ------------------------------------------------------------ views
+
+    /// A view's parameter that its caller passes as a thunk (see `prop_locals`).
+    fn is_prop(&self, t: &Ty) -> bool {
+        !matches!(t, Ty::Fn(..)) && !matches!(t, Ty::Adt(a, _) if Some(*a) == self.prog.known.binding)
+    }
+
+    /// A local's value: cells and boxes are read through the runtime, thunks are called.
+    fn local_value(&mut self, l: LocalId, ty: Ty) -> Operand {
+        let v = Operand::Var(self.local(l));
+        if self.cell_locals.contains(&l) {
+            self.ext_call(ty, "ui_get", vec![v])
+        } else if self.box_locals.contains(&l) {
+            self.ext_call(ty, "ui_box_get", vec![v])
+        } else if self.prop_locals.contains(&l) {
+            self.set_tmp(ty, Rv::CallClosure(v, vec![]))
+        } else {
+            v
+        }
+    }
+
+    fn ui_set(&mut self, cell: VarId, val: Operand) {
+        self.emit(Stmt::Eval(Rv::CallExt { name: "ui_set".into(), args: vec![Operand::Var(cell), val], tds: vec![], awaits: false, async_variant: false }));
+    }
+
+    fn ui_ext(&mut self, name: &str, args: Vec<Operand>) {
+        self.emit(Stmt::Eval(Rv::CallExt { name: name.into(), args, tds: vec![], awaits: false, async_variant: false }));
+    }
+
+    /// A closure over every local in scope (views do not record captures for the code they
+    /// turn into closures): `[locals..., h?, params...]`. With `handle` its body draws.
+    fn lift(&mut self, handle: bool, params: impl FnOnce(&mut Self) -> Vec<VarId>, body: impl FnOnce(&mut Self) -> Operand) -> Operand {
+        let mut caps: Vec<(LocalId, VarId)> = self.cx.locals.iter().map(|(l, v)| (*l, *v)).collect();
+        caps.sort_unstable();
+        let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
+        let mut ps = Vec::new();
+        for (l, _) in &caps {
+            let ld = &self.prog.tables.locals[*l as usize];
+            let v = self.new_var(&ld.name.clone(), ld.ty.clone());
+            self.cx.locals.insert(*l, v);
+            ps.push(v);
+        }
+        let n_caps = ps.len();
+        if handle {
+            let h = self.new_var("h", Ty::Unit);
+            self.cx.ui_parent = Some(h);
+            ps.push(h);
+        }
+        let more = params(self);
+        ps.extend(more);
+        let r = body(self);
+        self.emit(Stmt::Return(r));
+        let cx = std::mem::replace(&mut self.cx, saved);
+        let idx = self.fns.len() as FnIdx;
+        self.fns.push(Some(AFn {
+            name: format!("ui{idx}"),
+            display: "view code".into(),
+            params: ps,
+            n_caps,
+            vars: cx.vars,
+            body: cx.blocks.into_iter().next().unwrap(),
+            is_async: false,
+            has_outs: false,
+        }));
+        let cap_ops = caps.iter().map(|(_, v)| Operand::Var(*v)).collect();
+        self.set_tmp(Ty::Unit, Rv::Closure(idx, cap_ops))
+    }
+
+    /// `() -> value of e`, for a view argument or a derived `let`.
+    fn thunk(&mut self, e: &'a Expr) -> Operand {
+        self.lift(
+            false,
+            |_| vec![],
+            |s| {
+                let t = s.ty(e);
+                let v = s.expr(e);
+                s.esc(v, &t)
+            },
+        )
+    }
+
+    /// A view's body: its functions' boxes first (they may be used before they are
+    /// declared), then its `state`, `let` and `fn` in order, then what it draws.
+    fn view_body(&mut self, b: &'a ast::Block) {
+        for s in &b.stmts {
+            if let StmtKind::Fn(fd) = &s.kind {
+                let Some(l) = self.prog.tables.bindings.get(&fd.sig.name.span).copied() else { continue };
+                let v = self.new_var(&fd.sig.name.name, Ty::Unit);
+                self.emit(Stmt::Set(v, Rv::CallExt { name: "ui_box".into(), args: vec![], tds: vec![], awaits: false, async_variant: false }));
+                self.cx.locals.insert(l, v);
+                self.box_locals.insert(l);
+            }
+        }
+        let is_decl = |s: &ast::Stmt| matches!(s.kind, StmtKind::State { .. } | StmtKind::Let { .. } | StmtKind::Var { .. } | StmtKind::Fn(_));
+        for s in b.stmts.iter().filter(|s| is_decl(s)) {
+            match &s.kind {
+                StmtKind::State { name, value, .. } => {
+                    let Some(l) = self.prog.tables.bindings.get(&name.span).copied() else { continue };
+                    let t = self.ty(value);
+                    let v = self.expr(value);
+                    let v = self.esc(v, &t);
+                    let c = self.ext_call(Ty::Unit, "ui_state", vec![v]);
+                    let var = self.new_var(&name.name, Ty::Unit);
+                    self.emit(Stmt::Set(var, Rv::Use(c)));
+                    self.cx.locals.insert(l, var);
+                    self.cell_locals.insert(l);
+                }
+                StmtKind::Fn(fd) => {
+                    let Some(l) = self.prog.tables.bindings.get(&fd.sig.name.span).copied() else { continue };
+                    let bx = self.local(l);
+                    let f = self.lift(
+                        false,
+                        |s| fd.sig.params.iter().map(|p| s.bind_local(p.name.span, &p.name.name)).collect(),
+                        |s| s.block(&fd.body),
+                    );
+                    self.ui_ext("ui_box_set", vec![Operand::Var(bx), f]);
+                }
+                _ => self.stmt(s),
+            }
+        }
+        for s in b.stmts.iter().filter(|s| !is_decl(s)) {
+            self.stmt(s);
+        }
+    }
+
+    /// `let x = e` in drawing code: a derived value, worked out again when what it read changes.
+    fn ui_let(&mut self, id: &'a ast::Ident, value: &'a Expr) {
+        let Some(l) = self.prog.tables.bindings.get(&id.span).copied() else { return };
+        let f = self.thunk(value);
+        let c = self.ext_call(Ty::Unit, "ui_computed", vec![f]);
+        let v = self.new_var(&id.name, Ty::Unit);
+        self.emit(Stmt::Set(v, Rv::Use(c)));
+        self.cx.locals.insert(l, v);
+        self.cell_locals.insert(l);
+    }
+
+    /// `for x in xs key k { ... }` in drawing code: a keyed list (`ui_each`).
+    fn ui_each(&mut self, pat: &'a LetPat, iter: &'a Expr, key: &'a Expr, body: &'a ast::Block) {
+        let Some(h) = self.cx.ui_parent else { return };
+        let it_ty = self.ty(iter);
+        let elem_ty = match &it_ty {
+            Ty::List(t) | Ty::Set(t) => (**t).clone(),
+            Ty::Map(k, v) => Ty::Tuple(vec![(**k).clone(), (**v).clone()]),
+            _ => Ty::Unit,
+        };
+        let list = self.lift(
+            false,
+            |_| vec![],
+            |s| {
+                let v = s.expr(iter);
+                match &it_ty {
+                    Ty::Set(_) => s.ext_call(Ty::Unit, "Set_to_list", vec![v]),
+                    Ty::Map(..) => s.ext_call(Ty::Unit, "Map_entries", vec![v]),
+                    _ => v,
+                }
+            },
+        );
+        let et = elem_ty.clone();
+        let key_fn = self.lift(
+            false,
+            |s| {
+                let x = s.new_var("item", et.clone());
+                s.bind_letpat(pat, Operand::Var(x), &et);
+                vec![x]
+            },
+            |s| s.expr(key),
+        );
+        let render = self.lift(
+            true,
+            |s| {
+                let x = s.new_var("item", elem_ty.clone());
+                s.bind_letpat(pat, Operand::Var(x), &elem_ty);
+                vec![x]
+            },
+            |s| {
+                s.block(body);
+                Operand::Unit
+            },
+        );
+        self.ui_ext("ui_each", vec![Operand::Var(h), list, key_fn, render]);
+    }
+
+    /// An `if`/`match` that draws: redrawn when what it read changes (`ui_region`).
+    fn ui_region(&mut self, h: VarId, e: &'a Expr) -> Operand {
+        let id = e.id;
+        let render = self.lift(
+            true,
+            |_| vec![],
+            |s| {
+                s.cx.region_skip = Some(id);
+                s.expr(e);
+                Operand::Unit
+            },
+        );
+        self.ui_ext("ui_region", vec![Operand::Var(h), render]);
+        Operand::Unit
+    }
+
+    /// A view drawn by a view: the handle, then per parameter a binding (`bind x`), a
+    /// drawing closure (a trailing `{ ... }`), the value (functions and bindings) or a thunk.
+    fn view_call(&mut self, f: FnId, ci: &aiol_sema::CallInfo, arg_exprs: &[&'a Expr]) -> Operand {
+        let Some(h) = self.cx.ui_parent else { return Operand::Unit };
+        let prog = self.prog;
+        let def = &prog.fns[f as usize];
+        let mut ops = vec![Operand::Var(h)];
+        for (pi, slot) in ci.args.iter().enumerate() {
+            let pt = def.sig.params.get(pi).map(|p| p.ty.clone()).unwrap_or(Ty::Unit);
+            let prop = self.is_prop(&pt);
+            let op = match slot {
+                ArgSlot::Given(ai) => {
+                    let ae = arg_exprs[*ai];
+                    if prog.tables.bind_args.contains(&ae.id) {
+                        self.binding_of(ae)
+                    } else if let (ExprKind::Block(b), true) = (&ae.kind, prog.tables.content_blocks.contains(&ae.id)) {
+                        self.lift(
+                            true,
+                            |_| vec![],
+                            |s| {
+                                s.block(b);
+                                Operand::Unit
+                            },
+                        )
+                    } else if prop {
+                        self.thunk(ae)
+                    } else {
+                        let t = self.ty(ae);
+                        let v = self.expr(ae);
+                        self.esc(v, &t)
+                    }
+                }
+                ArgSlot::Default(di) => match def.default_exprs.get(*di).copied().flatten().and_then(|id| prog.find_expr(id)) {
+                    Some(d) if prop => self.thunk(d),
+                    Some(d) => self.expr(d),
+                    None => Operand::Unit,
+                },
+            };
+            ops.push(op);
+        }
+        if def.abi.is_some() {
+            self.ui_ext(&mangle(&def.qual), ops);
+        } else {
+            let idx = self.fn_index(f);
+            self.emit(Stmt::Eval(Rv::Call(idx, ops)));
+        }
+        Operand::Unit
+    }
+
+    /// `bind x`: `Binding { get, set }` over state `x`'s cell.
+    fn binding_of(&mut self, e: &'a Expr) -> Operand {
+        let (Some(Res::Local(l)), Some(b)) = (self.prog.tables.res.get(&e.id).cloned(), self.prog.known.binding) else { return Operand::Unit };
+        let c = Operand::Var(self.local(l));
+        let g = self.ext_call(Ty::Unit, "ui_getter", vec![c.clone()]);
+        let st = self.ext_call(Ty::Unit, "ui_setter", vec![c]);
+        self.set_tmp(Ty::Unit, Rv::Record(b, vec![g, st]))
     }
 
     // ------------------------------------------------------------ lambdas

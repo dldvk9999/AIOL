@@ -45,7 +45,7 @@ impl Item {
             ItemKind::Enum(e) => Some(&e.name),
             ItemKind::Interface(i) => Some(&i.name),
             ItemKind::Const(c) => Some(&c.name),
-            ItemKind::View(v) => Some(&v.name),
+            ItemKind::View(v) => Some(&v.sig.name),
             ItemKind::Actor(a) => Some(&a.name),
             ItemKind::Extern(e) => Some(&e.sig.name),
             ItemKind::Use(_) | ItemKind::Impl(_) | ItemKind::Test(_) => None,
@@ -187,10 +187,9 @@ pub struct ConstDecl {
 
 #[derive(Clone, Debug)]
 pub struct ViewDecl {
-    pub name: Ident,
-    pub params: Vec<Param>,
-    pub effects: Option<Vec<EffectRef>>,
-    pub insert_effects_at: u32,
+    /// A view is a function with no return type and the implicit `ui` effect: `sig.ret` is
+    /// always `None`, and it has no generics or contracts.
+    pub sig: FnSig,
     pub body: Block,
 }
 
@@ -205,6 +204,8 @@ pub struct ActorDecl {
 pub struct ExternDecl {
     pub abi: String,
     pub sig: FnSig,
+    /// `extern "aiol" view Text(...)`: a widget the runtime draws.
+    pub view: bool,
 }
 
 #[derive(Clone, Debug)]

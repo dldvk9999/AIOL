@@ -131,6 +131,11 @@ impl Sema {
             if m.name == "app.main" {
                 if let Some(ValueItem::Fn(f)) = self.scopes[mi].values.get("main") {
                     self.prog.main = Some(*f);
+                } else if let Some(ValueItem::Fn(f)) = self.scopes[mi].values.get("Main") {
+                    if self.prog.fns[*f as usize].is_view {
+                        self.prog.main = Some(*f);
+                        self.prog.main_view = true;
+                    }
                 }
             }
         }
@@ -145,6 +150,7 @@ impl Sema {
         self.prog.known.url = find(self, "std.core", "Url");
         self.prog.known.net_provider = find(self, "std.core", "NetProvider");
         self.prog.known.validation_error = find(self, "std.core", "ValidationError");
+        self.prog.known.binding = find(self, "std.ui", "Binding");
         self.prog.known.parse_error = find(self, "std.core", "ParseError");
     }
 
@@ -240,9 +246,10 @@ impl Sema {
                 declare_value(self, &f.sig.name, ValueItem::Fn(id), item.is_pub);
             }
             ItemKind::Extern(e) => {
-                self.check_name(&e.sig.name, NameKind::Value, "function");
+                self.check_name(&e.sig.name, if e.view { NameKind::Type } else { NameKind::Value }, if e.view { "view" } else { "function" });
                 let id = self.new_fn(m, &e.sig, item.is_pub, None, Some(e.abi.clone()), DeclRef::Item(m, i), &mname);
                 self.prog.fns[id as usize].reflect = item.has_attr("reflect");
+                self.prog.fns[id as usize].is_view = e.view;
                 declare_value(self, &e.sig.name, ValueItem::Fn(id), item.is_pub);
             }
             ItemKind::Const(c) => {
@@ -274,11 +281,13 @@ impl Sema {
                 });
             }
             ItemKind::View(v) => {
-                self.check_name(&v.name, NameKind::Type, "view");
-                self.diags.push(
-                    Diagnostic::error("E9001", v.name.span, "views (`view`) are designed but not implemented yet (roadmap Phase 3)")
-                        .note("Phase 1 compiles CLI programs and libraries; UI arrives in Phase 3"),
-                );
+                self.check_name(&v.sig.name, NameKind::Type, "view");
+                let id = self.new_fn(m, &v.sig, item.is_pub, None, None, DeclRef::Item(m, i), &mname);
+                let fd = &mut self.prog.fns[id as usize];
+                fd.is_view = true;
+                // A view returns nothing: never inferred.
+                fd.has_ret_annotation = true;
+                declare_value(self, &v.sig.name, ValueItem::Fn(id), item.is_pub);
             }
             ItemKind::Actor(a) => {
                 self.diags.push(Diagnostic::error("E9001", a.name.span, "actors are not implemented yet"));
@@ -313,6 +322,7 @@ impl Sema {
             self_ty: None,
             default_exprs: sig.params.iter().filter(|p| !p.is_self).map(|p| p.default.as_ref().map(|d| d.id)).collect(),
             own_generics: sig.generics.len(),
+            is_view: false,
             direct_effects: Vec::new(),
             calls: Vec::new(),
             indirect_calls: false,
@@ -332,10 +342,6 @@ impl Sema {
             let full = path.join(".");
             let span = u.path[0].span.to(u.path.last().unwrap().span);
             let Some(target) = self.prog.modules.iter().position(|md| md.name == full) else {
-                if full == "std.ui" {
-                    self.diags.push(Diagnostic::error("E9001", span, "`std.ui` (views and widgets) arrives in roadmap Phase 3"));
-                    continue;
-                }
                 let names: Vec<&str> = self.prog.modules.iter().map(|md| md.name.as_str()).collect();
                 let mut d = Diagnostic::error("E1002", span, format!("module `{full}` not found"));
                 if let Some(s) = did_you_mean(&full, names.iter().copied()) {
@@ -363,6 +369,12 @@ impl Sema {
                             }
                             let t = t.clone();
                             self.scopes[m as usize].imported_types.insert(n.name.clone(), t);
+                        } else if let Some(ValueItem::Fn(f)) = tscope.values.get(&n.name).cloned().filter(|v| matches!(v, ValueItem::Fn(f) if self.prog.fns[*f as usize].is_view)) {
+                            // Views are imported by name, as types are: `use std.ui.{Column, Text}`.
+                            if !self.prog.fns[f as usize].is_pub {
+                                self.diags.push(Diagnostic::error("E1012", n.span, format!("`{}` is private to `{full}`", n.name)));
+                            }
+                            self.scopes[m as usize].values.insert(n.name.clone(), ValueItem::Fn(f));
                         } else if tscope.values.contains_key(&n.name) {
                             let alias = path.last().unwrap().clone();
                             let use_span = item.span;
@@ -784,6 +796,13 @@ impl Sema {
                 if let Some(ValueItem::Fn(id)) = self.scopes[m as usize].values.get(&fd.sig.name.name).cloned() {
                     if matches!(self.prog.fns[id as usize].decl, DeclRef::Item(_, ii) if ii == i) {
                         self.fill_sig(id, &fd.sig, m, Vec::new(), None, item.is_pub, false);
+                    }
+                }
+            }
+            ItemKind::View(v) => {
+                if let Some(ValueItem::Fn(id)) = self.scopes[m as usize].values.get(&v.sig.name.name).cloned() {
+                    if matches!(self.prog.fns[id as usize].decl, DeclRef::Item(_, ii) if ii == i) {
+                        self.fill_sig(id, &v.sig, m, Vec::new(), None, item.is_pub, false);
                     }
                 }
             }

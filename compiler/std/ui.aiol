@@ -1,0 +1,40 @@
+// std.ui — widgets for views. Each one is a view the runtime draws (web: the DOM).
+// A widget's arguments are re-read when the `state` they use changes; only that part
+// of the page is updated.
+
+/// Two-way access to a `state` variable: `TextField(bind draft)` passes `draft`'s binding.
+pub type Binding<T> = {
+  get: fn() -> T
+  set: fn(T)
+}
+
+/// Text sizes from the theme.
+pub enum TextStyle {
+  Body
+  Title
+  Caption
+}
+
+/// Children top to bottom, `gap` pixels apart, inside `padding` pixels.
+pub extern "aiol" view Column(gap: Int = 0, padding: Int = 0, content: fn()) uses ui
+
+/// Children left to right, `gap` pixels apart, inside `padding` pixels.
+pub extern "aiol" view Row(gap: Int = 0, padding: Int = 0, content: fn()) uses ui
+
+/// A line of text; `strike` draws a line through it.
+pub extern "aiol" view Text(text: Str, style: TextStyle = .Body, strike: Bool = false) uses ui
+
+/// A push button.
+pub extern "aiol" view Button(label: Str, on_click: fn()) uses ui
+
+/// A one-line text input bound to a `Str` state; Enter calls `on_submit`.
+pub extern "aiol" view TextField(value: Binding<Str>, placeholder: Str = "", on_submit: fn() = || {}) uses ui
+
+/// A check box; a click calls `on_change` with the new value (the box shows `checked`).
+pub extern "aiol" view Checkbox(checked: Bool, on_change: fn(Bool), label: Str = "") uses ui
+
+/// One choice out of `options` (value, label), bound to a state of the value's type.
+pub extern "aiol" view SegmentedControl<T>(selection: Binding<T>, options: List<(T, Str)>) uses ui
+
+/// Takes the free space in a `Column` or `Row`.
+pub extern "aiol" view Spacer() uses ui

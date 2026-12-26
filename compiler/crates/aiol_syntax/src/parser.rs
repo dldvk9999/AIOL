@@ -125,6 +125,30 @@ impl<'c> Parser<'c> {
             false
         }
     }
+    /// At `{` after a PascalCase name: a record literal (`Todo { id: 1 }`, `P { x, y }`,
+    /// `P { ...p }`, `P {}`), or else a view's content block (`Row { Text("a") }`).
+    fn brace_opens_record(&self) -> bool {
+        let mut i = self.pos + 1;
+        while i < self.toks.len() - 1 && matches!(self.toks[i].tok, Tok::Newline { .. }) {
+            i += 1;
+        }
+        let next = &self.toks[(i + 1).min(self.toks.len() - 1)].tok;
+        match &self.toks[i].tok {
+            Tok::RBrace | Tok::DotDotDot => true,
+            Tok::Ident(_) => matches!(next, Tok::Colon | Tok::Comma | Tok::RBrace | Tok::Eq | Tok::Newline { .. }),
+            _ => false,
+        }
+    }
+
+    /// `Row { ... }`: a call with no arguments and a trailing content block.
+    fn content_call(&mut self, callee: Expr) -> PResult<Expr> {
+        let b = self.parse_block()?;
+        let bs = b.span;
+        let span = callee.span.to(bs);
+        let trailing = Some(Box::new(self.mk(ExprKind::Block(b), bs)));
+        Ok(self.mk(ExprKind::Call { callee: Box::new(callee), type_args: Vec::new(), args: Vec::new(), trailing, multiline: false }, span))
+    }
+
     fn is_nl(&self) -> bool {
         matches!(self.peek(), Tok::Newline { .. })
     }
@@ -762,7 +786,7 @@ impl<'c> Parser<'c> {
     }
 
     fn parse_view(&mut self) -> PResult<ViewDecl> {
-        self.bump();
+        let start = self.bump().span;
         let name = self.expect_ident("view name")?;
         let params = self.parse_params()?;
         let insert_effects_at = self.prev_span().end;
@@ -777,7 +801,9 @@ impl<'c> Parser<'c> {
         self.in_view = true;
         let body = self.parse_block();
         self.in_view = saved;
-        Ok(ViewDecl { name, params, effects, insert_effects_at, body: body? })
+        let span = start.to(self.prev_span());
+        let sig = FnSig { name, generics: Vec::new(), params, ret: None, effects, requires: Vec::new(), ensures: Vec::new(), insert_effects_at, span };
+        Ok(ViewDecl { sig, body: body? })
     }
 
     fn parse_actor(&mut self) -> PResult<ActorDecl> {
@@ -819,10 +845,26 @@ impl<'c> Parser<'c> {
             }
             _ => return Err(self.error_here("ABI string such as \"c\" or \"js\"")),
         };
+        if self.at_kw(Kw::View) {
+            let start = self.bump().span;
+            let name = self.expect_ident("view name")?;
+            let generics = self.parse_generics()?;
+            let params = self.parse_params()?;
+            let insert_effects_at = self.prev_span().end;
+            let effects = if self.at_ident("uses") {
+                self.bump();
+                Some(self.parse_effects()?)
+            } else {
+                None
+            };
+            let span = start.to(self.prev_span());
+            let sig = FnSig { name, generics, params, ret: None, effects, requires: Vec::new(), ensures: Vec::new(), insert_effects_at, span };
+            return Ok(ExternDecl { abi, sig, view: true });
+        }
         let saved = std::mem::replace(&mut self.in_methods, false);
         let sig = self.parse_fn_sig();
         self.in_methods = saved;
-        Ok(ExternDecl { abi, sig: sig? })
+        Ok(ExternDecl { abi, sig: sig?, view: false })
     }
 
     fn parse_test(&mut self) -> PResult<TestDecl> {
@@ -1204,7 +1246,9 @@ impl<'c> Parser<'c> {
                 StmtKind::Expect(self.parse_expr())
             }
             Tok::Kw(Kw::Fn) => StmtKind::Fn(self.parse_fn()?),
-            Tok::Ident(s) if s == "state" && self.in_view && matches!(self.peek_n(1), Tok::Ident(_)) => {
+            // Outside a view `state x = ...` still parses (two names in a row mean nothing
+            // else), so the checker can say where `state` belongs.
+            Tok::Ident(s) if s == "state" && matches!(self.peek_n(1), Tok::Ident(_)) && (self.in_view || matches!(self.peek_n(2), Tok::Eq | Tok::Colon)) => {
                 self.bump();
                 let name = self.expect_ident("state name")?;
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
@@ -1609,6 +1653,12 @@ impl<'c> Parser<'c> {
                     let name = self.expect_name("field or method name")?;
                     // `module.Type { ... }` record literal
                     if !optional && !self.no_struct && is_pascal(&name.name) && self.at(&Tok::LBrace) {
+                        if !self.brace_opens_record() {
+                            let span = e.span.to(name.span);
+                            let callee = self.mk(ExprKind::Field { base: Box::new(e), name, optional }, span);
+                            e = self.content_call(callee)?;
+                            continue;
+                        }
                         if let Some(mut path) = expr_to_path(&e) {
                             path.push(name);
                             e = self.parse_record(path, e.span.start)?;
@@ -1819,6 +1869,10 @@ impl<'c> Parser<'c> {
                 self.bump();
                 let ident = Ident { name, span: start };
                 if !self.no_struct && is_pascal(&ident.name) && self.at(&Tok::LBrace) {
+                    if !self.brace_opens_record() {
+                        let callee = self.mk(ExprKind::Name(ident), start);
+                        return self.content_call(callee);
+                    }
                     return self.parse_record(vec![ident], start.start);
                 }
                 Ok(self.mk(ExprKind::Name(ident), start))

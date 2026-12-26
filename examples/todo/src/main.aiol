@@ -1,5 +1,5 @@
 // 할 일 앱. 같은 코드가 웹·Windows·Linux·Android·iOS에서 돈다.
-// aiol run --target web          → 개발 서버 + 핫 리로드
+// aiol run --target web          → dist/web를 띄우는 개발 서버 (핫 리로드는 Phase 3c)
 // aiol build --target android    → dist/android/todo.apk
 
 use std.ui.{Button, Checkbox, Column, Row, SegmentedControl, Spacer, Text, TextField}
@@ -15,7 +15,7 @@ pub view Main() uses storage {
   let remaining = model.visible(todos, .Active).len()
 
   Column(gap: 12, padding: 16) {
-    Text("할 일", style: .title)
+    Text("할 일", style: .Title)
 
     Row(gap: 8) {
       TextField(bind draft, placeholder: "무엇을 할까요?", on_submit: || add())
@@ -36,7 +36,7 @@ pub view Main() uses storage {
     }
 
     Spacer()
-    Text("남은 일 ${remaining}개", style: .caption)
+    Text("남은 일 ${remaining}개", style: .Caption)
   }
 
   fn add() {

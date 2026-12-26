@@ -33,6 +33,10 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
     g.out.push_str("function $c(i) { if (!(i in $cache)) $cache[i] = $cinit[i](); return $cache[i]; }\n");
     match entry {
         Entry::Main { prog_name } => match air.main {
+            Some(m) if air.main_view => {
+                let _ = writeln!(g.out, "$rt.ui_mount({});", air.fns[m as usize].name);
+                let _ = prog_name;
+            }
             Some(m) => {
                 let td = air.main_err_td.map_or("-1".to_string(), |t| t.to_string());
                 let _ = writeln!(g.out, "$rt.runMain({}, {}, {}, {});", air.fns[m as usize].name, air.main_returns_result, td, js_str(prog_name));
@@ -65,9 +69,40 @@ pub fn html_page(title: &str, script: &str) -> String {
   body {{ margin: 0; font-family: system-ui, sans-serif; background: #fafafa; color: #1d1d1f; }}
   #aiol-out {{ margin: 0; padding: 16px; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }}
   #aiol-out .err {{ color: #c62828; }}
+  #aiol-out:empty {{ display: none; }}
+  #aiol-root {{ max-width: 640px; margin: 0 auto; }}
+  #aiol-root:empty {{ display: none; }}
+  .aiol-col, .aiol-row {{ display: flex; box-sizing: border-box; }}
+  .aiol-col {{ flex-direction: column; }}
+  .aiol-row {{ flex-direction: row; align-items: center; }}
+  .aiol-row > .aiol-field {{ flex: 1; }}
+  .aiol-text {{ font-size: 15px; line-height: 1.4; }}
+  .aiol-text[data-style="title"] {{ font-size: 24px; font-weight: 650; }}
+  .aiol-text[data-style="caption"] {{ font-size: 13px; color: #6e6e73; }}
+  .aiol-strike {{ text-decoration: line-through; color: #8e8e93; }}
+  .aiol-button, .aiol-seg-item {{ font: inherit; font-size: 15px; padding: 6px 14px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; cursor: pointer; }}
+  .aiol-button:hover, .aiol-seg-item:hover {{ background: #f2f2f7; }}
+  .aiol-button:focus-visible, .aiol-seg-item:focus-visible, .aiol-field:focus-visible {{ outline: 2px solid #0a84ff; outline-offset: 1px; }}
+  .aiol-field {{ font: inherit; font-size: 15px; padding: 6px 10px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; min-width: 0; }}
+  .aiol-check {{ display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }}
+  .aiol-check input {{ width: 18px; height: 18px; margin: 0; }}
+  .aiol-seg {{ display: inline-flex; align-self: flex-start; }}
+  .aiol-seg-item {{ border-radius: 0; margin-left: -1px; }}
+  .aiol-seg-item:first-child {{ border-radius: 8px 0 0 8px; margin-left: 0; }}
+  .aiol-seg-item:last-child {{ border-radius: 0 8px 8px 0; }}
+  .aiol-seg-item.aiol-on {{ background: #1d1d1f; border-color: #1d1d1f; color: #fff; position: relative; }}
+  .aiol-spacer {{ flex: 1; min-height: 8px; }}
+  @media (prefers-color-scheme: dark) {{
+    body {{ background: #1c1c1e; color: #f2f2f7; }}
+    .aiol-button, .aiol-seg-item, .aiol-field {{ background: #2c2c2e; border-color: #48484a; }}
+    .aiol-button:hover, .aiol-seg-item:hover {{ background: #3a3a3c; }}
+    .aiol-seg-item.aiol-on {{ background: #f2f2f7; border-color: #f2f2f7; color: #1c1c1e; }}
+    .aiol-text[data-style="caption"] {{ color: #98989d; }}
+  }}
 </style>
 </head>
 <body>
+<div id="aiol-root"></div>
 <pre id="aiol-out"></pre>
 <script src="{script}"></script>
 </body>

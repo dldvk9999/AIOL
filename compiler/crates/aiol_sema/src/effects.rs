@@ -62,11 +62,17 @@ impl Sema {
             if def.abi.is_some() || self.prog.modules[def.module as usize].is_std {
                 continue;
             }
-            let declared: Option<BTreeSet<String>> = match &def.declared_effects {
+            let mut declared: Option<BTreeSet<String>> = match &def.declared_effects {
                 Some(es) => Some(es.iter().map(|(n, _)| n.clone()).collect()),
-                None if def.is_pub => Some(BTreeSet::new()),
+                None if def.is_pub || def.is_view => Some(BTreeSet::new()),
                 None => None,
             };
+            // A view has `ui` without saying so.
+            if def.is_view {
+                if let Some(d) = &mut declared {
+                    d.insert("ui".to_string());
+                }
+            }
             if let Some(d) = &declared {
                 let missing: Vec<String> = actual[f].difference(d).cloned().collect();
                 if !missing.is_empty() {

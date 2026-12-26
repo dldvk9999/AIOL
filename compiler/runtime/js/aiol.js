@@ -834,6 +834,208 @@ const $rt = (() => {
     std_core_Url_to_str: (u) => u,
   };
 
+  // ---------------------------------------------------------------- views (std.ui)
+  // Fine-grained reactivity, no virtual DOM. A `state` is a cell; an effect that reads a cell
+  // subscribes to it, and changing the cell re-runs only those effects (batched in a microtask).
+  // A view draws into a handle `{ el, before, owner }`: insert before `before` in `el`; effects
+  // belong to `owner` and stop when it is disposed (a branch or a list item goes away).
+  let observer = null;
+  const pending = new Set();
+  let scheduled = false;
+  function uiGuard(f) { try { return f(); } catch (e) { reportPanic(e); } }
+  function flushUi() {
+    scheduled = false;
+    for (let round = 0; pending.size; round++) {
+      if (round > 1000) { reportPanic(new AiolPanic("a view keeps changing the state it reads")); pending.clear(); break; }
+      const es = [...pending];
+      pending.clear();
+      for (const e of es) if (!e.dead) runEffect(e);
+    }
+  }
+  function track(c) { if (observer) { c.subs.add(observer); observer.deps.add(c); } }
+  function notify(c) {
+    for (const s of [...c.subs]) {
+      if (s.computed) { if (!s.dirty) { s.dirty = true; notify(s); } }
+      else { pending.add(s); if (!scheduled) { scheduled = true; queueMicrotask(flushUi); } }
+    }
+  }
+  function unsubscribe(e) { for (const d of e.deps) d.subs.delete(e); e.deps.clear(); }
+  function runEffect(e) {
+    unsubscribe(e);
+    const prev = observer;
+    observer = e;
+    try { uiGuard(e.fn); } finally { observer = prev; }
+  }
+  function effect(owner, fn) {
+    const e = { fn, deps: new Set(), subs: null, dead: false };
+    owner.effects.push(e);
+    runEffect(e);
+  }
+  function untrack(f) { const prev = observer; observer = null; try { return f(); } finally { observer = prev; } }
+  function newOwner(parent) { const o = { effects: [], children: [], dead: false }; if (parent) parent.children.push(o); return o; }
+  function dispose(o) {
+    o.dead = true;
+    for (const e of o.effects) { e.dead = true; unsubscribe(e); }
+    for (const c of o.children) dispose(c);
+    o.effects = []; o.children = [];
+  }
+  function insert(h, node) { h.el.insertBefore(node, h.before); }
+  function marker() { return document.createComment(""); }
+  function removeRange(a, b) { const p = a.parentNode; let n = a; for (;;) { const next = n.nextSibling; p.removeChild(n); if (n === b) break; n = next; } }
+  function clearBetween(a, b) { while (a.nextSibling && a.nextSibling !== b) a.parentNode.removeChild(a.nextSibling); }
+  function moveRange(a, b, parent, before) { let n = a; for (;;) { const next = n.nextSibling; parent.insertBefore(n, before); if (n === b) break; n = next; } }
+  function keyOf(k) { return k !== null && typeof k === "object" ? "o:" + showDyn(k, true) : typeof k + ":" + String(k); }
+  function call(f, ...a) { return uiGuard(() => { const r = f(...a); if (r && typeof r.then === "function") r.catch(reportPanic); return r; }); }
+  function elem(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  function box(h, cls, gap, padding, content) {
+    const e = elem("div", cls);
+    insert(h, e);
+    effect(h.owner, () => { e.style.gap = gap() + "px"; e.style.padding = padding() + "px"; });
+    content({ el: e, before: null, owner: h.owner });
+  }
+  const TEXT_STYLES = ["body", "title", "caption"];
+  const U = {
+    ui_state: (v) => ({ v, subs: new Set() }),
+    ui_computed: (fn) => ({ computed: true, fn, v: undefined, dirty: true, deps: new Set(), subs: new Set() }),
+    ui_get: (c) => {
+      if (c.computed && c.dirty) {
+        unsubscribe(c);
+        const prev = observer;
+        observer = c;
+        try { c.v = c.fn(); } finally { observer = prev; }
+        c.dirty = false;
+      }
+      track(c);
+      return c.v;
+    },
+    ui_set: (c, v) => { if (c.v !== v) { c.v = v; notify(c); } },
+    ui_getter: (c) => () => U.ui_get(c),
+    ui_setter: (c) => (v) => U.ui_set(c, v),
+    ui_box: () => ({ v: null }),
+    ui_box_get: (b) => b.v,
+    ui_box_set: (b, v) => { b.v = v; },
+    // `if`/`match` that draws: redrawn (old branch disposed) when what it read changes.
+    ui_region: (h, render) => {
+      const a = marker(), b = marker();
+      insert(h, a);
+      insert(h, b);
+      let child = null;
+      effect(h.owner, () => {
+        if (child) dispose(child);
+        clearBetween(a, b);
+        child = newOwner(h.owner);
+        const r = render({ el: b.parentNode, before: b, owner: child });
+        if (r && typeof r.then === "function") r.catch(reportPanic);
+      });
+    },
+    // `for x in xs key k { ... }`: an item keeps its widgets while its key stays and its value
+    // is equal; changed or new items are drawn, missing ones removed, the rest moved in order.
+    ui_each: (h, list, key, render) => {
+      const end = marker();
+      insert(h, end);
+      let items = new Map();
+      effect(h.owner, () => {
+        const xs = list();
+        const next = new Map();
+        const order = [];
+        for (const x of xs) {
+          const k = keyOf(untrack(() => key(x)));
+          if (next.has(k)) throw new AiolPanic("two items in a `for` have the same key: " + k.slice(k.indexOf(":") + 1));
+          let it = items.get(k);
+          if (it && !eq(it.x, x)) { removeRange(it.a, it.b); dispose(it.owner); it = null; }
+          if (!it) {
+            const a = marker(), b = marker(), frag = document.createDocumentFragment();
+            frag.append(a, b);
+            const owner = newOwner(h.owner);
+            untrack(() => { const r = render({ el: frag, before: b, owner }, x); if (r && typeof r.then === "function") r.catch(reportPanic); });
+            it = { x, a, b, owner, frag };
+          }
+          next.set(k, it);
+          order.push(it);
+        }
+        for (const [k, it] of items) if (!next.has(k)) { removeRange(it.a, it.b); dispose(it.owner); }
+        const parent = end.parentNode;
+        let cursor = end;
+        for (let i = order.length - 1; i >= 0; i--) {
+          const it = order[i];
+          if (it.frag) { parent.insertBefore(it.frag, cursor); it.frag = null; }
+          else if (it.b.nextSibling !== cursor) moveRange(it.a, it.b, parent, cursor);
+          cursor = it.a;
+        }
+        items = next;
+      });
+    },
+    ui_mount: (view) => {
+      if (typeof document === "undefined") panic("a view needs a browser: build with `--target web` and open dist/web/index.html");
+      const start = () => {
+        const root = document.getElementById("aiol-root") || document.body;
+        const r = uiGuard(() => view({ el: root, before: null, owner: newOwner(null) }));
+        if (r && typeof r.then === "function") r.catch(reportPanic);
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+      else start();
+    },
+    std_ui_Column: (h, gap, padding, content) => box(h, "aiol-col", gap, padding, content),
+    std_ui_Row: (h, gap, padding, content) => box(h, "aiol-row", gap, padding, content),
+    std_ui_Text: (h, text, style, strike) => {
+      const e = elem("span", "aiol-text");
+      insert(h, e);
+      effect(h.owner, () => { e.textContent = text(); });
+      effect(h.owner, () => { e.dataset.style = TEXT_STYLES[style().$v]; e.classList.toggle("aiol-strike", strike()); });
+    },
+    std_ui_Button: (h, label, onClick) => {
+      const e = elem("button", "aiol-button");
+      e.type = "button";
+      insert(h, e);
+      effect(h.owner, () => { e.textContent = label(); });
+      e.addEventListener("click", () => call(onClick));
+    },
+    std_ui_TextField: (h, value, placeholder, onSubmit) => {
+      const e = elem("input", "aiol-field");
+      e.type = "text";
+      insert(h, e);
+      effect(h.owner, () => { const v = value.get(); if (e.value !== v) e.value = v; });
+      effect(h.owner, () => { e.placeholder = placeholder(); });
+      e.addEventListener("input", () => call(value.set, e.value));
+      e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) call(onSubmit); });
+    },
+    std_ui_Checkbox: (h, checked, onChange, label) => {
+      const e = elem("label", "aiol-check");
+      const box_ = elem("input");
+      box_.type = "checkbox";
+      const t = elem("span");
+      e.append(box_, t);
+      insert(h, e);
+      effect(h.owner, () => { box_.checked = checked(); });
+      effect(h.owner, () => { t.textContent = label(); t.hidden = t.textContent === ""; });
+      box_.addEventListener("change", () => { const v = box_.checked; box_.checked = untrack(checked); call(onChange, v); });
+    },
+    std_ui_SegmentedControl: (h, selection, options) => {
+      const e = elem("div", "aiol-seg");
+      e.setAttribute("role", "radiogroup");
+      insert(h, e);
+      let buttons = [];
+      effect(h.owner, () => {
+        const opts = options();
+        e.textContent = "";
+        buttons = opts.map(([value, label]) => {
+          const b = elem("button", "aiol-seg-item");
+          b.type = "button";
+          b.setAttribute("role", "radio");
+          b.textContent = label;
+          b.addEventListener("click", () => call(selection.set, value));
+          e.appendChild(b);
+          return [b, value];
+        });
+      });
+      effect(h.owner, () => {
+        const cur = selection.get();
+        for (const [b, value] of buttons) { const on = eq(cur, value); b.classList.toggle("aiol-on", on); b.setAttribute("aria-checked", String(on)); }
+      });
+    },
+    std_ui_Spacer: (h) => { insert(h, elem("div", "aiol-spacer")); },
+  };
+
   // ---------------------------------------------------------------- program entry
   function exit(code) { if (IS_NODE) process.exit(code); }
   function reportPanic(e) {
@@ -917,5 +1119,5 @@ const $rt = (() => {
     exit(failed ? 1 : 0);
   }
 
-  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E, D);
+  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E, D, U);
 })();

@@ -118,6 +118,9 @@ pub struct FnDef {
     pub default_exprs: Vec<Option<ExprId>>,
     /// Generics the function declares itself (`sig.generics` starts with those of its `impl`).
     pub own_generics: usize,
+    /// A `view` (or an `extern "aiol" view` widget): draws UI, returns nothing, has the implicit
+    /// `ui` effect, and its arguments are re-read when the state they use changes.
+    pub is_view: bool,
     // ---- computed by checking ----
     pub direct_effects: Vec<(String, Span)>,
     pub calls: Vec<(FnId, Span)>,
@@ -254,6 +257,17 @@ pub struct Tables {
     pub punned: HashMap<Span, LocalId>,
     /// Locals that are read at least once.
     pub local_used: std::collections::HashSet<LocalId>,
+    // ---- views ----
+    /// `state` variables: reactive cells; closures may change them.
+    pub state_locals: std::collections::HashSet<LocalId>,
+    /// Trailing `{ ... }` blocks passed as a view's `content` (closures that draw).
+    pub content_blocks: std::collections::HashSet<ExprId>,
+    /// Argument values written `bind x`: passed as a `Binding` of state `x`.
+    pub bind_args: std::collections::HashSet<ExprId>,
+    /// `if`/`match` statements in a view that draw views: redrawn when their condition changes.
+    pub ui_regions: std::collections::HashSet<ExprId>,
+    /// Functions declared in a view's body (known in the whole body).
+    pub view_fn_locals: std::collections::HashSet<LocalId>,
 }
 
 pub struct Program {
@@ -266,6 +280,8 @@ pub struct Program {
     pub methods: HashMap<(Owner, String), FnId>,
     /// Entry point of the package, if any.
     pub main: Option<FnId>,
+    /// `main` is `view Main` (an app with a UI and no `fn main`).
+    pub main_view: bool,
     /// Well-known std ADTs.
     pub known: Known,
 }
@@ -276,6 +292,8 @@ pub struct Known {
     pub net_provider: Option<AdtId>,
     pub validation_error: Option<AdtId>,
     pub parse_error: Option<AdtId>,
+    /// `std.ui.Binding<T>`: what `bind x` passes.
+    pub binding: Option<AdtId>,
 }
 
 impl Program {
@@ -304,6 +322,7 @@ impl Program {
             DeclRef::Item(m, i) => match &self.modules[m as usize].file.items[i].kind {
                 ast::ItemKind::Fn(fd) => Some((&fd.sig, Some(&fd.body))),
                 ast::ItemKind::Extern(e) => Some((&e.sig, None)),
+                ast::ItemKind::View(vd) => Some((&vd.sig, Some(&vd.body))),
                 _ => None,
             },
             DeclRef::ImplItem(m, i, j) => match &self.modules[m as usize].file.items[i].kind {

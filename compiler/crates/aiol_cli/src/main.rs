@@ -151,6 +151,7 @@ fn main() {
         "fix" => cmd_fix(&a),
         "explain" => cmd_explain(&a),
         "spec" if a.positional.first().map(String::as_str) == Some("std") => cmd_spec_std(a.positional.get(1).map(String::as_str)),
+        "spec" if a.positional.first().map(String::as_str) == Some("ui") => cmd_spec_ui(),
         "spec" => println!("{}", llm_card()),
         "doctor" => cmd_doctor(),
         "query" | "refs" | "callers" | "context" | "edit" => cmd_query(&a),
@@ -159,6 +160,15 @@ fn main() {
         "lsp" => lsp::serve(),
         other => fail(format!("unknown command `{other}`\n\n{USAGE}")),
     }
+}
+
+/// `aiol spec ui`: the card's UI section (only GUI apps need it, so the card leaves it
+/// out) and the std.ui reference.
+fn cmd_spec_ui() {
+    let section = LLM_CARD.split("<!-- ui:begin").nth(1).and_then(|r| r.split_once("-->")).map(|(_, r)| r).and_then(|r| r.split("<!-- ui:end").next()).unwrap_or("");
+    println!("{}", section.trim());
+    println!();
+    cmd_spec_std(Some("ui"));
 }
 
 /// The card an agent gets: without its Korean preamble, generator markers and the
@@ -171,9 +181,9 @@ fn llm_card() -> String {
     let mut planned = false;
     let mut out = Vec::new();
     for l in body.lines() {
-        if l.starts_with("<!-- planned:begin") {
+        if l.starts_with("<!-- planned:begin") || l.starts_with("<!-- ui:begin") {
             planned = true;
-        } else if l.starts_with("<!-- planned:end") {
+        } else if l.starts_with("<!-- planned:end") || l.starts_with("<!-- ui:end") {
             planned = false;
         } else if !planned && !l.starts_with("<!--") {
             out.push(l);
@@ -191,7 +201,7 @@ fn cmd_spec_std(name: Option<&str>) {
         Some(n) => {
             let out = aiol_query::std_reference(&idx, aiol_query::StdView::Only(n));
             if out.is_empty() {
-                fail(format!("std has no module or type `{n}` (try `http`, `time`, `rand`, `storage`, `Url`, `FakeNet`)"));
+                fail(format!("std has no module or type `{n}` (try `http`, `time`, `rand`, `storage`, `ui`, `Url`, `FakeNet`)"));
             }
             print!("{out}");
         }

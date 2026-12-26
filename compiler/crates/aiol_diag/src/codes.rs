@@ -165,6 +165,15 @@ codes! {
     "E2024" => "Test-only builtin used outside a test.",
         "`panics(|| ...)` checks that a closure panics; it is only available inside `test` blocks.",
         "fn f() -> Bool { panics(|| g()) }", "test \"g panics\" { expect panics(|| g()) }";
+    "E2025" => "A `for` that draws views needs `key`.",
+        "`key` tells the items apart, so the page keeps an item's widgets when the list changes; it is only for a `for` in a view's body.",
+        "for t in todos { Text(t.title) }", "for t in todos key t.id { Text(t.title) }";
+    "E2026" => "View syntax in the wrong place.",
+        "Views are drawn, and `state` and functions are declared, in a view's body; closures such as `on_click: || ...` change `state` instead of drawing.",
+        "fn f() { Text(\"x\") }", "view F() { Text(\"x\") }";
+    "E2027" => "`bind` misused.",
+        "`bind x` passes `state` variable `x` of this view to a `Binding<T>` parameter, which can read and change it.",
+        "TextField(draft)", "TextField(bind draft)";
     // ---- E3xxx effects and targets ----
     "E3001" => "Undeclared effect in a public function.",
         "Public functions and views must declare every effect they use in a `uses` clause.",

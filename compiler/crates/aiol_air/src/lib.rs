@@ -24,6 +24,8 @@ pub struct Air {
     pub consts: Vec<(String, FnIdx)>,
     pub tds: Vec<Td>,
     pub main: Option<FnIdx>,
+    /// The entry is `view Main`: the page mounts it (`--target web`).
+    pub main_view: bool,
     /// `main` returns `Result<(), E>`; the runtime exits with code 1 on `Err`.
     pub main_returns_result: bool,
     /// Type descriptor of `main`'s error type, when it returns a Result.

@@ -159,6 +159,9 @@ pub fn exe_name(name: &str, target: &str) -> String {
 /// `aiol build --target linux|windows|macos` → `dist/<target>/<name>[.exe]`.
 pub fn build_native(comp: &Compilation, target: &str, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
     let air = lower(comp);
+    if air.main_view {
+        return Err(format!("this app starts at `view Main`, and views run on `--target web` for now (desktop shells for `{target}` come later): run `aiol build --target web`"));
+    }
     let src = c_source(&air, &aiol_codegen_c::Entry::Main);
     let exe = out_dir.join(exe_name(&comp.manifest.name, target));
     let c_path = comp.root.join(".aiol").join("build").join(target).join(format!("{}.c", comp.manifest.name));

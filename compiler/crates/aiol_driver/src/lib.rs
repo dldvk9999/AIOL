@@ -17,6 +17,7 @@ pub const STD_MODULES: &[(&str, &str)] = &[
     ("std.time", include_str!("../../../std/time.aiol")),
     ("std.rand", include_str!("../../../std/rand.aiol")),
     ("std.storage", include_str!("../../../std/storage.aiol")),
+    ("std.ui", include_str!("../../../std/ui.aiol")),
 ];
 
 #[derive(Clone, Debug, Default)]

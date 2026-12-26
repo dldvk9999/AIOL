@@ -57,7 +57,7 @@ pub fn item(v: &mut dyn Visitor, it: &Item) {
             expr(v, &c.value);
         }
         ItemKind::View(vd) => {
-            params(v, &vd.params);
+            params(v, &vd.sig.params);
             block(v, &vd.body);
         }
         ItemKind::Actor(a) => {

@@ -309,9 +309,9 @@ impl<'a> Fmt<'a> {
             }
             ItemKind::View(v) => {
                 self.w("view ");
-                self.w(&v.name.name);
-                self.params(&v.params);
-                self.effects(&v.effects);
+                self.w(&v.sig.name.name);
+                self.params(&v.sig.params);
+                self.effects(&v.sig.effects);
                 self.w(" ");
                 self.block_force(&v.body, true);
             }
@@ -346,7 +346,15 @@ impl<'a> Fmt<'a> {
                 self.w("extern \"");
                 self.w(&e.abi);
                 self.w("\" ");
-                self.fn_sig(&e.sig);
+                if e.view {
+                    self.w("view ");
+                    self.w(&e.sig.name.name);
+                    self.generics(&e.sig.generics);
+                    self.params(&e.sig.params);
+                    self.effects(&e.sig.effects);
+                } else {
+                    self.fn_sig(&e.sig);
+                }
             }
             ItemKind::Test(t) => {
                 self.w("test ");
@@ -786,6 +794,19 @@ impl<'a> Fmt<'a> {
                         self.ty(t);
                     }
                     self.w(">");
+                }
+                // `Row { Text("a") }`: no `()` before a content block that cannot read as a record.
+                if let (true, Some(ExprKind::Block(b))) = (args.is_empty() && type_args.is_empty(), trailing.as_ref().map(|t| &t.kind)) {
+                    let record_like = match b.stmts.first().map(|s| &s.kind) {
+                        None => true,
+                        Some(StmtKind::Expr(x)) => matches!(x.kind, ExprKind::Name(_)),
+                        _ => false,
+                    };
+                    if !record_like {
+                        self.w(" ");
+                        self.block_force(b, true);
+                        return;
+                    }
                 }
                 let close = trailing.as_ref().map(|t| t.span.start).unwrap_or(e.span.end);
                 let multiline = !args.is_empty() && self.has_newline(callee.span.end, args[0].span.start)

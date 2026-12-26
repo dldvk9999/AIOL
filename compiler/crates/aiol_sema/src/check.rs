@@ -20,6 +20,17 @@ pub(crate) struct BodyCx {
     pub indirect: bool,
     pub is_test: bool,
     pub first_local: usize,
+    /// Checking a view's body (or a function or closure inside one).
+    pub in_view: bool,
+    /// UI context: statements here draw (a view's body, its `content` blocks and branches; not
+    /// closures or functions inside it).
+    pub ui: bool,
+    /// Scope depth of the view's body: where `state` and functions are declared.
+    pub view_depth: usize,
+    /// Enclosing `if`/`match` statements in UI context (marked as regions when they draw).
+    pub ui_stack: Vec<ExprId>,
+    /// Views drawn so far (a `for` that draws needs `key`).
+    pub ui_calls: usize,
 }
 
 impl Default for BodyCx {
@@ -37,6 +48,11 @@ impl Default for BodyCx {
             indirect: false,
             is_test: false,
             first_local: 0,
+            in_view: false,
+            ui: false,
+            view_depth: 0,
+            ui_stack: Vec::new(),
+            ui_calls: 0,
         }
     }
 }
@@ -399,7 +415,24 @@ impl Sema {
             for en in &sig.ensures {
                 self.err("E9001", en.span, "`ensures` contracts are not implemented yet");
             }
-            let bt = self.block(body, Some(&ret), false);
+            if def.is_view {
+                self.cx.in_view = true;
+                self.cx.ui = true;
+                // The view's functions are known in its whole body (they usually come last).
+                self.cx.scopes.push(Vec::new());
+                for s in &body.stmts {
+                    if let StmtKind::Fn(fd) = &s.kind {
+                        let t = self.view_fn_ty(fd);
+                        let l = self.declare_local(&fd.sig.name, t, false);
+                        self.prog.tables.view_fn_locals.insert(l);
+                    }
+                }
+                self.cx.view_depth = self.cx.scopes.len() + 1;
+            }
+            let bt = self.block(body, Some(&ret), def.is_view);
+            if def.is_view {
+                self.cx.scopes.pop();
+            }
             if !self.coerce(&bt, &ret) {
                 let last = body.stmts.last().and_then(|s| match &s.kind {
                     StmtKind::Expr(e) => Some(e.clone()),
@@ -581,6 +614,16 @@ impl Sema {
 
     /// An expression whose value is discarded (statement position).
     fn expr_discard(&mut self, e: &Expr) -> Ty {
+        if self.cx.ui && matches!(e.kind, ExprKind::If { .. } | ExprKind::Match { .. }) {
+            self.cx.ui_stack.push(e.id);
+            let t = self.expr_discard_inner(e);
+            self.cx.ui_stack.pop();
+            return t;
+        }
+        self.expr_discard_inner(e)
+    }
+
+    fn expr_discard_inner(&mut self, e: &Expr) -> Ty {
         match &e.kind {
             ExprKind::If { cond, then_block, else_expr } => {
                 self.cx.scopes.push(Vec::new());
@@ -737,7 +780,9 @@ impl Sema {
             }
             StmtKind::For { pat, iter, key, body } => {
                 if let Some(k) = key {
-                    self.err("E9001", k.span, "`key` is only used in views (Phase 3)");
+                    if !self.cx.ui {
+                        self.err("E2025", k.span, "`key` belongs to a `for` that draws views, directly in a view's body");
+                    }
                 }
                 self.cx.scopes.push(Vec::new());
                 let elem = match &iter.kind {
@@ -773,8 +818,21 @@ impl Sema {
                     }
                 };
                 self.bind_letpat(pat, elem, false, Self::kw_span(s));
+                if let (Some(k), true) = (key, self.cx.ui) {
+                    let kt = self.expr(k, None);
+                    self.check_key_type(&kt, k.span);
+                }
                 self.cx.loops.push(false);
+                let drawn = self.cx.ui_calls;
                 self.block(body, None, true);
+                if self.cx.ui && key.is_none() && self.cx.ui_calls > drawn {
+                    let at = iter.span.empty_at_end();
+                    self.diags.push(
+                        Diagnostic::error("E2025", s.span.empty_at_start().to(iter.span), "a `for` that draws views needs `key`: a value that tells the items apart")
+                            .help("`key` lets the page keep an item's widgets when the list changes, instead of redrawing every one")
+                            .fix(Fix::manual("Add `key ...`", vec![Edit { span: at, replacement: " key it.id".into() }])),
+                    );
+                }
                 self.cx.loops.pop();
                 self.cx.scopes.pop();
                 false
@@ -816,11 +874,38 @@ impl Sema {
                 false
             }
             StmtKind::Fn(f) => {
-                self.err("E9001", f.sig.name.span, "nested functions are not implemented yet; use a closure or a module-level function");
+                if self.cx.in_view && self.cx.lambdas.is_empty() && self.cx.scopes.len() == self.cx.view_depth {
+                    self.view_fn(f);
+                } else if self.cx.in_view {
+                    self.err("E2026", f.sig.name.span, "a function inside a view is declared at the top of its body");
+                } else {
+                    self.err("E9001", f.sig.name.span, "nested functions are not implemented yet; use a closure or a module-level function");
+                }
                 false
             }
-            StmtKind::State { name, .. } => {
-                self.err("E9001", name.span, "`state` is only valid inside views");
+            StmtKind::State { name, ty, value } => {
+                if !self.cx.in_view {
+                    self.err("E2026", name.span, "`state` is only valid inside views");
+                    self.expr(value, None);
+                    return false;
+                }
+                if !self.cx.lambdas.is_empty() || self.cx.scopes.len() != self.cx.view_depth {
+                    self.err("E2026", name.span, "`state` is declared at the top of a view's body");
+                    self.expr(value, None);
+                    return false;
+                }
+                let t = match ty {
+                    Some(te) => {
+                        let m = self.cx.module;
+                        let gens = self.cx.generics.clone();
+                        let t = self.resolve_type(te, m, &gens, None);
+                        self.check_expr(value, &t);
+                        t
+                    }
+                    None => self.expr(value, None),
+                };
+                let id = self.declare_local(name, t, true);
+                self.prog.tables.state_locals.insert(id);
                 false
             }
             StmtKind::Task { .. } => {
@@ -829,6 +914,98 @@ impl Sema {
             }
             StmtKind::Error => false,
         }
+    }
+
+    /// `fn add() { ... }` inside a view: a closure over the view's locals that may change its
+    /// `state`.
+    /// The type of a view's function, from its signature (reported once, here).
+    fn view_fn_ty(&mut self, f: &ast::FnDecl) -> Ty {
+        let m = self.cx.module;
+        let gens = self.cx.generics.clone();
+        let mut ptys = Vec::new();
+        for p in &f.sig.params {
+            if p.is_mut {
+                self.err("E2026", p.name.span, "a function inside a view cannot take `mut` parameters");
+            }
+            let t = match &p.ty {
+                Some(te) => self.resolve_type(te, m, &gens, None),
+                None => {
+                    self.err("E2007", p.name.span, format!("parameter `{}` needs a type", p.name.name));
+                    Ty::Error
+                }
+            };
+            ptys.push(t);
+        }
+        let ret = match &f.sig.ret {
+            Some(te) => self.resolve_type(te, m, &gens, None),
+            None => Ty::Unit,
+        };
+        if let Some(es) = &f.sig.effects {
+            if let Some(first) = es.first() {
+                self.err("E2026", first.span, "a function inside a view has the view's effects: remove `uses ...`");
+            }
+        }
+        Ty::Fn(ptys, Box::new(ret))
+    }
+
+    /// The body of a view's function (declared up front by `check_fn`).
+    fn view_fn(&mut self, f: &ast::FnDecl) {
+        let Some(l) = self.prog.tables.bindings.get(&f.sig.name.span).copied() else { return };
+        let Ty::Fn(ptys, ret) = self.prog.tables.locals[l as usize].ty.clone() else { return };
+        let ret = *ret;
+        let saved_loops = std::mem::take(&mut self.cx.loops);
+        let saved_ui = std::mem::replace(&mut self.cx.ui, false);
+        self.cx.lambdas.push(LambdaFrame { ret: ret.clone(), captures: Vec::new(), calls: Vec::new(), indirect: false, saved_loops });
+        self.cx.scopes.push(Vec::new());
+        for (p, t) in f.sig.params.iter().zip(ptys.iter()) {
+            self.declare_local(&p.name, t.clone(), false);
+        }
+        let unit = matches!(self.shallow(&ret), Ty::Unit);
+        let bt = self.block(&f.body, Some(&ret), unit);
+        if !unit && !self.coerce(&bt, &ret) {
+            let (x, y) = (self.ty_str(&ret), self.ty_str(&bt));
+            self.err("E2001", f.body.span, format!("`{}` must return `{x}`, but its body produces `{y}`", f.sig.name.name));
+        }
+        self.cx.scopes.pop();
+        let fr = self.cx.lambdas.pop().unwrap();
+        self.cx.loops = fr.saved_loops;
+        self.cx.ui = saved_ui;
+    }
+
+    /// A trailing `{ ... }` on a view call: the view's `content`, a closure that draws.
+    fn content_block(&mut self, e: &Expr, b: &ast::Block) -> Ty {
+        let saved_loops = std::mem::take(&mut self.cx.loops);
+        self.cx.lambdas.push(LambdaFrame { ret: Ty::Unit, captures: Vec::new(), calls: Vec::new(), indirect: false, saved_loops });
+        let t = self.block(b, None, true);
+        self.prog.tables.expr_ty.insert(e.id, t);
+        let fr = self.cx.lambdas.pop().unwrap();
+        self.cx.loops = fr.saved_loops;
+        self.prog.tables.captures.insert(e.id, fr.captures);
+        self.lambda_info.insert(e.id, LambdaInfo { calls: fr.calls, indirect: fr.indirect });
+        Ty::Fn(Vec::new(), Box::new(Ty::Unit))
+    }
+
+    /// `bind x`: `x` must be a `state` of this view, and the parameter a `Binding<T>`.
+    fn bind_arg(&mut self, a: &ast::Arg, pt: &Ty, pname: &str) {
+        let vt = self.expr(&a.value, None);
+        let is_state = match &a.value.kind {
+            ExprKind::Name(id) => self.lookup_local(&id.name).is_some_and(|l| self.prog.tables.state_locals.contains(&l)),
+            _ => false,
+        };
+        if !is_state {
+            self.err("E2027", a.value.span, "`bind` takes a `state` variable of this view");
+            return;
+        }
+        let Some(b) = self.prog.known.binding else { return };
+        if !self.unify(&Ty::Adt(b, vec![vt]), pt) {
+            let ps = self.ty_str(pt);
+            self.diags.push(
+                Diagnostic::error("E2027", a.span, format!("parameter `{pname}` takes `{ps}`, not a binding"))
+                    .fix(Fix::new("Remove `bind`", vec![Edit { span: Span::new(a.span.file, a.span.start, a.value.span.start), replacement: String::new() }])),
+            );
+            return;
+        }
+        self.prog.tables.bind_args.insert(a.value.id);
     }
 
     fn expect_kw(s: &ast::Stmt) -> Span {
@@ -1108,6 +1285,7 @@ impl Sema {
             }
             ExprKind::Match { scrutinee, arms } => self.match_expr(e, scrutinee, arms, exp, false),
             ExprKind::Lambda { params, ret, body, .. } => self.lambda(e, params, ret.as_ref(), body, exp),
+            ExprKind::Block(b) if self.prog.tables.content_blocks.contains(&e.id) => self.content_block(e, b),
             ExprKind::Block(b) => self.block(b, exp, false),
             ExprKind::Scope(_) | ExprKind::Spawn(_) => {
                 self.err("E9001", e.span, "structured concurrency (`scope`/`spawn`) is not implemented yet");
@@ -1666,8 +1844,13 @@ impl Sema {
         if let Some(t) = trailing {
             match &t.kind {
                 ExprKind::Lambda { .. } => args.push(ast::Arg { name: None, mode: ArgMode::Normal, value: t.clone(), span: t.span }),
+                ExprKind::Block(_) if self.cx.ui => {
+                    self.prog.tables.content_blocks.insert(t.id);
+                    let name = ast::Ident { name: "content".into(), span: t.span.empty_at_start() };
+                    args.push(ast::Arg { name: Some(name), mode: ArgMode::Normal, value: t.clone(), span: t.span });
+                }
                 _ => {
-                    self.err("E9001", t.span, "trailing blocks are UI syntax (views are not implemented yet)");
+                    self.err("E2026", t.span, "a trailing `{ ... }` passes a view's children: it goes on a view drawn in a view's body");
                 }
             }
         }
@@ -1842,6 +2025,21 @@ impl Sema {
     fn call_fn(&mut self, e: &Expr, callee: &Expr, f: FnId, recv: Recv, args: &[ast::Arg], _exp: Option<&Ty>) -> Ty {
         self.ensure_checked_if_inferred(f);
         let def = self.prog.fns[f as usize].clone();
+        let mut misplaced_view = false;
+        if def.is_view {
+            if self.cx.ui {
+                self.cx.ui_calls += 1;
+                let regions = self.cx.ui_stack.clone();
+                self.prog.tables.ui_regions.extend(regions);
+            } else {
+                let where_ = if self.cx.in_view { "a function or closure inside a view" } else { "a function" };
+                self.diags.push(
+                    Diagnostic::error("E2026", callee.span, format!("`{}` is a view: draw it in a view's body, not in {where_}", def.name))
+                        .help("a view's body (and the `{ ... }` children of the views in it) is where views are drawn; a closure such as `on_click: || ...` changes `state` instead"),
+                );
+                misplaced_view = true;
+            }
+        }
         let sig = def.sig.clone();
         let targs: Vec<Ty> = sig.generics.iter().map(|_| self.fresh()).collect();
         if let Some((given, sp)) = self.explicit_targs.remove(&e.id) {
@@ -1885,7 +2083,10 @@ impl Sema {
         let ptys: Vec<Ty> = sig.params.iter().map(|p| p.ty.subst(&targs)).collect();
         let slots = self.match_args(e, &sig.params, &ptys, args, &def.name);
         let ret = sig.ret.subst(&targs);
-        self.record_call(f, callee.span);
+        // A view drawn in the wrong place is one error, not also a missing `uses ui`.
+        if !misplaced_view {
+            self.record_call(f, callee.span);
+        }
         if def.abi.is_some() {
             for (i, p) in ptys.iter().enumerate() {
                 if let Ty::Fn(..) = self.shallow(p) {
@@ -1980,7 +2181,23 @@ impl Sema {
                 );
             }
             if a.mode == ArgMode::Bind {
-                self.err("E9001", a.span, "`bind` arguments are UI syntax (views are not implemented yet)");
+                let pname = params[pi].name.clone();
+                self.bind_arg(a, &ptys[pi], &pname);
+                continue;
+            }
+            if let (Some(b), Ty::Adt(pa, _)) = (self.prog.known.binding, self.shallow(&ptys[pi])) {
+                let state = match &a.value.kind {
+                    ExprKind::Name(id) if self.lookup_local(&id.name).is_some_and(|l| self.prog.tables.state_locals.contains(&l)) => Some(id.name.clone()),
+                    _ => None,
+                };
+                if let (true, Some(sname)) = (pa == b, state) {
+                    self.diags.push(
+                        Diagnostic::error("E2027", a.value.span, format!("parameter `{}` takes a binding: write `bind {sname}`", params[pi].name))
+                            .fix(Fix::new("Add `bind`", vec![Edit { span: a.value.span.empty_at_start(), replacement: "bind ".into() }])),
+                    );
+                    self.expr(&a.value, None);
+                    continue;
+                }
             }
             self.check_expr(&a.value, &ptys[pi]);
         }
@@ -2041,7 +2258,7 @@ impl Sema {
             ExprKind::Name(id) => match self.lookup_local(&id.name) {
                 Some(l) => {
                     let ld = self.prog.tables.locals[l as usize].clone();
-                    if (ld.depth as usize) < self.cx.lambdas.len() {
+                    if (ld.depth as usize) < self.cx.lambdas.len() && !self.prog.tables.state_locals.contains(&l) {
                         self.err("E9001", e.span, format!("closures cannot modify captured variables yet (`{}`)", id.name));
                         return false;
                     }
@@ -2733,6 +2950,7 @@ impl Sema {
             None => eret.clone().unwrap_or_else(|| self.fresh()),
         };
         let saved_loops = std::mem::take(&mut self.cx.loops);
+        let saved_ui = std::mem::replace(&mut self.cx.ui, false);
         self.cx.lambdas.push(LambdaFrame { ret: rt.clone(), captures: Vec::new(), calls: Vec::new(), indirect: false, saved_loops });
         self.cx.scopes.push(Vec::new());
         for (p, t) in params.iter().zip(ptys.iter()) {
@@ -2768,6 +2986,7 @@ impl Sema {
         self.cx.scopes.pop();
         let fr = self.cx.lambdas.pop().unwrap();
         self.cx.loops = fr.saved_loops;
+        self.cx.ui = saved_ui;
         self.prog.tables.captures.insert(e.id, fr.captures);
         self.lambda_info.insert(e.id, LambdaInfo { calls: fr.calls, indirect: fr.indirect });
         Ty::Fn(ptys, Box::new(rt))
