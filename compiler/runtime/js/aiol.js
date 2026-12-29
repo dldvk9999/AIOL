@@ -816,9 +816,12 @@ const $rt = (() => {
     std_time_sleep_ms: (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms))),
     std_rand_int: (lo, hi) => { if (hi < lo) panic("rand.int: hi < lo"); return lo + Math.floor(Math.random() * (hi - lo + 1)); },
     std_rand_float: () => Math.random(),
+    // In a desktop window the shell keeps storage (`window.__aiolHost`, see runtime/shell).
     std_storage_load: async (t, key) => {
       let text = null;
-      if (IS_NODE) { try { text = await fsMod().promises.readFile(".aiol-storage/" + key + ".json", "utf8"); } catch (e) { text = null; } }
+      const host = typeof window !== "undefined" ? window.__aiolHost : undefined;
+      if (host) text = await host.call("storage.load", { key });
+      else if (IS_NODE) { try { text = await fsMod().promises.readFile(".aiol-storage/" + key + ".json", "utf8"); } catch (e) { text = null; } }
       else if (typeof localStorage !== "undefined") text = localStorage.getItem("aiol:" + key);
       if (text === null) return null;
       const r = decodeJson(t, text);
@@ -826,7 +829,9 @@ const $rt = (() => {
     },
     std_storage_save: async (t, key, v) => {
       const text = jsonStr(v, t);
-      if (IS_NODE) { await fsMod().promises.mkdir(".aiol-storage", { recursive: true }); await fsMod().promises.writeFile(".aiol-storage/" + key + ".json", text); }
+      const host = typeof window !== "undefined" ? window.__aiolHost : undefined;
+      if (host) { if (!(await host.call("storage.save", { key, text }))) panic("storage.save: cannot write " + quote(key)); }
+      else if (IS_NODE) { await fsMod().promises.mkdir(".aiol-storage", { recursive: true }); await fsMod().promises.writeFile(".aiol-storage/" + key + ".json", text); }
       else if (typeof localStorage !== "undefined") localStorage.setItem("aiol:" + key, text);
     },
     std_core_FakeNet_respond: (status, body) => ({ fake: true, status, body }),

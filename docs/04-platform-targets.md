@@ -148,12 +148,12 @@ camera = "프로필 사진을 촬영하기 위해 카메라를 사용합니다."
 
 ### 7.1 Windows
 - CLI: 콘솔 서브시스템 `.exe`. `zig cc`로 Linux에서도 크로스 컴파일.
-- GUI: WebView2 셸(C/C++, MIT 라이선스인 `webview` 라이브러리 계열 활용 검토). WebView2 런타임은 Windows 11에 기본 포함, Windows 10은 대부분 배포되어 있고 없으면 부트스트래퍼로 설치.
+- GUI(3d 완료): `view Main` 앱은 Win32 창 + WebView2. 셸은 C 파일 하나(`compiler/runtime/shell/webview2.c`)이고 웹 빌드를 exe 안에 바이트로 넣어서 `https://aiol.localhost/`로 메모리에서 서빙. WebView2 SDK 없이 빌드됨: 쓰는 COM 메서드는 슬롯 번호로 부르고(SDK 헤더와 대조함), 런타임은 SDK 로더처럼 EdgeUpdate 레지스트리에서 찾음(옆에 `WebView2Loader.dll`이 있으면 그걸 씀). 그래서 Linux에서 zig로 크로스 빌드 가능. WebView2 런타임은 Windows 11과 최신 Windows 10에 기본 포함이고, 없으면 다운로드 주소를 띄움. 저장소는 `%LOCALAPPDATA%\<app id>\storage\`.
 - 이후: 코드 서명(signtool), MSIX/설치 프로그램.
 
 ### 7.2 Linux
 - CLI: glibc 동적 링크 또는 **musl 정적 링크**(어느 배포판에서나 실행).
-- GUI: GTK + WebKitGTK 셸.
+- GUI(3d 완료): GTK3 + WebKitGTK 4.1 창(`compiler/runtime/shell/gtk.c`). 웹 빌드를 `aiol://app/` 스킴으로 메모리에서 서빙. Linux에서만 빌드(`sudo apt install libwebkit2gtk-4.1-dev pkg-config`). 저장소는 `~/.local/share/<app id>/storage/`. `AIOL_SHELL_SNAPSHOT=out.png`(+`AIOL_SHELL_EVAL`)로 화면 캡처 후 종료(테스트용), `AIOL_DEVTOOLS=1`로 개발자 도구.
 - 이후: AppImage, `.deb`, Flatpak.
 
 ### 7.3 Web

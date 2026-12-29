@@ -56,6 +56,13 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
     g.out
 }
 
+/// One HTML file with the program inside (desktop windows load it from memory).
+pub fn html_page_inline(title: &str, program: &str) -> String {
+    // `</script` inside the program would end the tag; `<\/` means the same in JavaScript.
+    let safe = program.replace("</script", "<\\/script");
+    html_page(title, "app.js").replace("<script src=\"app.js\"></script>", &format!("<script>\n{safe}\n</script>"))
+}
+
 /// An HTML page that runs a web build.
 pub fn html_page(title: &str, script: &str) -> String {
     format!(
@@ -562,4 +569,15 @@ impl<'a> Gen<'a> {
 
 fn join(ts: &[TdId]) -> String {
     ts.iter().map(|t| t.to_string()).collect::<Vec<_>>().join(",")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_inline_page_keeps_script_text_inside_its_tag() {
+        let page = super::html_page_inline("T", "const s = \"</script><b>\";");
+        assert!(page.contains("const s = \"<\\/script><b>\";"));
+        assert!(!page.contains("src=\"app.js\""));
+        assert_eq!(page.matches("</script>").count(), page.matches("<script").count());
+    }
 }

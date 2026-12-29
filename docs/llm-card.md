@@ -190,7 +190,7 @@ aiol spec ui                  # GUI apps: `view`, `state`, std.ui (read it befor
 ```
 
 <!-- ui:begin: `aiol spec ui` prints this, the agent card leaves it out -->
-## UI: views (`aiol build --target web`)
+## UI: views (`aiol build --target web|linux|windows`)
 ```aiol
 use std.ui.{Button, Column, Text, TextField}
 
@@ -247,6 +247,7 @@ pub view Main() uses net {
 ```
 Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
 `aiol run --target web` serves the app and rebuilds on save: the page reloads keeping each view's `state` (a state whose type changed starts over), and compile errors show on the page.
+`aiol build --target linux|windows` makes the same app a desktop window (the system web view; `std.storage` keeps files in the user's data folder). `[app] id` and `display_name` in aiol.toml name its data folder and title.
 <!-- ui:end -->
 
 <!-- planned:begin -->

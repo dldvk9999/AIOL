@@ -223,7 +223,7 @@ fn explicit_type_arguments_bind_the_generics() {
 const VIEW_APP: &str = "use std.ui.{Button, Column, Row, Text, TextField}\n\npub view Main() {\n  state items: List<Str> = []\n  state draft = \"\"\n\n  let count = items.len()\n\n  Column(gap: 8) {\n    Row {\n      TextField(bind draft, on_submit: || add())\n      Button(\"add\", on_click: || add())\n    }\n    for (i, item) in items.enumerate() key i {\n      Text(item)\n    }\n    if count == 0 {\n      Text(\"nothing yet\")\n    }\n  }\n\n  fn add() {\n    if draft.is_empty() { return }\n    items.push(draft)\n    draft = \"\"\n  }\n}\n";
 
 #[test]
-fn a_view_app_checks_and_builds_for_the_web_only() {
+fn a_view_app_checks_and_builds_for_the_web() {
     let ds = check(VIEW_APP);
     assert!(ds.is_empty(), "{:?}", ds.iter().map(|d| &d.message).collect::<Vec<_>>());
     let dir = std::env::temp_dir().join(format!("aiol-view-{}-{}", std::process::id(), rand_suffix()));
@@ -240,8 +240,9 @@ fn a_view_app_checks_and_builds_for_the_web_only() {
     assert!(js.contains("\"app.main.Main.items\")") && js.contains("\"app.main.Main.draft\")"), "state keys");
     let html = std::fs::read_to_string(out.join("index.html")).unwrap();
     assert!(html.contains("id=\"aiol-root\""));
-    let err = aiol_driver::build::build_native(&comp, "linux", &dir.join("native"), false).unwrap_err();
-    assert!(err.contains("--target web"), "{err}");
+    // Desktop windows are Linux and Windows for now (tests/window_apps.rs builds them).
+    let err = aiol_driver::build::build_native(&comp, "macos", &dir.join("native"), false).unwrap_err();
+    assert!(err.contains("`web`, `linux` and `windows`"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

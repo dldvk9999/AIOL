@@ -135,16 +135,7 @@ pub fn compile_c(source: &str, target: &str, c_path: &Path, exe: &Path, release:
         }
         _ => {}
     }
-    if let Some(dir) = exe.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-    }
-    let out = cmd.output().map_err(|e| format!("cannot run {}: {e}", cc.join(" ")))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let short: String = err.lines().take(30).collect::<Vec<_>>().join("\n");
-        return Err(format!("C compiler failed ({}):\n{short}", cc.join(" ")));
-    }
-    Ok(())
+    run_cc(cmd, &cc, exe)
 }
 
 /// The executable file name for a target.
@@ -160,7 +151,7 @@ pub fn exe_name(name: &str, target: &str) -> String {
 pub fn build_native(comp: &Compilation, target: &str, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
     let air = lower(comp);
     if air.main_view {
-        return Err(format!("this app starts at `view Main`, and views run on `--target web` for now (desktop shells for `{target}` come later): run `aiol build --target web`"));
+        return build_desktop(comp, &air, target, out_dir, release);
     }
     let src = c_source(&air, &aiol_codegen_c::Entry::Main);
     let exe = out_dir.join(exe_name(&comp.manifest.name, target));
@@ -196,4 +187,90 @@ pub fn test_command(comp: &Compilation, target: &str) -> Result<std::process::Co
         "native" => Ok(std::process::Command::new(build_native_tests(comp)?)),
         t => Err(format!("tests run on `native` or `web`, not `{t}`")),
     }
+}
+
+// ------------------------------------------------------------------ desktop windows
+
+const GTK_SHELL: &str = include_str!("../../../runtime/shell/gtk.c");
+
+/// Bytes as a C array body (an app's page can pass the 64 KiB a string literal may hold).
+fn c_bytes(b: &[u8]) -> String {
+    let mut out = String::with_capacity(b.len() * 5);
+    for (i, x) in b.iter().enumerate() {
+        out.push_str(&format!("{x},"));
+        if i % 32 == 31 {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// A shell's C source with the app's page, id and title filled in.
+fn shell_source(template: &str, comp: &Compilation, air: &Air) -> String {
+    let name = &comp.manifest.name;
+    let script = aiol_codegen_js::generate(air, &Entry::Main { prog_name: name.clone() });
+    let title = comp.manifest.display_name.clone().unwrap_or_else(|| name.clone());
+    let html = aiol_codegen_js::html_page_inline(&title, &script);
+    let app_id = comp.manifest.app_id.clone().unwrap_or_else(|| format!("dev.aiol.{name}"));
+    template
+        .replace("/*AIOL_HTML*/", &c_bytes(html.as_bytes()))
+        .replace("/*AIOL_APP_ID*/", &aiol_codegen_c::c_str(&app_id))
+        .replace("/*AIOL_TITLE*/", &aiol_codegen_c::c_str(&title))
+}
+
+/// An app whose entry is `view Main`, as a window: the web build in the system's web view.
+fn build_desktop(comp: &Compilation, air: &Air, target: &str, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
+    let exe = out_dir.join(exe_name(&comp.manifest.name, target));
+    let dir = comp.root.join(".aiol").join("build").join(target);
+    match target {
+        "linux" => {
+            if host_target() != "linux" {
+                return Err("a Linux window app is built on Linux (it links GTK and WebKitGTK); build `--target web` here, or build on Linux".into());
+            }
+            let pc = std::process::Command::new("pkg-config").args(["--cflags", "--libs", "gtk+-3.0", "webkit2gtk-4.1"]).output();
+            let flags = match pc {
+                Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
+                _ => return Err("a window app needs the WebKitGTK development files: `sudo apt install libwebkit2gtk-4.1-dev pkg-config` (Fedora: `sudo dnf install webkit2gtk4.1-devel`)".into()),
+            };
+            let src = shell_source(GTK_SHELL, comp, air);
+            let c_path = dir.join(format!("{}-window.c", comp.manifest.name));
+            write(&c_path, &src)?;
+            let cc = c_compiler("linux")?;
+            let mut cmd = std::process::Command::new(&cc[0]);
+            cmd.args(&cc[1..]).arg(if release { "-O2" } else { "-O1" }).args(["-std=gnu11", "-w", "-o"]).arg(&exe).arg(&c_path);
+            cmd.args(flags.split_whitespace());
+            run_cc(cmd, &cc, &exe)?;
+            Ok(exe)
+        }
+        "windows" => build_webview2(comp, air, &dir, &exe, release),
+        t => Err(format!("window apps are built for `web`, `linux` and `windows` for now, not `{t}`")),
+    }
+}
+
+fn run_cc(mut cmd: std::process::Command, cc: &[String], exe: &Path) -> Result<(), String> {
+    if let Some(dir) = exe.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    }
+    let out = cmd.output().map_err(|e| format!("cannot run {}: {e}", cc.join(" ")))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let short: String = err.lines().take(30).collect::<Vec<_>>().join("\n");
+        return Err(format!("C compiler failed ({}):\n{short}", cc.join(" ")));
+    }
+    Ok(())
+}
+
+const WEBVIEW2_SHELL: &str = include_str!("../../../runtime/shell/webview2.c");
+
+/// Windows: a Win32 window with WebView2 (no SDK needed; zig or MinGW cross-builds it).
+fn build_webview2(comp: &Compilation, air: &Air, dir: &Path, exe: &Path, release: bool) -> Result<PathBuf, String> {
+    let src = shell_source(WEBVIEW2_SHELL, comp, air);
+    let c_path = dir.join(format!("{}-window.c", comp.manifest.name));
+    write(&c_path, &src)?;
+    let cc = c_compiler("windows")?;
+    let mut cmd = std::process::Command::new(&cc[0]);
+    cmd.args(&cc[1..]).arg(if release { "-O2" } else { "-O1" }).args(["-std=gnu11", "-w", "-o"]).arg(exe).arg(&c_path);
+    cmd.args(["-Wl,--subsystem,windows", "-lole32", "-lshell32", "-lshlwapi", "-ladvapi32", "-luser32"]);
+    run_cc(cmd, &cc, exe)?;
+    Ok(exe.to_path_buf())
 }

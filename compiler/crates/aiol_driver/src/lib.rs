@@ -27,6 +27,10 @@ pub struct Manifest {
     pub capabilities: Option<Vec<String>>,
     pub targets: Vec<String>,
     pub path: PathBuf,
+    /// `[app] id` (reverse domain, `dev.aiol.examples.todo`): names the app's data folder.
+    pub app_id: Option<String>,
+    /// `[app] display_name`: the window title.
+    pub display_name: Option<String>,
 }
 
 impl Manifest {
@@ -40,7 +44,9 @@ impl Manifest {
         let strs = |x: Option<&toml::Value>| -> Option<Vec<String>> { x.and_then(|a| a.as_array()).map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()) };
         let capabilities = strs(v.get("capabilities").and_then(|c| c.get("allow")));
         let targets = strs(v.get("targets").and_then(|c| c.get("build"))).unwrap_or_default();
-        Ok(Manifest { name, version, capabilities, targets, path })
+        let app = v.get("app");
+        let app_str = |k: &str| app.and_then(|a| a.get(k)).and_then(|x| x.as_str()).map(String::from);
+        Ok(Manifest { name, version, capabilities, targets, path, app_id: app_str("id"), display_name: app_str("display_name") })
     }
 }
 
