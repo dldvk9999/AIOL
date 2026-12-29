@@ -1,0 +1,67 @@
+{
+ "name": "catalog3-ts",
+ "lang": "ts",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 0,
+   "secs": 255.3,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 36,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 72455
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 1,
+   "secs": 232.9,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 80718
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 2,
+   "secs": 295.4,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 88912
+   },
+   "failures": []
+  }
+ ]
+}

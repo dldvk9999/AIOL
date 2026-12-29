@@ -457,6 +457,35 @@ every match. TASK.md now says so; the cases did not change.
   error with no hint for `Binding` without its `use`, and a crash when one click changed a list
   and the route.
 
+### UI tasks again, with round 13's fixes
+
+The same two tasks, same session, compiler `54d8e57` (the Router's first route answers only to
+`#/`, `not_found` may be a real route, `public/`, `on_change`), 3 AIOL and 3 TypeScript runs
+each, TypeScript run again beside it ([results/ui3-2026-12-29](results/ui3-2026-12-29)).
+
+| task | language | hidden cases | first attempt | tokens (mean) | tokens (range) | lines | toolchain calls |
+|---|---|---|---|---|---|---|---|
+| `contacts` | AIOL | 100% | 94% | 101.4k | 100k–104k | 249 | 51.0 |
+| `contacts` | TypeScript | 100% | 100% | 68.8k | 64k–72k | 240 | 33.3 |
+| `catalog` | AIOL | 100% | 100% | 92.9k | 85k–102k | 235 | 49.7 |
+| `catalog` | TypeScript | 100% | 100% | 80.7k | 72k–89k | 264 | 24.7 |
+
+- Every run passed every case. The `catalog` failures of round 2 are gone in both languages
+  (the count line of TASK.md), and no AIOL run worked around the Router any more.
+- The gap on `catalog` went from 28% to 15%. On `contacts` it stayed at 47%: AIOL made fewer
+  calls (51 against 61) but used the same tokens.
+- What is left on `contacts` is reading and checking, not working around: every AIOL run
+  printed `aiol spec ui` although AGENTS.md already held it, four printed `spec std ui` (also
+  in AGENTS.md), five ran `aiol query Router` for how routes become addresses, and every run
+  wrote unit tests and ran `aiol check` and `aiol test` three or four times. TypeScript runs
+  built and used `aiol ui tree`, nothing else. AGENTS.md and the UI guide now say both things
+  (DOGFOOD round 14).
+- One AIOL first attempt failed 8 cases: a keyed `for` around the edit form (to start the form
+  again for each contact) drew a blank page, a runtime bug, now fixed (row 94). The run found it
+  with `aiol ui tree` and dropped the loop.
+- Clearing a one-time message when the route changes has no direct way in AIOL: two `contacts`
+  runs used `task(route)` with a flag, one wrapped the route in its own `Binding`. Open.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

@@ -1,0 +1,67 @@
+{
+ "name": "contacts3-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "contacts",
+   "run": 0,
+   "secs": 296.5,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 56,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 100646
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "contacts",
+   "run": 1,
+   "secs": 296.2,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 41,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 99751
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "contacts",
+   "run": 2,
+   "secs": 307.6,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 37,
+   "first_builds": true,
+   "tool_calls": 56,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 103750
+   },
+   "failures": []
+  }
+ ]
+}

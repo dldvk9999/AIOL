@@ -145,10 +145,14 @@ pub enum Page {
 }
 
 view Show(name: Str, done: fn()) {
+  state first = name
   Column {
     Text(name)
-    Button("Done", on_click: || done())
+    Text("first ${first}")
+    Button("Done", on_click: || close())
   }
+
+  fn close() { done() }
 }
 
 pub view Main() {
@@ -160,7 +164,9 @@ pub view Main() {
       Home => Button("Open", on_click: || page = .Item(id: 1))
       Item(id) => match names.get(id) {
         none => Text("gone")
-        Some(n) => Show(name: n, done: || finish())
+        // `Show` may wait (it calls a closure) and reads `name` before drawing, so it draws
+        // after its list item is already on the page.
+        Some(n) => for k in [id] key k { Show(name: n, done: || finish()) }
       }
       Missing => Text("Not found")
     }
@@ -201,7 +207,7 @@ fn routes_unknown_addresses_and_public_files() {
     // `not_found` may be a real route: after navigating, the address follows the route again.
     std::fs::write(dir.join("src/main.aiol"), ROUTES.replace("not_found: .Missing", "not_found: .Home").replace("Text(name)", "Text(\"${name}  two\")")).unwrap();
     let (out, text) = aiol(&dir, &["ui", "tree", "--route", "#/nope", "--do", r#"click "Open""#]);
-    assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"b  two\""), "{text}");
+    assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"b  two\"") && text.contains("Text \"first b\""), "{text}");
     let (out, text) = aiol(&dir, &["ui", "tree", "--route", "#/nope", "--do", r#"click "Open"; click "Done"; back"#]);
     assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"y  two\""), "{text}");
     let _ = std::fs::remove_dir_all(&dir);

@@ -254,6 +254,23 @@ Writing the `contacts` and `catalog` references, before any run:
 
 Open: a window app does not carry `public/` yet.
 
+## Round 14: the same UI tasks again
+
+3 AIOL and 3 TypeScript runs of `contacts` and `catalog` with round 13's fixes
+(`results/ui3-2026-12-29`, see the README). Every run passed every case.
+
+| # | friction | fix |
+|---|---|---|
+| 94 | A keyed `for` around a view that reads a parameter before drawing (`state name = start_name`) and may wait drew nothing: the edit page was blank (1 `contacts` run, its first attempt failed 8 cases; it dropped the loop) | the view drew into the list item's fragment after the item had moved onto the page. A late draw now goes next to its marker wherever it is; a marker off the page still means that part went away. UI tree test |
+| 95 | `Item(id) => for k in [id] key k { ... }`: "expected an expression, found `for`" (found while reproducing 94) | a match arm may start with `for`, `while` or `loop`, as it may with `return`; `aiol fmt` adds the braces |
+| 96 | A UI package's AGENTS.md said `aiol spec ui` "read it before writing a view" above the same text (every AIOL run printed it again, four also `spec std ui`, which it includes) | AGENTS.md says the UI section is all of `aiol spec ui` and `spec std ui` |
+| 97 | How a route becomes an address was only in `aiol query Router` (5 of 6 runs queried it, 4 also searched std for "route address") | the UI guide gives the rule (`EditItem(id: 2)` is `#/edit-item/2`) and says a page's `state` starts again when its route changes |
+| 98 | "two items in a `for` have the same key" gave no way out (1 `catalog` run keyed rows by id and its own test data repeated an id) | the message shows the position as a key: `for (i, x) in xs.enumerate() key i` |
+
+Open: no direct way to run code when the route changes (2 `contacts` runs cleared "Deleted
+<name>" with `task(route)` and a flag, 1 wrapped the route in its own `Binding`). `aiol ui tree`
+runs time ahead, so "Loading…" and `Retry` after a failure cannot be seen (both languages noted it).
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

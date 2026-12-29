@@ -925,10 +925,14 @@ const $rt = (() => {
     }
     return o;
   }
+  // A view that waited may draw after its markers moved (a new list item leaves its fragment
+  // for the page), so it draws next to its marker wherever that is now; a marker taken off
+  // the page means that part went away.
   function insert(h, node) {
     if (h.owner && h.owner.dead) return;
-    if (h.before && h.before.parentNode !== h.el) return;
-    h.el.insertBefore(node, h.before);
+    if (!h.before) { h.el.insertBefore(node, null); return; }
+    const p = h.before.parentNode;
+    if (p) p.insertBefore(node, h.before);
   }
   function marker() { return document.createComment(""); }
   function removeRange(a, b) { const p = a.parentNode; let n = a; for (;;) { const next = n.nextSibling; p.removeChild(n); if (n === b) break; n = next; } }
@@ -1016,7 +1020,7 @@ const $rt = (() => {
         const order = [];
         for (const x of xs) {
           const k = keyOf(untrack(() => key(x)));
-          if (next.has(k)) throw new AiolPanic("two items in a `for` have the same key: " + k.slice(k.indexOf(":") + 1));
+          if (next.has(k)) throw new AiolPanic("two items in a `for` have the same key: " + k.slice(k.indexOf(":") + 1) + " (each item needs its own key; the position is one: `for (i, x) in xs.enumerate() key i`)");
           let it = items.get(k);
           if (it && !eq(it.x, x)) { removeRange(it.a, it.b); dispose(it.owner); it = null; }
           if (!it) {

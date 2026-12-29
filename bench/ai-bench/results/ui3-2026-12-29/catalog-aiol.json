@@ -1,0 +1,67 @@
+{
+ "name": "catalog3-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "catalog",
+   "run": 0,
+   "secs": 367.8,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 55,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 102236
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "catalog",
+   "run": 1,
+   "secs": 290.2,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 46,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 84968
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "catalog",
+   "run": 2,
+   "secs": 313.0,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 48,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 91640
+   },
+   "failures": []
+  }
+ ]
+}

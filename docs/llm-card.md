@@ -249,6 +249,7 @@ pub view Main() uses net {
   }
 }
 ```
+The address is the variant's name in kebab-case, then its fields: `EditItem(id: 2)` is `#/edit-item/2`, and the first variant without fields is `#/`. A page's `state` starts again each time its route changes, so a form can start from its parameters (`state name = start_name`).
 A `Binding<T>` parameter is passed on as it is, without `bind`: `TextField(query, placeholder: "Search")`.
 Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
 Files in `public/` are served next to the page (`public/logo.png` is `Image("logo.png", ...)`); a relative `url"data.json"` is fetched from there.

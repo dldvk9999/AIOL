@@ -2074,8 +2074,9 @@ impl<'c> Parser<'c> {
                 let b = self.parse_block()?;
                 let bs = b.span;
                 self.mk(ExprKind::Block(b), bs)
-            } else if matches!(self.peek(), Tok::Kw(Kw::Return) | Tok::Kw(Kw::Break) | Tok::Kw(Kw::Continue)) {
-                // `_ => return Err(e)` (as in Rust) is the block `{ return Err(e) }`.
+            } else if matches!(self.peek(), Tok::Kw(Kw::Return | Kw::Break | Kw::Continue | Kw::For | Kw::While | Kw::Loop)) {
+                // `_ => return Err(e)` (as in Rust) is the block `{ return Err(e) }`; so is
+                // `Item(id) => for k in [id] key k { ... }`.
                 let st = self.parse_stmt()?;
                 let ss = st.span;
                 self.mk(ExprKind::Block(Block { stmts: vec![st], span: ss }), ss)

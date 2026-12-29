@@ -684,7 +684,12 @@ fn cmd_new(a: &Args) {
         llm_card()
     );
     if template == "ui" {
-        agents.push_str(&format!("\n# UI (`aiol spec ui` prints it again)\n\n{}", ui_guide()));
+        // The UI guide follows, so the card's pointers to it would only print it twice.
+        agents = agents.replace("(read it before writing a view)", "(it is the UI section at the end of this file)");
+        agents.push_str(&format!(
+            "\n# UI\n\nThis section is all of `aiol spec ui` (std.ui included, as `aiol spec std ui` lists it): no need to print them again.\n\n{}",
+            ui_guide()
+        ));
     }
     let w = |p: PathBuf, s: &str| {
         if let Some(d) = p.parent() {

@@ -1,0 +1,67 @@
+{
+ "name": "contacts3-ts",
+ "lang": "ts",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "contacts",
+   "run": 0,
+   "secs": 211.4,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 37,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 71902
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "contacts",
+   "run": 1,
+   "secs": 160.7,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 31,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 64029
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "contacts",
+   "run": 2,
+   "secs": 216.3,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 32,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 70546
+   },
+   "failures": []
+  }
+ ]
+}
