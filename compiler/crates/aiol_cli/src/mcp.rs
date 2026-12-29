@@ -32,6 +32,7 @@ fn tools() -> Value {
         t("aiol_edit", "Replace one declaration (function, method, type, enum, const) with new source, formatted, then re-check the package. The new source must declare the same name; omit the doc comment to keep the old one.", json!({ "symbol": sym, "source": { "type": "string", "description": "The complete new declaration" } }), &["symbol", "source"]),
         t("aiol_test", "Run the package's tests. Shows failures with the values of each sub-expression of the failed `expect`.", json!({ "target": { "type": "string", "enum": ["native", "web"], "description": "default native" }, "filter": { "type": "string" } }), &[]),
         t("aiol_build", "Build for a target (linux, windows, macos, web).", json!({ "target": { "type": "string" }, "release": { "type": "boolean" } }), &["target"]),
+        t("aiol_ui_tree", "What a `view Main` app shows, as text: each widget with its text, state and box (@x,y wxh), then layout warnings (overflow, overlap, contrast, small tap targets, wrapped labels) and errors. Optional steps act first, one per entry: `click \"Add\"`, `type TextField \"milk\"`, `submit`, `click Checkbox#2`, `wait 500`, `back`. Needs Chrome, Edge or Chromium on the machine.", json!({ "steps": { "type": "array", "items": { "type": "string" } }, "size": { "type": "string", "description": "WIDTHxHEIGHT, default 480x720" }, "dark": { "type": "boolean" }, "route": { "type": "string", "description": "Router address, e.g. #/detail/3" } }), &[]),
         t("aiol_std_search", "Search the standard library by what you need, in words (e.g. \"read a file\", \"sort by key\", \"http get json\").", json!({ "query": { "type": "string" }, "limit": { "type": "integer" } }), &["query"]),
         t("aiol_explain", "Explain a diagnostic code with a wrong/right example.", json!({ "code": { "type": "string" } }), &["code"]),
         t("aiol_spec", "The AIOL language card: syntax, rules and the standard library, written for AI agents.", json!({}), &[]),
@@ -67,7 +68,7 @@ fn call(default_root: &Option<PathBuf>, name: &str, args: &Value) -> Out {
             "aiol_callers" => ops::callers_of(&comp, &idx(), &need("symbol")?),
             "aiol_context" => ops::context(&comp, &idx(), &need("symbol")?, args.get("budget").and_then(|v| v.as_u64()).unwrap_or(4000) as usize),
             "aiol_edit" => ops::edit_symbol(&comp, &idx(), &need("symbol")?, &need("source")?),
-            "aiol_test" | "aiol_build" if comp.has_errors() => {
+            "aiol_test" | "aiol_build" | "aiol_ui_tree" if comp.has_errors() => {
                 let mut o = ops::check(&comp);
                 o.is_error = true;
                 o.text = format!("the package has errors; fix them first\n{}", o.text);
@@ -75,11 +76,30 @@ fn call(default_root: &Option<PathBuf>, name: &str, args: &Value) -> Out {
             }
             "aiol_test" => ops::run_tests(&comp, arg_str(args, "target").unwrap_or("native"), arg_str(args, "filter")),
             "aiol_build" => ops::build(&comp, &need("target")?, args.get("release").and_then(|v| v.as_bool()).unwrap_or(false)),
+            "aiol_ui_tree" => ui_tree(&comp, args)?,
             "aiol_std_search" => ops::std_search_out(&idx(), &need("query")?, args.get("limit").and_then(|v| v.as_u64()).map_or(ops::STD_SEARCH_LIMIT, |v| v as usize)),
             other => Out::err(format!("unknown tool `{other}`")),
         })
     })();
     r.unwrap_or_else(|e| e)
+}
+
+fn ui_tree(comp: &aiol_driver::Compilation, args: &Value) -> Result<Out, Out> {
+    let mut o = crate::ui::TreeOpts::default();
+    let mut flags: Vec<String> = Vec::new();
+    if let Some(sz) = arg_str(args, "size") {
+        flags.extend(["--size".to_string(), sz.to_string()]);
+    }
+    if let Ok((parsed, _)) = crate::ui::TreeOpts::parse(&flags) {
+        o = parsed;
+    } else if let Err(e) = crate::ui::TreeOpts::parse(&flags) {
+        return Err(Out::err(e));
+    }
+    o.dark = args.get("dark").and_then(|v| v.as_bool()).unwrap_or(false);
+    o.route = arg_str(args, "route").map(String::from);
+    o.steps = args.get("steps").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|s| s.as_str()).flat_map(crate::ui::split_steps).collect()).unwrap_or_default();
+    let v = crate::ui::render(comp, &o).map_err(Out::err)?;
+    Ok(Out { text: crate::ui::format(&v, true), is_error: crate::ui::broken(&v).is_some(), json: v })
 }
 
 fn reply(out: &mut impl Write, id: &Value, result: Result<Value, (i64, String)>) {

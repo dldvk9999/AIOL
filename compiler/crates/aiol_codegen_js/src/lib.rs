@@ -104,12 +104,12 @@ pub fn html_page(title: &str, script: &str) -> String {
   @media (prefers-reduced-motion: reduce) {{ .aiol-spinner {{ animation-duration: 2.4s; }} }}
   .aiol-text[data-style="title"] {{ font-size: 24px; font-weight: 650; }}
   .aiol-text[data-style="caption"] {{ font-size: 13px; color: #6e6e73; }}
-  .aiol-strike {{ text-decoration: line-through; color: #8e8e93; }}
+  .aiol-strike {{ text-decoration: line-through; color: var(--aiol-muted); }}
   .aiol-button, .aiol-seg-item {{ font: inherit; font-size: 15px; padding: 6px 14px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; cursor: pointer; }}
   .aiol-button:hover, .aiol-seg-item:hover {{ background: #f2f2f7; }}
   .aiol-button:focus-visible, .aiol-seg-item:focus-visible, .aiol-field:focus-visible {{ outline: 2px solid #0a84ff; outline-offset: 1px; }}
   .aiol-field {{ font: inherit; font-size: 15px; padding: 6px 10px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; min-width: 0; }}
-  .aiol-check {{ display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }}
+  .aiol-check {{ display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 24px; min-height: 24px; cursor: pointer; }}
   .aiol-check input {{ width: 18px; height: 18px; margin: 0; }}
   .aiol-seg {{ display: inline-flex; align-self: flex-start; }}
   .aiol-seg-item {{ border-radius: 0; margin-left: -1px; }}

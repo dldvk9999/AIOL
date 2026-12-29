@@ -245,6 +245,12 @@ impl<'a> Gen<'a> {
         self.block(f, &f.body, 1, &mut body);
         let _ = writeln!(out, "/* {} */", f.display.replace("*/", "* /"));
         let _ = writeln!(out, "static AV {}({}) {{", f.name, params_decl(f));
+        // Drawing code (a view and the closures it makes) runs in a web view, never in a
+        // native program: a native test build keeps the rest of the package and a stub here.
+        if body.contains("rt_ui_") || body.contains("rt_std_ui_") {
+            let _ = writeln!(out, "  aiol_panic(\"views run in a web view (--target web, or a window app)\");\n  return AV_UNIT;\n}}\n");
+            return;
+        }
         for p in &f.params {
             let _ = writeln!(out, "  aiol_rt({});", var_name(f, *p));
         }

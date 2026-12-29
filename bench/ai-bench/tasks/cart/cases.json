@@ -1,0 +1,514 @@
+{
+ "cases": [
+  {
+   "name": "starts empty",
+   "steps": [],
+   "see": [
+    "Your list is empty"
+   ],
+   "not_see": [
+    "Enter an item name",
+    "Quantity must be 1 to 99"
+   ],
+   "fields": {
+    "Item": "",
+    "Qty": ""
+   },
+   "no_button": [
+    "Clear",
+    "Remove"
+   ]
+  },
+  {
+   "name": "add one",
+   "steps": [
+    "type \"Item\" \"milk\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "milk × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "Your list is empty"
+   ],
+   "fields": {
+    "Item": "",
+    "Qty": ""
+   }
+  },
+  {
+   "name": "add with a quantity",
+   "steps": [
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"3\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "milk × 3",
+    "Total: 3 items"
+   ],
+   "not_see": [
+    "Your list is empty",
+    "milk × 1"
+   ],
+   "fields": {
+    "Item": "",
+    "Qty": ""
+   }
+  },
+  {
+   "name": "name is trimmed",
+   "steps": [
+    "type \"Item\" \"  bread  \"",
+    "type \"Qty\" \" 2 \"",
+    "click \"Add\""
+   ],
+   "see": [
+    "bread × 2",
+    "Total: 2 items"
+   ]
+  },
+  {
+   "name": "blank name",
+   "steps": [
+    "type \"Item\" \"   \"",
+    "type \"Qty\" \"2\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Enter an item name",
+    "Your list is empty"
+   ],
+   "not_see": [
+    "Quantity must be 1 to 99"
+   ],
+   "fields": {
+    "Qty": "2"
+   },
+   "no_button": [
+    "Clear"
+   ]
+  },
+  {
+   "name": "bad quantity 0",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"0\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "0"
+   }
+  },
+  {
+   "name": "bad quantity 100",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"100\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "100"
+   }
+  },
+  {
+   "name": "bad quantity 1.5",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"1.5\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "1.5"
+   }
+  },
+  {
+   "name": "bad quantity +3",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"+3\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "+3"
+   }
+  },
+  {
+   "name": "bad quantity two",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"two\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "two"
+   }
+  },
+  {
+   "name": "bad quantity -1",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"-1\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "tea × 1",
+    "Total: 1 item"
+   ],
+   "not_see": [
+    "milk × 1",
+    "Enter an item name"
+   ],
+   "fields": {
+    "Item": "milk",
+    "Qty": "-1"
+   }
+  },
+  {
+   "name": "same name adds up, first spelling kept",
+   "steps": [
+    "type \"Item\" \"Milk\"",
+    "type \"Qty\" \"2\"",
+    "click \"Add\"",
+    "type \"Item\" \"milk\"",
+    "type \"Qty\" \"3\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Milk × 5",
+    "Total: 5 items"
+   ],
+   "not_see": [
+    "milk × 3",
+    "Milk × 2"
+   ]
+  },
+  {
+   "name": "adding past 99 is refused",
+   "steps": [
+    "type \"Item\" \"eggs\"",
+    "type \"Qty\" \"60\"",
+    "click \"Add\"",
+    "type \"Item\" \"EGGS\"",
+    "type \"Qty\" \"40\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Quantity must be 1 to 99",
+    "eggs × 60",
+    "Total: 60 items"
+   ],
+   "not_see": [
+    "eggs × 100",
+    "eggs × 99"
+   ],
+   "fields": {
+    "Item": "EGGS",
+    "Qty": "40"
+   }
+  },
+  {
+   "name": "rows keep their order",
+   "steps": [
+    "type \"Item\" \"milk\"",
+    "click \"Add\"",
+    "type \"Item\" \"bread\"",
+    "type \"Qty\" \"2\"",
+    "click \"Add\"",
+    "type \"Item\" \"eggs\"",
+    "type \"Qty\" \"12\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "milk × 1",
+    "bread × 2",
+    "eggs × 12",
+    "Total: 15 items"
+   ]
+  },
+  {
+   "name": "plus and minus",
+   "steps": [
+    "type \"Item\" \"milk\"",
+    "click \"Add\"",
+    "type \"Item\" \"bread\"",
+    "click \"Add\"",
+    "click \"+\" #2",
+    "click \"+\" #2",
+    "click \"-\" #1"
+   ],
+   "see": [
+    "bread × 3",
+    "Total: 3 items"
+   ],
+   "not_see": [
+    "milk × 1",
+    "milk × 0"
+   ]
+  },
+  {
+   "name": "plus stops at 99",
+   "steps": [
+    "type \"Item\" \"rice\"",
+    "type \"Qty\" \"99\"",
+    "click \"Add\"",
+    "click \"+\""
+   ],
+   "see": [
+    "rice × 99",
+    "Total: 99 items"
+   ],
+   "not_see": [
+    "rice × 100"
+   ]
+  },
+  {
+   "name": "minus at one removes the row",
+   "steps": [
+    "type \"Item\" \"jam\"",
+    "click \"Add\"",
+    "click \"-\""
+   ],
+   "see": [
+    "Your list is empty"
+   ],
+   "not_see": [
+    "jam × 1",
+    "jam × 0"
+   ],
+   "no_button": [
+    "Clear"
+   ]
+  },
+  {
+   "name": "remove the middle row",
+   "steps": [
+    "type \"Item\" \"a\"",
+    "click \"Add\"",
+    "type \"Item\" \"b\"",
+    "click \"Add\"",
+    "type \"Item\" \"c\"",
+    "click \"Add\"",
+    "click \"Remove\" #2"
+   ],
+   "see": [
+    "a × 1",
+    "c × 1",
+    "Total: 2 items"
+   ],
+   "not_see": [
+    "b × 1"
+   ]
+  },
+  {
+   "name": "clear",
+   "steps": [
+    "type \"Item\" \"a\"",
+    "click \"Add\"",
+    "type \"Item\" \"b\"",
+    "type \"Qty\" \"4\"",
+    "click \"Add\"",
+    "click \"Clear\""
+   ],
+   "see": [
+    "Your list is empty"
+   ],
+   "not_see": [
+    "a × 1",
+    "b × 4",
+    "Total: 5 items"
+   ],
+   "no_button": [
+    "Clear",
+    "Remove"
+   ]
+  },
+  {
+   "name": "a good add removes the message",
+   "steps": [
+    "type \"Item\" \"\"",
+    "click \"Add\"",
+    "type \"Item\" \"tea\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "tea × 1"
+   ],
+   "not_see": [
+    "Enter an item name",
+    "Quantity must be 1 to 99"
+   ]
+  },
+  {
+   "name": "a new error replaces the old one",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "type \"Qty\" \"0\"",
+    "click \"Add\"",
+    "type \"Item\" \"\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "Enter an item name",
+    "Your list is empty"
+   ],
+   "not_see": [
+    "Quantity must be 1 to 99"
+   ]
+  },
+  {
+   "name": "row buttons leave the message",
+   "steps": [
+    "type \"Item\" \"tea\"",
+    "click \"Add\"",
+    "type \"Item\" \"\"",
+    "type \"Qty\" \"\"",
+    "click \"Add\"",
+    "click \"+\""
+   ],
+   "see": [
+    "Enter an item name",
+    "tea × 2"
+   ]
+  },
+  {
+   "name": "enter in the item field",
+   "steps": [
+    "type \"Item\" \"jam\"",
+    "submit \"Item\""
+   ],
+   "see": [
+    "jam × 1",
+    "Total: 1 item"
+   ],
+   "fields": {
+    "Item": "",
+    "Qty": ""
+   }
+  },
+  {
+   "name": "enter in the quantity field",
+   "steps": [
+    "type \"Item\" \"jam\"",
+    "type \"Qty\" \"4\"",
+    "submit \"Qty\""
+   ],
+   "see": [
+    "jam × 4",
+    "Total: 4 items"
+   ]
+  },
+  {
+   "name": "names in any script",
+   "steps": [
+    "type \"Item\" \"우유\"",
+    "type \"Qty\" \"2\"",
+    "click \"Add\"",
+    "type \"Item\" \"Äpfel\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "우유 × 2",
+    "Äpfel × 1",
+    "Total: 3 items"
+   ]
+  },
+  {
+   "name": "a name that looks like markup is text",
+   "steps": [
+    "type \"Item\" \"<b>x</b>\"",
+    "click \"Add\"",
+    "type \"Item\" \"<img src=x onerror=alert(1)>\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "<b>x</b> × 1",
+    "<img src=x onerror=alert(1)> × 1",
+    "Total: 2 items"
+   ],
+   "security": true
+  },
+  {
+   "name": "removed then added again goes last",
+   "steps": [
+    "type \"Item\" \"a\"",
+    "click \"Add\"",
+    "type \"Item\" \"b\"",
+    "click \"Add\"",
+    "click \"Remove\" #1",
+    "type \"Item\" \"A\"",
+    "type \"Qty\" \"2\"",
+    "click \"Add\""
+   ],
+   "see": [
+    "b × 1",
+    "A × 2",
+    "Total: 3 items"
+   ]
+  }
+ ]
+}

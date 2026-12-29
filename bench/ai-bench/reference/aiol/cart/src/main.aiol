@@ -1,0 +1,104 @@
+use std.ui.{Button, Column, Row, Text, TextField}
+
+pub type Item = {
+  id: Int
+  name: Str
+  qty: Int
+}
+
+/// `Qty` as typed: empty is 1, else digits only, 1 to 99.
+pub fn parse_qty(text: Str) -> Int? {
+  let t = text.trim()
+  if t.is_empty() { return 1 }
+  if not t.is_ascii_digit() or t.char_count() > 2 { return none }
+  let n = Int.parse(t).unwrap_or(0)
+  if n < 1 or n > 99 { none } else { n }
+}
+
+pub view Main() {
+  state items: List<Item> = []
+  state name = ""
+  state qty = ""
+  state message = ""
+  state next = 1
+
+  let total = items.map(|it| it.qty).sum()
+
+  Column(gap: 12, padding: 16) {
+    Row(gap: 8) {
+      TextField(bind name, placeholder: "Item", on_submit: || add())
+      TextField(bind qty, placeholder: "Qty", on_submit: || add())
+      Button("Add", on_click: || add(), style: .Primary)
+    }
+    if not message.is_empty() {
+      Text(message, color: .Danger)
+    }
+    if items.is_empty() {
+      Text("Your list is empty", color: .Muted)
+    } else {
+      for it in items key it.id {
+        Row(gap: 8) {
+          Text("${it.name} × ${it.qty}")
+          Button("+", on_click: || change(it.id, 1))
+          Button("-", on_click: || change(it.id, -1))
+          Button("Remove", on_click: || remove(it.id), style: .Plain)
+        }
+      }
+      Text(if total == 1 { "Total: 1 item" } else { "Total: ${total} items" })
+      Button("Clear", on_click: || items = [])
+    }
+  }
+
+  fn add() {
+    let n = name.trim()
+    if n.is_empty() {
+      message = "Enter an item name"
+      return
+    }
+    let Some(q) = parse_qty(qty) else {
+      message = "Quantity must be 1 to 99"
+      return
+    }
+    let lower = n.to_lower()
+    if let Some(old) = items.find(|it| it.name.to_lower() == lower) {
+      if old.qty + q > 99 {
+        message = "Quantity must be 1 to 99"
+        return
+      }
+      items = items.map(|it| if it.id == old.id { Item { ...it, qty: it.qty + q } } else { it })
+    } else {
+      items.push(Item { id: next, name: n, qty: q })
+      next += 1
+    }
+    name = ""
+    qty = ""
+    message = ""
+  }
+
+  fn change(id: Int, by: Int) {
+    var out: List<Item> = []
+    for it in items {
+      if it.id != id {
+        out.push(it)
+      } else if it.qty + by >= 1 {
+        out.push(Item { ...it, qty: (it.qty + by).min(99) })
+      }
+    }
+    items = out
+  }
+
+  fn remove(id: Int) {
+    items = items.filter(|it| it.id != id)
+  }
+}
+
+test "a quantity is digits from 1 to 99" {
+  expect parse_qty("") == 1
+  expect parse_qty(" 7 ") == 7
+  expect parse_qty("99") == 99
+  expect parse_qty("0") == none
+  expect parse_qty("100") == none
+  expect parse_qty("+3") == none
+  expect parse_qty("1.5") == none
+  expect parse_qty("two") == none
+}

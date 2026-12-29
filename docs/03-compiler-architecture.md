@@ -239,7 +239,8 @@ error[E3001]: function `fetch` uses effect `net` but does not declare it
 | `aiol context <symbol> [--budget N]` | **수정에 필요한 최소 컨텍스트 묶음** (아래 7.3) |
 | `aiol edit <symbol> --replace-with <file>` | **심볼 단위 편집** (아래 7.4) |
 | `aiol std search "<질문>"` | 표준 라이브러리 검색 (API 환각 방지) |
-| `aiol ui tree <view>` | 레이아웃 결과를 텍스트 트리로 덤프 (위치·크기·겹침·넘침 경고) |
+| `aiol ui tree [--size WxH] [--do STEPS] [--page DIR]` | `view Main` 앱(또는 아무 웹 페이지)을 헤드리스 Chrome/Edge에서 띄워 위젯 트리·상태·좌표와 경고(넘침·겹침·대비·작은 터치 영역·줄바꿈된 버튼·깨진 이미지·가로 스크롤)를 텍스트로. `--do`로 클릭·입력 단계 실행. MCP `aiol_ui_tree` (3e 완료) |
+| `aiol ui test [--bless]` | `tests/ui/*.ui` 화면 스냅샷 테스트 (`aiol test`에도 포함) |
 | `aiol audit` | 효과 상한선, `unsafe_*`, `ffi`, 의존성 권한 요약 |
 | `aiol spec --llm` | LLM 요약 카드 출력 (현재 에디션 기준) |
 | `aiol doctor [--target T]` | 타깃별 툴체인(NDK, Xcode, WebView2 SDK 등) 점검 |

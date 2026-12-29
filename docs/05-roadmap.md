@@ -157,7 +157,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | 3b | `task`(의존 값 바뀌면 재실행, 밀려난 실행의 쓰기 버림), `Router(bind route)`(enum 라우트 ↔ `#/detail/5`, 뒤로가기·새로고침), 테마 색(`Color`, `ButtonStyle`, 다크 모드), `Scroll`·`Image`(alt 필수)·`Spinner`·`Divider`, 전역 상태(Q3: view에 두고 `bind`로 내려주기) | 완료 (12-26) |
 | 3c | 개발 서버 + 핫 리로드: `aiol run --target web`이 src/를 감시해서 다시 빌드하고, 페이지는 view별 state를 타입 있는 JSON으로 저장했다가 새로고침 후 같은 state에 돌려줌(타입이 바뀐 state만 처음부터). 컴파일 에러는 페이지 위에 띄우고 마지막으로 성공한 빌드 유지 | 완료 (12-26) |
 | 3d | 데스크톱 셸: `view Main` 앱을 `aiol build --target linux\|windows`로 빌드하면 웹 빌드를 exe 안에 넣은 작은 C 셸이 나옴. Linux는 GTK3 + WebKitGTK(`aiol://app/`), Windows는 Win32 + WebView2(`https://aiol.localhost/`, SDK 없이 빌드해서 zig로 크로스 빌드). 셸이 `std.storage`를 사용자 데이터 폴더의 파일로 받음(capability 브리지 `window.__aiolHost`). 외부 링크는 브라우저로 | 완료 (12-29, Linux는 Xvfb에서 추가·체크·저장·다시 열기·라우팅 확인. Windows는 빌드와 COM 슬롯 번호 대조까지, 실제 실행은 Windows PC에서) |
-| 3e | `aiol ui tree`, UI 스냅샷 테스트, AI-bench UI 과제 | |
+| 3e | `aiol ui tree`: 앱의 웹 빌드를 헤드리스 Chrome/Edge 안 지정 크기 프레임에 띄우고(드라이버 없이 `--dump-dom`), 위젯 트리·상태·좌표와 경고(넘침·겹침·WCAG 대비·24px 미만 터치 영역·줄바꿈된 버튼·깨진 이미지·가로 스크롤)를 텍스트로. `--do`로 click/type/submit/wait/back, 앱이 idle(타이머·fetch·DOM 변화 없음)해질 때까지 기다림. `--page`로 아무 웹 페이지나. MCP `aiol_ui_tree`. 스냅샷 테스트 `tests/ui/*.ui` → `.tree`(좌표 없이, 기계마다 같음), `aiol test`에 포함. `aiol new --template ui`. AI-bench UI 과제 `cart`(AIOL vs TypeScript, 27케이스, 보안 1) | 완료 (12-29, 도구가 todo 테마의 대비 부족·작은 체크박스를 바로 찾아서 고침. 두 정답 27/27) |
 
 ---
 
@@ -217,4 +217,4 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 1. ~~새 과제로 측정~~ (12-26 완료: 10런 전부 100%, AIOL 토큰 +25%·+16%, 마찰 2건 수정. DOGFOOD 11차). 남은 것: `http`에 리다이렉트 안 따라가는 옵션, 그리고 HTTP 과제에서 AIOL이 std 문서를 9~16번 찾아보는 비용 줄이기.
 2. **과제 확장**: 21개 → 30개. 남은 종류: 간단한 서버(가짜 클라이언트), 더 큰 편집 과제(10파일 이상), 상태 기계·데이터 변환.
 3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음, 웹 타깃 깊은 재귀(Node 스택 그대로).
-4. Phase 3(UI): 3a·3b·3c 완료(12-26), 3d 완료(12-29). 다음은 3e(`aiol ui tree`·UI 스냅샷·UI 과제). 데스크톱 쪽 남은 것: 앱 아이콘(`[app] icon`), Windows 실기 확인, 설치 파일.
+4. Phase 3(UI): 3a~3e 완료(12-29). 완료 조건 중 남은 것은 측정: `cart` 과제를 AIOL·TypeScript로 돌려서 비교(개발 지침 6·7: 모바일로 넓히기 전에 검증). 데스크톱 쪽 남은 것: 앱 아이콘(`[app] icon`), Windows 실기 확인, 설치 파일.

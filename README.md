@@ -3,7 +3,7 @@
 **AI-Optimized, All-In-One Language**
 AI가 바이브 코딩으로 개발하기에 최적화된 언어, 그리고 하나의 코드로 Windows · Linux · Web · Android · iOS를 만드는 컴파일러.
 
-> 상태: **Phase 2 툴체인·AIOL pilot·축소 비교(4개 언어, 32회) 완료, 본 비교 측정 대기.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, AI 에이전트용 MCP 서버(`aiol mcp`), 질의·편집 CLI, LSP, 컴파일러로 검증되는 LLM 카드, AI-bench v0 하네스가 있다. UI(`view`)는 Phase 3d까지 들어가서 [examples/todo](examples/todo)가 `aiol build --target web`으로 브라우저에서, `--target linux|windows`로 데스크톱 창에서 돈다(`task`·`Router`·핫 리로드 포함). Android·iOS는 Phase 4. 자세한 범위는 [로드맵](docs/05-roadmap.md).
+> 상태: **Phase 2 툴체인·AIOL pilot·축소 비교(4개 언어, 32회) 완료, 본 비교 측정 대기.** 같은 `.aiol` 코드가 Linux·Windows 네이티브 바이너리(C 백엔드)와 웹(JS 백엔드)으로 빌드되고, AI 에이전트용 MCP 서버(`aiol mcp`), 질의·편집 CLI, LSP, 컴파일러로 검증되는 LLM 카드, AI-bench v0 하네스가 있다. UI(`view`)는 Phase 3e까지 들어가서 [examples/todo](examples/todo)가 `aiol build --target web`으로 브라우저에서, `--target linux|windows`로 데스크톱 창에서 돈다(`task`·`Router`·핫 리로드 포함). 에이전트는 화면을 못 보니까 `aiol ui tree`가 화면을 텍스트로 보여주고 레이아웃 문제를 경고한다. Android·iOS는 Phase 4. 자세한 범위는 [로드맵](docs/05-roadmap.md).
 
 ## 빠른 시작
 
@@ -17,6 +17,7 @@ aiol run -- 세계                           # 이 기계에서 빌드 + 실행
 aiol test                                  # 네이티브(C)로 테스트, --target web 은 JS로
 aiol build --target web                    # dist/web/index.html + app.js
 aiol build --target windows                # dist/windows/hello.exe (Linux에선 zig 필요)
+aiol ui tree --do 'click "Add"'           # view 앱 화면을 텍스트로 (위젯·좌표·레이아웃 경고)
 aiol check                                 # 진단 + 자동 수정안 (--json: 프로그램용, 압축 JSON)
 aiol std search "read a file"              # 표준 라이브러리를 말로 검색
 aiol context weather.fetch                 # 편집에 필요한 최소 컨텍스트

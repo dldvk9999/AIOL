@@ -7,7 +7,8 @@
   python3 run.py score --name NAME [--usage F]         score prepared workspaces
   python3 run.py report runs/*.json                    markdown summary
 
-Languages: aiol, python, ts, rust. See README.md for the agent command template.
+Languages: aiol, python, ts, rust (UI tasks, `task.json` "kind": "ui": aiol and ts). See README.md
+for the agent command template.
 Standard library only (Python 3.11+).
 """
 import argparse, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
@@ -28,6 +29,91 @@ def aiol_bin():
 
 def host_target():
     return {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
+
+
+def task_info(task):
+    """`tasks/<task>/task.json`: {"kind": "cli" | "ui", "langs": [...]}; a command-line task without one."""
+    p = os.path.join(ROOT, "tasks", task, "task.json")
+    info = json.load(open(p)) if os.path.exists(p) else {}
+    return {"kind": info.get("kind", "cli"), "langs": info.get("langs", list(LANGS))}
+
+
+def is_ui(task):
+    return task_info(task)["kind"] == "ui"
+
+
+def build_page(lang, ws):
+    """A UI task's page: returns (ok, folder with index.html, message)."""
+    if lang == "aiol":
+        p = subprocess.run([aiol_bin(), "build", "--target", "web"], cwd=ws, capture_output=True, text=True)
+        return p.returncode == 0, os.path.join(ws, "dist", "web"), p.stderr[-4000:]
+    if lang == "ts":
+        p = subprocess.run(["node", "--no-warnings", os.path.join(ROOT, "tools", "strip_types.mjs")], cwd=ws, capture_output=True, text=True)
+        return p.returncode == 0, ws, p.stderr[-4000:]
+    raise ValueError(f"{lang} has no UI tasks")
+
+
+def evaluate_ui(lang, ws, task):
+    """Each case drives the page with `aiol ui tree --page` (headless Chrome) and reads what it shows."""
+    cases = json.load(open(os.path.join(ROOT, "tasks", task, "cases.json")))["cases"]
+    ok, page, msg = build_page(lang, ws)
+    res = {"builds": ok, "build_error": msg if not ok else "", "cases": len(cases), "passed": 0, "failures": [],
+           "security_cases": sum(1 for c in cases if c.get("security")), "security_passed": 0}
+    if not ok:
+        return res
+    for c in cases:
+        cmd = [aiol_bin(), "ui", "tree", "--page", page, "--json", "--size", c.get("size", "480x720")]
+        for st in c["steps"]:
+            cmd += ["--do", st]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        why = ui_mismatch(c, p)
+        good = why is None
+        if not good and len(res["failures"]) < 5:
+            res["failures"].append({"case": c["name"], "args": c["steps"], "expected": c["see"], "expected_exit": 0, "got": why, "exit": p.returncode})
+        res["passed"] += good
+        res["security_passed"] += good and bool(c.get("security"))
+    return res
+
+
+def ui_mismatch(case, proc):
+    """None when the screen matches the case; else what differs."""
+    try:
+        tree = json.loads(proc.stdout)
+    except ValueError:
+        return "no tree: " + proc.stderr.strip()[-500:]
+    for s in tree.get("steps", []):
+        if not s.get("ok"):
+            return f"step `{s['step']}` failed: {s.get('error')}"
+    if tree.get("errors"):
+        return "the page reported: " + tree["errors"][0][:300]
+    texts, fields, buttons = [], {}, []
+    def walk(nodes):
+        for n in nodes:
+            if n["w"] == "Text":
+                texts.append(n.get("text", ""))
+            elif n["w"] == "TextField" and n.get("placeholder"):
+                fields.setdefault(n["placeholder"], n.get("value", ""))
+            elif n["w"] == "Button":
+                buttons.append(n.get("text", ""))
+            walk(n.get("kids", []))
+    walk(tree.get("nodes", []))
+    i = 0
+    for want in case["see"]:
+        while i < len(texts) and texts[i] != want:
+            i += 1
+        if i == len(texts):
+            return f"missing {want!r} (in this order: {case['see']}); the page shows {texts}"
+        i += 1
+    for bad in case.get("not_see", []):
+        if bad in texts:
+            return f"shows {bad!r}; the page shows {texts}"
+    for name, value in case.get("fields", {}).items():
+        if fields.get(name) != value:
+            return f"field {name!r} holds {fields.get(name)!r}, expected {value!r}"
+    for b in case.get("no_button", []):
+        if b in buttons:
+            return f"shows a button {b!r}"
+    return None
 
 
 def build(lang, ws):
@@ -61,6 +147,8 @@ def build(lang, ws):
 
 def evaluate(lang, ws, task):
     """Run the hidden cases against a workspace."""
+    if is_ui(task):
+        return evaluate_ui(lang, ws, task)
     cases = json.load(open(os.path.join(ROOT, "tasks", task, "cases.json")))["cases"]
     ok, cmd, msg = build(lang, ws)
     res = {"builds": ok, "build_error": msg if not ok else "", "cases": len(cases), "passed": 0, "failures": [],
@@ -112,6 +200,35 @@ to check your change before you finish. Hidden tests compare standard output and
 Do not ask questions; make reasonable decisions and finish.
 """
 
+UI_HINTS = {
+    "ts": "# AGENTS.md\n\nWrite the page in **TypeScript** in `main.ts`: the DOM API only, no npm packages or frameworks.\n"
+          "`index.html` (given) loads `main.js`; `node build.mjs` writes `main.js` from `main.ts` by stripping the types\n"
+          "(as `node --experimental-strip-types` does, so avoid enums and namespaces).\n\n"
+          "To see what the page shows, as text, after some steps (headless Chrome):\n\n"
+          "    node build.mjs && aiol ui tree --page . --do 'type \"Item\" \"milk\"; click \"Add\"'\n\n"
+          "Steps: `click \"Label\"`, `click \"+\" #2` (the second one), `type \"Placeholder\" \"text\"`, `submit \"Placeholder\"` (Enter), `wait 500`.\n",
+}
+
+UI_PROMPT = """Implement the web page described in TASK.md, in {language}, in this directory.
+Read AGENTS.md first for the language and toolchain. Check the page against TASK.md with `aiol ui tree`
+(AGENTS.md shows how) before you finish. Hidden tests type and click in the page and compare the texts it
+shows exactly. Do not ask questions; make reasonable decisions and finish.
+"""
+
+UI_TS_INDEX = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App</title>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
+"""
+
 LANGUAGE_NAMES = {"aiol": "AIOL", "python": "Python", "ts": "TypeScript", "rust": "Rust"}
 MAIN_FILE = {"python": "main.py", "ts": "main.ts", "rust": "main.rs"}
 
@@ -121,9 +238,27 @@ def task_uses_http(task):
     return any("http" in c for c in cases)
 
 
+def make_ui_workspace(lang, task, ws):
+    if lang == "aiol":
+        os.makedirs(os.path.dirname(ws), exist_ok=True)
+        subprocess.run([aiol_bin(), "new", ws, "--template", "ui"], check=True, capture_output=True)
+    else:
+        os.makedirs(ws)
+        open(os.path.join(ws, "index.html"), "w").write(UI_TS_INDEX)
+        shutil.copy(os.path.join(ROOT, "tools", "strip_types.mjs"), os.path.join(ws, "build.mjs"))
+        open(os.path.join(ws, "main.ts"), "w").write("")
+        open(os.path.join(ws, "AGENTS.md"), "w").write(UI_HINTS[lang])
+    shutil.copy(os.path.join(ROOT, "tasks", task, "task.md"), os.path.join(ws, "TASK.md"))
+    open(os.path.join(ws, "PROMPT.md"), "w").write(UI_PROMPT.format(language=LANGUAGE_NAMES[lang]))
+
+
 def make_workspace(lang, task, ws, reference=False):
     if os.path.exists(ws):
         shutil.rmtree(ws)
+    if is_ui(task) and lang not in task_info(task)["langs"]:
+        raise ValueError(f"{task} is a UI task for {task_info(task)['langs']}, not {lang}")
+    if is_ui(task) and not reference:
+        return make_ui_workspace(lang, task, ws)
     starter = os.path.join(ROOT, "tasks", task, "starter", lang)
     if reference:
         shutil.copytree(os.path.join(ROOT, "reference", lang, task), ws)
@@ -154,7 +289,7 @@ def make_workspace(lang, task, ws, reference=False):
     open(os.path.join(ws, "PROMPT.md"), "w").write(prompt)
 
 
-SOURCE_EXT = (".aiol", ".py", ".ts", ".rs", ".toml")
+SOURCE_EXT = (".aiol", ".py", ".ts", ".rs", ".toml", ".html")
 
 SHIM = """#!{python}
 # AI-bench shim: logs a toolchain call, snapshots the first attempt, runs the real tool.
@@ -289,6 +424,8 @@ def cmd_reference(args):
     bad = 0
     for lang in langs:
         for task in tasks_for(args):
+            if lang not in task_info(task)["langs"]:
+                continue
             if not os.path.isdir(os.path.join(ROOT, "reference", lang, task)):
                 print(f"{lang:7} {task:16} (no reference)")
                 continue
@@ -393,7 +530,7 @@ def cmd_agent(args):
     work = work_dir(args, name)
     os.makedirs(out_dir, exist_ok=True)
     results = []
-    for task in tasks_for(args):
+    for task in [t for t in tasks_for(args) if lang in task_info(t)["langs"]]:
         for run in range(args.runs):
             base, ws = prepare_run(lang, task, run, work)
             shim_dir = os.path.join(base, ".bench", "bin")
@@ -420,7 +557,7 @@ def cmd_prepare(args):
     their run from the working directory. Then `run.py score --name NAME`."""
     lang = args.lang[0]
     work = work_dir(args, args.name)
-    for task in tasks_for(args):
+    for task in [t for t in tasks_for(args) if lang in task_info(t)["langs"]]:
         for run in range(args.runs):
             base, ws = prepare_run(lang, task, run, work)
             print(ws)

@@ -248,6 +248,8 @@ pub view Main() uses net {
 Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
 `aiol run --target web` serves the app and rebuilds on save: the page reloads keeping each view's `state` (a state whose type changed starts over), and compile errors show on the page.
 `aiol build --target linux|windows` makes the same app a desktop window (the system web view; `std.storage` keeps files in the user's data folder). `[app] id` and `display_name` in aiol.toml name its data folder and title.
+To see the screen, `aiol ui tree` prints it as text (each widget with its text, state and box, then warnings: overflow, overlap, contrast, small tap targets, wrapped labels, errors), after steps if given: `aiol ui tree --size 360x640 --do 'type "Name" "Ada"; click "Add"; click Checkbox#2'` (a widget by kind, its text or placeholder in quotes, `#n` for the n-th match; also `submit`, `wait 500`, `back`; `--route '#/detail/5'`, `--dark`). It needs Chrome, Edge or Chromium.
+Screen tests: `tests/ui/<name>.ui` holds such steps one a line (`size 360x640`, `dark` or `route ...` first if needed); `aiol test` compares each screen with `<name>.tree` (written on the first run; `aiol ui test --bless` accepts a change).
 <!-- ui:end -->
 
 <!-- planned:begin -->
@@ -287,5 +289,4 @@ pub fn clamp(x: Int, lo: Int, hi: Int) -> Int
 { ... }
 ```
 - Security types: `sql"...${id}"`, `Secret<T>`, `Html`; `aiol audit`.
-- `aiol ui tree <view>`: a text dump of the laid-out UI.
 <!-- planned:end -->

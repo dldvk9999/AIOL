@@ -37,6 +37,7 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | reg-vm | 34 | **hard**: an assembler and interpreter with 64-bit overflow, truncating `div`/`mod`, two stacks, a step limit and first-invalid-line errors |
 | pkg-search | 37 (4 security) | an HTTP client against a local fake server: paging, a retry, strict response checks, and a query that must be percent-encoded |
 | budget-edit | 41 (3 security) | **editing** a program split over four files: a sign bug in one, and a feature (notes, `find <text>`) through parsing, reports and the command line |
+| cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
 
 The tasks are language-neutral and standard-library-only. `pkg-search` talks HTTP to a server that
 `run.py` starts on `127.0.0.1` for each case (`tools/fake_http.py`); `{base}` in a case's arguments is its URL.
@@ -50,6 +51,13 @@ is a security bug, not just a wrong answer: a note name like `../x` or `/etc/hos
 not become a path, a `withdraw a -5` that must not create money, a coin spelled `+200`. They are
 also counted in the normal columns; the report shows their pass rate separately. Each case runs
 in `<tmp>/work`, so a program that escapes with `../` still writes inside the temporary directory.
+
+**UI tasks.** A task with `task.json` `{"kind": "ui", "langs": ["aiol", "ts"]}` is a web page, not a
+command. A case is a list of steps (`type "Item" "milk"`, `click "+" #2`, `submit "Qty"`) and what the
+page must then show: `see` (texts, in this order), `not_see`, `fields` (by placeholder) and `no_button`.
+`run.py` builds the page (`aiol build --target web`; TypeScript: `main.ts` with its types stripped
+into `main.js`, which the given `index.html` loads) and drives it with `aiol ui tree --page <dir>
+--json` in headless Chrome. Both languages' agents get `aiol ui tree` to look at their page.
 
 ## Reference solutions
 

@@ -1,0 +1,19 @@
+480x720 light
+Column
+  Text "할 일" title
+  Row
+    TextField "" placeholder "무엇을 할까요?"
+    Button "추가"
+  SegmentedControl ["전체", "진행 중"*, "완료"]
+  Row
+    Checkbox [ ]
+    Text "빵"
+  Spacer
+  Text "남은 일 1개" caption
+steps:
+  ok    type TextField "우유 사기"
+  ok    click "추가"
+  ok    type "빵"
+  ok    submit
+  ok    click Checkbox#1
+  ok    click "진행 중"

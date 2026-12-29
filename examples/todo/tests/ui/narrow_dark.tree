@@ -1,0 +1,15 @@
+320x560 dark
+Column
+  Text "할 일" title
+  Row
+    TextField "" placeholder "무엇을 할까요?"
+    Button "추가"
+  SegmentedControl ["전체"*, "진행 중", "완료"]
+  Row
+    Checkbox [ ]
+    Text "아주아주 긴 할 일 제목이 들어가도 줄바꿈되어 화면 밖으로 나가지 않아야 한다"
+  Spacer
+  Text "남은 일 1개" caption
+steps:
+  ok    type TextField "아주아주 긴 할 일 제목이 들어가도 줄바꿈되어 화면 밖으로 나가지 않아야 한다"
+  ok    click "추가"

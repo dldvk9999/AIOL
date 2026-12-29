@@ -1,0 +1,7 @@
+# 할 일 두 개를 넣고 하나를 끝낸 다음 "진행 중"만 본다
+type TextField "우유 사기"
+click "추가"
+type "빵"
+submit
+click Checkbox#1
+click "진행 중"

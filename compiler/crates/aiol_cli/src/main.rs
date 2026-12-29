@@ -3,6 +3,7 @@
 mod dev;
 mod lsp;
 mod mcp;
+mod ui;
 
 use aiol_driver::build;
 use aiol_driver::{Compilation, FrontOptions};
@@ -17,14 +18,18 @@ const USAGE: &str = "aiol — one language for Windows, Linux, Web, Android and 
 usage: aiol <command> [path] [options]
 
 commands:
-  new <name> [--template cli|web]   create a package
+  new <name> [--template cli|web|ui] create a package (ui: a `view Main` app)
   check [--target T|all] [--json]   type, effect and target checks
   build [--target T] [--release]    build (targets: linux, windows, macos, web)
   run [--target T] [-- args...]     build and run (web: serves dist/web, reloads on save keeping state)
-  test [--target native|web] [--filter F] [--json]
+  test [--target native|web] [--filter F] [--json]   (also tests/ui/*.ui, see ui test)
   fmt [--check]                     format source files
   fix                               apply auto-applicable fixes
   explain <code>                    explain a diagnostic code
+  ui tree [--size WxH] [--dark] [--route R] [--do \"click 'Add'\"] [--json]
+                                    a `view Main` app's screen as text: widgets, boxes,
+                                    layout warnings (runs it in headless Chrome/Edge)
+  ui test [--bless]                 compare tests/ui/*.ui screens with their .tree snapshots
 
 queries (for agents; all take --json and -C <package dir>):
   query <symbol>                    signature, effects, doc and location
@@ -121,7 +126,7 @@ fn parse_args() -> Args {
             }
             _ if s.starts_with("--target=") => a.target = Some(s["--target=".len()..].to_string()),
             _ if s.starts_with("--filter=") => a.filter = Some(s["--filter=".len()..].to_string()),
-            _ if s.starts_with('-') && a.cmd != "run" => {
+            _ if s.starts_with('-') && a.cmd != "run" && a.cmd != "ui" => {
                 eprintln!("error: unknown option `{s}`\n\n{USAGE}");
                 exit(2);
             }
@@ -151,6 +156,7 @@ fn main() {
         "fmt" => cmd_fmt(&a),
         "fix" => cmd_fix(&a),
         "explain" => cmd_explain(&a),
+        "ui" => cmd_ui(&a),
         "spec" if a.positional.first().map(String::as_str) == Some("std") => cmd_spec_std(a.positional.get(1).map(String::as_str)),
         "spec" if a.positional.first().map(String::as_str) == Some("ui") => cmd_spec_ui(),
         "spec" => println!("{}", llm_card()),
@@ -166,10 +172,15 @@ fn main() {
 /// `aiol spec ui`: the card's UI section (only GUI apps need it, so the card leaves it
 /// out) and the std.ui reference.
 fn cmd_spec_ui() {
+    print!("{}", ui_guide());
+}
+
+/// The UI section of the card and the std.ui reference (`aiol spec ui`, a UI package's AGENTS.md).
+fn ui_guide() -> String {
     let section = LLM_CARD.split("<!-- ui:begin").nth(1).and_then(|r| r.split_once("-->")).map(|(_, r)| r).and_then(|r| r.split("<!-- ui:end").next()).unwrap_or("");
-    println!("{}", section.trim());
-    println!();
-    cmd_spec_std(Some("ui"));
+    let comp = aiol_query::ops::load(&std_only_package()).unwrap_or_else(|e| fail(e));
+    let idx = aiol_query::Index::build(&comp);
+    format!("{}\n\n{}", section.trim(), aiol_query::std_reference(&idx, aiol_query::StdView::Only("ui")))
 }
 
 /// The card an agent gets: without its Korean preamble, generator markers and the
@@ -228,7 +239,11 @@ fn expand_targets(t: &str) -> Vec<String> {
 
 /// Run the front end; print diagnostics; exit on errors.
 fn front(a: &Args, targets: Vec<String>, quiet_warnings: bool) -> Compilation {
-    let root = package_root(a);
+    front_in(&package_root(a), targets, quiet_warnings)
+}
+
+fn front_in(root: &Path, targets: Vec<String>, quiet_warnings: bool) -> Compilation {
+    let root = root.to_path_buf();
     let comp = aiol_driver::frontend(&root, &FrontOptions { targets, ..Default::default() }).unwrap_or_else(|e| fail(e));
     if !quiet_warnings || comp.has_errors() {
         print_diags(&comp);
@@ -366,7 +381,73 @@ fn cmd_test(a: &Args) {
     if let Some(f) = &a.filter {
         cmd.env("AIOL_TEST_FILTER", f);
     }
-    exit(run_status(cmd));
+    let code = run_status(cmd);
+    // Screens in tests/ui/ (JSON output stays the unit tests' alone).
+    if a.json || ui::ui_test_files(&comp.root).is_empty() {
+        exit(code);
+    }
+    if let Err(e) = ui::find_browser() {
+        eprintln!("ui tests skipped: {e}");
+        exit(code);
+    }
+    let ui_code = report_ui_tests(&comp, false, a.filter.as_deref());
+    exit(if code != 0 { code } else { ui_code });
+}
+
+fn report_ui_tests(comp: &Compilation, bless: bool, filter: Option<&str>) -> i32 {
+    let results = ui::run_ui_tests(comp, bless, filter).unwrap_or_else(|e| fail(e));
+    let failed = results.iter().filter(|r| !r.ok).count();
+    for r in &results {
+        println!("ui {} ... {}", r.name, if r.ok { "ok" } else { "FAILED" });
+        if !r.message.is_empty() {
+            for l in r.message.lines() {
+                println!("    {l}");
+            }
+        }
+    }
+    println!("ui tests: {} passed, {} failed", results.len() - failed, failed);
+    i32::from(failed > 0)
+}
+
+/// `aiol ui tree|test`: what a `view Main` app shows, as text (src/ui.rs).
+fn cmd_ui(a: &Args) {
+    let usage = "usage: aiol ui tree [--size WxH] [--dark] [--route R] [--do STEPS] [--page DIR] [--json]\n       aiol ui test [--bless] [--filter F]";
+    let sub = a.positional.first().map(String::as_str).unwrap_or("");
+    let (opts, rest) = ui::TreeOpts::parse(a.positional.get(1..).unwrap_or(&[])).unwrap_or_else(|e| fail(e));
+    let start = a.dir.clone().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    let root = || aiol_driver::find_root(&start).unwrap_or_else(|| fail(format!("no aiol.toml found at or above {}", start.display())));
+    match sub {
+        "tree" => {
+            // `--page DIR`: any built page (index.html), not this package.
+            let page = rest.iter().position(|x| x == "--page").map(|i| rest.get(i + 1).cloned().unwrap_or_else(|| fail("--page needs a folder")));
+            if let Some(x) = rest.iter().filter(|x| *x != "--page" && Some(*x) != page.as_ref()).next() {
+                fail(format!("unknown option `{x}`\n{usage}"));
+            }
+            let v = match page {
+                Some(dir) => ui::render_page(Path::new(&dir), &opts),
+                None => ui::render(&front_in(&root(), Vec::new(), true), &opts),
+            }
+            .unwrap_or_else(|e| fail(e));
+            if a.json {
+                println!("{v}");
+            } else {
+                print!("{}", ui::format(&v, true));
+            }
+            exit(i32::from(ui::broken(&v).is_some()));
+        }
+        "test" => {
+            let bless = rest.iter().any(|x| x == "--bless");
+            if let Some(x) = rest.iter().find(|x| *x != "--bless") {
+                fail(format!("unknown option `{x}`\n{usage}"));
+            }
+            let comp = front_in(&root(), Vec::new(), true);
+            if ui::ui_test_files(&comp.root).is_empty() {
+                fail("no screens to test: add tests/ui/<name>.ui (steps, one a line; `aiol spec ui` shows them)");
+            }
+            exit(report_ui_tests(&comp, bless, a.filter.as_deref()));
+        }
+        _ => fail(usage),
+    }
 }
 
 fn source_files(root: &Path) -> Vec<PathBuf> {
@@ -564,7 +645,7 @@ fn std_only_package() -> PathBuf {
 // ------------------------------------------------------------------ new
 
 fn cmd_new(a: &Args) {
-    let name = a.positional.first().unwrap_or_else(|| fail("usage: aiol new <name> [--template cli|web]"));
+    let name = a.positional.first().unwrap_or_else(|| fail("usage: aiol new <name> [--template cli|web|ui]"));
     let dir = PathBuf::from(name);
     let pkg = dir.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| name.clone());
     if !pkg.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-') {
@@ -585,13 +666,21 @@ fn cmd_new(a: &Args) {
             "[\"web\"]",
             "use std.io\n\n/// Entry point. On the web target, `io.print` writes to the page.\npub fn main() uses io {\n  io.print(greet(\"web\"))\n}\n\n/// A greeting for `name`.\npub fn greet(name: Str) -> Str {\n  \"Hello, ${name}!\"\n}\n",
         ),
-        other => fail(format!("unknown template `{other}` (expected cli or web)")),
+        "ui" => (
+            "[\"ui\", \"storage\"]",
+            "[\"web\", \"linux\", \"windows\"]",
+            "use std.ui.{Button, Column, Text}\n\n/// The app's screen: `aiol run --target web` serves it, `aiol ui tree` prints it as text.\npub view Main() {\n  state clicks = 0\n\n  Column(gap: 8, padding: 16) {\n    Text(\"Hello!\", style: .Title)\n    Text(\"Clicked ${clicks} times\")\n    Button(\"Click me\", on_click: || clicks += 1)\n  }\n}\n",
+        ),
+        other => fail(format!("unknown template `{other}` (expected cli, web or ui)")),
     };
     let manifest = format!("[package]\nname = \"{pkg}\"\nversion = \"0.1.0\"\nedition = \"2026\"\n\n# Effects this package may use. Code using anything else does not compile.\n[capabilities]\nallow = {caps}\n\n# Targets built by a plain `aiol build`.\n[targets]\nbuild = {targets}\n");
-    let agents = format!(
+    let mut agents = format!(
         "# AGENTS.md\n\nThis package is written in **AIOL**. The card below is the language, its standard library and the `aiol` CLI as this compiler implements them (`aiol spec` prints it again).\n\n{}\n",
         llm_card()
     );
+    if template == "ui" {
+        agents.push_str(&format!("\n# UI (`aiol spec ui` prints it again)\n\n{}", ui_guide()));
+    }
     let w = |p: PathBuf, s: &str| {
         if let Some(d) = p.parent() {
             std::fs::create_dir_all(d).unwrap_or_else(|e| fail(format!("{}: {e}", d.display())));
@@ -602,6 +691,7 @@ fn cmd_new(a: &Args) {
     w(dir.join("src").join("main.aiol"), main);
     w(dir.join("AGENTS.md"), &agents);
     w(dir.join(".gitignore"), "dist/\n.aiol/\n.aiol-storage/\n");
-    eprintln!("created {} ({template}). Next: cd {} && aiol run", dir.display(), dir.display());
+    let next = if template == "ui" { "aiol run --target web" } else { "aiol run" };
+    eprintln!("created {} ({template}). Next: cd {} && {next}", dir.display(), dir.display());
 }
 
