@@ -203,6 +203,21 @@ README): every run passed every case. AIOL cost 25% more tokens on `pkg-search` 
 Open: `http.get` follows redirects and std has no way to see a 3xx (3 runs noticed; no case
 tests it). A `downloads` count past 64 bits is a JSON decode error for an `Int` field.
 
+## Round 12: the UI task, measured
+
+3 AIOL and 3 TypeScript runs of `cart` (`results/cart-2026-12-29`, see the README): every run
+passed every case. AIOL cost 8% more tokens, about the size of its card and UI guide.
+
+| # | friction | fix |
+|---|---|---|
+| 84 | `aiol ui tree --do '...; submit'` on a page with two fields: "2 widgets match TextField ...; add #n" (all 3 AIOL runs; each retried with `submit "Item"`) | `submit` with no target presses Enter in the field that has the focus, which is the one typed into last; with no focused field it still takes the only one. The card and the MCP tool say so. UI tree test |
+| 85 | `click "+#2"`, the `#n` inside the quotes: "no "+#2" on the screen" (2 AIOL runs) | when no widget has that text and the text ends in `#n`, it is read as `"+" #2`. A step that matches several widgets now ends with an example, `add #n after it, as in "+" #2` |
+| 86 | `submit` sent only a keydown. Enter in a form field submits the form in a browser, but not from a script's keydown, so all 3 TypeScript first attempts (fields in a `<form>`) did nothing on `submit` and scored 25/27; each run rewrote Enter as its own keydown handler | `submit` sends keydown and keyup and, unless the keydown was cancelled, submits the field's form the way a browser does (the form has a submit button, or this is its only text field). The 3 first attempts score 27/27 |
+| 87 | A long name with no spaces ran past the right edge at 480px and the page scrolled sideways (1 AIOL run noticed; `Text` could not break a word) | `Text` breaks a word that does not fit (`overflow-wrap: anywhere`); the UI tree test checks that such a word stays inside the window |
+
+Open: the tree printer squeezes runs of spaces in texts (2 TypeScript runs could not check a
+name with repeated spaces) and cuts long texts with `…` (the JSON has them whole).
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

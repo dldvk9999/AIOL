@@ -1,0 +1,67 @@
+{
+ "name": "cart-ts",
+ "lang": "ts",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "cart",
+   "run": 0,
+   "secs": 110.0,
+   "timed_out": false,
+   "passed": 27,
+   "cases": 27,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 27,
+   "first_builds": true,
+   "tool_calls": 24,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 59241
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "cart",
+   "run": 1,
+   "secs": 114.9,
+   "timed_out": false,
+   "passed": 27,
+   "cases": 27,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 27,
+   "first_builds": true,
+   "tool_calls": 20,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59771
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "cart",
+   "run": 2,
+   "secs": 101.3,
+   "timed_out": false,
+   "passed": 27,
+   "cases": 27,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 27,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 60025
+   },
+   "failures": []
+  }
+ ]
+}

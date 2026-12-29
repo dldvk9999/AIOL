@@ -77,9 +77,12 @@ fn the_tree_shows_widgets_after_steps_and_explains_a_bad_step() {
     let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"click "Save""#]);
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(text.contains(r#"FAIL  click "Save": no "Save" on the screen; here: "#) && text.contains(r#"Button "Add""#), "{text}");
-    // A word too long for a narrow window is reported where it is.
+    // A word too long for a narrow window breaks inside the window instead of running off it.
     let (_, text) = aiol(&dir, &["ui", "tree", "--size", "200x400", "--do", r#"type "Name" "Supercalifragilisticexpialidocious-and-more"; click "Add""#]);
-    assert!(text.contains("overflow: Text \"Supercalifragilisticexpialidocious-and-more\""), "{text}");
+    assert!(text.contains("  Text \"Supercalifragilisticexpialidocious-and-more\" @16,57 168x") && !text.contains("overflow"), "{text}");
+    // `submit` alone presses Enter in the field typed into last; `"+#2"` means `"+" #2`.
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"type "Name" "Ada"; submit; type "Name" "Bo"; submit"#]);
+    assert!(out.status.success() && text.contains("  Text \"Bo\" @") && text.contains("2 names"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

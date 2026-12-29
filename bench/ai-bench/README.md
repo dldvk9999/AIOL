@@ -402,6 +402,27 @@ security cases included, and every first attempt built.
 - For an editing task, "first attempt" is the first build, which these runs made before they
   had finished editing, so its pass count says little.
 
+### UI task: `cart`
+
+Same session, compiler `8fed1f8`, 3 AIOL runs and 3 TypeScript runs
+([results/cart-2026-12-29](results/cart-2026-12-29)). Every run passed all 27 hidden cases, the
+security case included, and every first attempt built and passed them all.
+
+| language | tokens (mean) | tokens (range) | lines (mean) | toolchain calls | failing calls | seconds |
+|---|---|---|---|---|---|---|
+| AIOL | 64.5k | 62k–68k | 135 | 19.3 | 3.0 | 92 |
+| TypeScript | 59.7k | 59k–60k | 146 | 21.7 | 0.3 | 109 |
+
+- AIOL cost 8% more tokens. Its AGENTS.md is 19 KB (the card plus the UI guide) against 0.6 KB
+  for TypeScript, which is about the whole difference. The AIOL pages were shorter (non-blank
+  lines, unit tests included).
+- 7 of the 9 failing AIOL calls were `aiol ui tree` steps written another way: `submit` with two
+  fields on the page (all 3 runs) and `click "+#2"` (2 runs). Both work now (DOGFOOD rows 84–85).
+- The first score gave the TypeScript first attempts 25/27: all three put the fields in a
+  `<form>`, and `ui tree`'s `submit` sent only a keydown, which a form does not submit on. A real
+  Enter does, so this was the tool's fault (row 86). All three runs noticed and rewrote Enter as a
+  keydown handler. Both languages were scored again with the fixed tool; nothing else changed.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

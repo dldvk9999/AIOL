@@ -352,7 +352,7 @@ if not counted():
     os.execv(real, [real] + args)
 # Calls that give the agent feedback on its code. `aiol edit` writes and then checks: snapshot after it.
 sub = args[0] if name == "aiol" and args else None
-feedback = name != "aiol" or sub in ("check", "build", "run", "test", "fix", "edit")
+feedback = name != "aiol" or sub in ("check", "build", "run", "test", "fix", "edit", "ui")
 if feedback and sub != "edit":
     snapshot()
 t = time.time()

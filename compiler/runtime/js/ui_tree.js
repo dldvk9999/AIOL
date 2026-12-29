@@ -178,9 +178,15 @@
     if (!w && text === null && nth === null) throw new Error("which widget? e.g. `Button \"Save\"`, `TextField`, `Checkbox#2`");
     let all = targets(doc).filter((t) => !w || t.w === w);
     let found = all;
+    const byText = (text) => {
+      const exact = all.filter((t) => t.names.some((x) => clean(x) === clean(text)));
+      return exact.length ? exact : all.filter((t) => t.names.some((x) => x.toLowerCase().includes(text.toLowerCase())));
+    };
     if (text !== null) {
-      found = all.filter((t) => t.names.some((x) => clean(x) === clean(text)));
-      if (!found.length) found = all.filter((t) => t.names.some((x) => x.toLowerCase().includes(text.toLowerCase())));
+      found = byText(text);
+      // `"+#2"`: the n-th written inside the quotes.
+      const m = /^(.*?)\s*#(\d+)$/.exec(text);
+      if (!found.length && m && nth === null && byText(m[1]).length) { text = m[1]; nth = +m[2]; found = byText(text); }
     }
     const what = [w, text !== null ? JSON.stringify(text) : null].filter(Boolean).join(" ") || "widget";
     if (!found.length) {
@@ -191,7 +197,7 @@
       if (nth < 1 || nth > found.length) throw new Error(what + " #" + nth + ": there are " + found.length);
       return found[nth - 1];
     }
-    if (found.length > 1) throw new Error(found.length + " widgets match " + what + ": " + found.slice(0, 8).map((t, i) => show(t) + " #" + (i + 1)).join(", ") + "; add #n");
+    if (found.length > 1) throw new Error(found.length + " widgets match " + what + ": " + found.slice(0, 8).map((t, i) => show(t) + " #" + (i + 1)).join(", ") + "; add #n after it, as in " + what + " #2");
     return found[0];
   }
   async function step(win, s) {
@@ -219,8 +225,20 @@
         break;
       }
       case "submit": {
-        const t = pick(doc, rest.length ? rest : [{ b: "TextField" }]);
-        t.el.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        // No target: the field typed into last (it has the focus), else the only one.
+        const a = doc.activeElement;
+        const t = rest.length ? pick(doc, rest) : a && kindOf(a) === "TextField" ? { el: a } : pick(doc, [{ b: "TextField" }]);
+        const key = { key: "Enter", code: "Enter", bubbles: true, cancelable: true };
+        const go = t.el.dispatchEvent(new win.KeyboardEvent("keydown", key));
+        t.el.dispatchEvent(new win.KeyboardEvent("keyup", key));
+        // Enter in a form's field submits the form when the form has a submit button or only
+        // this one field (the browser's implicit submission), unless the keydown was cancelled.
+        const f = t.el.form;
+        if (go && f) {
+          const fields = Array.from(f.elements).filter((e) => e.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "reset", "hidden", "file", "image"].includes(e.type));
+          const button = Array.from(f.elements).find((e) => (e.tagName === "BUTTON" && (e.type || "submit") === "submit") || (e.tagName === "INPUT" && (e.type === "submit" || e.type === "image")));
+          if (button || fields.length === 1) f.requestSubmit(button && !button.disabled ? button : undefined);
+        }
         break;
       }
       case "wait": {
