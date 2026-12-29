@@ -38,6 +38,8 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | pkg-search | 37 (4 security) | an HTTP client against a local fake server: paging, a retry, strict response checks, and a query that must be percent-encoded |
 | budget-edit | 41 (3 security) | **editing** a program split over four files: a sign bug in one, and a feature (notes, `find <text>`) through parsing, reports and the command line |
 | cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
+| contacts | 45 (1 security) | **UI**: five screens with their own addresses (list, contact, edit, new, not found), search kept across screens, form checks in order, ids that are not reused, the back button |
+| catalog | 36 (1 security) | **UI**: loads `products.json` and `product-<id>.json` next to the page; HTTP and bad-data errors with Retry, search, two sorts, "Show more", a product screen; each case supplies its own files |
 
 The tasks are language-neutral and standard-library-only. `pkg-search` talks HTTP to a server that
 `run.py` starts on `127.0.0.1` for each case (`tools/fake_http.py`); `{base}` in a case's arguments is its URL.
@@ -422,6 +424,38 @@ security case included, and every first attempt built and passed them all.
   `<form>`, and `ui tree`'s `submit` sent only a keydown, which a form does not submit on. A real
   Enter does, so this was the tool's fault (row 86). All three runs noticed and rewrote Enter as a
   keydown handler. Both languages were scored again with the fixed tool; nothing else changed.
+
+### UI tasks: `contacts` and `catalog`
+
+Same session, compiler `a9f5a6b` plus this round's fixes made while writing the references
+(see DOGFOOD round 13), 3 AIOL and 3 TypeScript runs per task
+([results/ui2-2026-12-29](results/ui2-2026-12-29)).
+
+| task | language | hidden cases | first attempt | tokens (mean) | tokens (range) | lines | toolchain calls |
+|---|---|---|---|---|---|---|---|
+| `contacts` | AIOL | 100% | 100% | 101.3k | 87k–110k | 243 | 60.7 |
+| `contacts` | TypeScript | 100% | 100% | 69.0k | 67k–72k | 254 | 42.7 |
+| `catalog` | AIOL | 86% (100%*) | 81% | 97.8k | 93k–101k | 235 | 59.3 |
+| `catalog` | TypeScript | 91% (100%*) | 91% | 76.5k | 69k–87k | 269 | 23.3 |
+
+\* Every failed `catalog` case is one line of TASK.md: "`N products` ... counting the products
+shown". Five of the six runs counted the rows on screen (5 until "Show more"), the cases count
+every match. TASK.md now says so; the cases did not change.
+
+- AIOL cost 47% more tokens on `contacts` and 28% more on `catalog` (8% on `cart`). The card and
+  UI guide are about 5k of that. The rest is looking things up and working around the Router:
+  every AIOL run queried `Router`, and five of the six read how routes become addresses. Three
+  `contacts` runs renamed the first route (`ContactList`) because `#/home` also opened it, and
+  all three `catalog` runs added a route of their own for unknown addresses, because
+  `not_found: .List` left the address unchanged after "Back" (their first attempts failed that
+  case). Both are fixed (rows 88-89).
+- AIOL runs made more toolchain calls (60 against 43 and 23), mostly `aiol ui tree`: they also
+  wrote unit tests and ran `aiol check`, `test` and `fmt`.
+- The AIOL pages were again shorter (non-blank lines, unit tests included).
+- Writing the references found five gaps before any run (DOGFOOD round 13): no way to show a
+  not-found screen, no folder for files the page fetches, no `on_change` on `TextField`, an
+  error with no hint for `Binding` without its `use`, and a crash when one click changed a list
+  and the route.
 
 ## Fairness notes
 

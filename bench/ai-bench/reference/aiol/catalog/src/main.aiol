@@ -1,0 +1,157 @@
+use std.http
+use std.json
+use std.ui.{Binding, Button, Column, Row, Router, Text, TextField}
+
+pub type Product = {
+  id: Int
+  name: Str
+  price_cents: Int
+  stock: Int
+}
+
+pub type Detail = {
+  id: Int
+  name: Str
+  price_cents: Int
+  stock: Int
+  description: Str
+}
+
+pub enum Route {
+  List
+  Product(id: Int)
+}
+
+pub enum Sort {
+  ByName
+  ByPrice
+}
+
+/// `$1,234.50`
+pub fn money(cents: Int) -> Str {
+  let digits = "${cents / 100}".chars()
+  var whole = ""
+  for (i, d) in digits.enumerate() {
+    if i > 0 and (digits.len() - i) % 3 == 0 { whole = whole + "," }
+    whole = whole + d
+  }
+  "$" + whole + "." + "${cents % 100}".pad_start(2, "0")
+}
+
+pub fn price_line(cents: Int, stock: Int) -> Str {
+  if stock == 0 { "${money(cents)} · sold out" } else { "${money(cents)} · ${stock} in stock" }
+}
+
+test "money" {
+  expect money(5) == "$0.05"
+  expect money(700) == "$7.00"
+  expect money(123450) == "$1,234.50"
+  expect money(1200000) == "$12,000.00"
+}
+
+fn load_products() -> Result<List<Product>, Str> uses net {
+  let r = http.get(url"products.json").map_err(|_| "Could not load products")?
+  if r.status != 200 { return Err("Could not load products (HTTP ${r.status})") }
+  json.decode<List<Product>>(r.body).map_err(|_| "Could not load products (bad data)")
+}
+
+fn load_detail(id: Int) -> Result<Detail, Str> uses net {
+  let r = http.get(url"product-${id}.json").map_err(|_| "Could not load product")?
+  if r.status != 200 { return Err("Could not load product (HTTP ${r.status})") }
+  json.decode<Detail>(r.body).map_err(|_| "Could not load product (bad data)")
+}
+
+pub view Main() uses net {
+  state route = Route.List
+  state search = ""
+  state sort = Sort.ByName
+  state limit = 5
+
+  Column(gap: 12, padding: 16) {
+    Router(bind route) {
+      match route {
+        List => ListPage(search: bind search, sort: bind sort, limit: bind limit, open: |id| route = .Product(id: id))
+        Product(id) => ProductPage(id: id, back: || route = .List)
+      }
+    }
+  }
+}
+
+view ListPage(search: Binding<Str>, sort: Binding<Sort>, limit: Binding<Int>, open: fn(Int)) uses net {
+  state products: Result<List<Product>, Str>? = none
+  state attempt = 0
+  task(attempt) {
+    products = none
+    products = load_products()
+  }
+
+  match products {
+    none => Text("Loading products…", color: .Muted)
+    Err(why) => Column(gap: 8) {
+      Text(why, color: .Danger)
+      Button("Retry", on_click: || attempt = attempt + 1)
+    }
+    Ok(all) => Column(gap: 8) {
+      Row(gap: 8) {
+        TextField(search, placeholder: "Search", on_change: |_| limit.set(5))
+        Button("By name", on_click: || pick(.ByName))
+        Button("By price", on_click: || pick(.ByPrice))
+      }
+      ProductRows(all: all, query: search.get().trim(), sort: sort.get(), limit: limit, open: open)
+    }
+  }
+
+  fn pick(s: Sort) {
+    sort.set(s)
+    limit.set(5)
+  }
+}
+
+view ProductRows(all: List<Product>, query: Str, sort: Sort, limit: Binding<Int>, open: fn(Int)) {
+  let q = query.to_lower()
+  let found = all.filter(|p| p.name.to_lower().contains(q))
+  let ordered = match sort {
+    ByName => found.sorted_by(|p| (p.name.to_lower(), p.id))
+    ByPrice => found.sorted_by(|p| (p.price_cents, p.name.to_lower(), p.id))
+  }
+
+  Column(gap: 8) {
+    if all.is_empty() {
+      Text("No products yet", color: .Muted)
+    } else if found.is_empty() {
+      Text("No products match \"${query}\"", color: .Muted)
+    } else {
+      Text(if found.len() == 1 { "1 product" } else { "${found.len()} products" }, style: .Caption)
+      for p in ordered.take(limit.get()) key p.id {
+        Row(gap: 8) {
+          Button(p.name, on_click: || open(p.id), style: .Plain)
+          Text(price_line(p.price_cents, p.stock))
+        }
+      }
+      if ordered.len() > limit.get() {
+        Button("Show more", on_click: || limit.set(limit.get() + 5))
+      }
+    }
+  }
+}
+
+view ProductPage(id: Int, back: fn()) uses net {
+  state detail: Result<Detail, Str>? = none
+  task(id) {
+    detail = none
+    detail = load_detail(id)
+  }
+
+  Column(gap: 8) {
+    match detail {
+      none => Text("Loading product…", color: .Muted)
+      Err(why) => Text(why, color: .Danger)
+      Ok(d) => Column(gap: 4) {
+        Text(d.name, style: .Title)
+        Text(price_line(d.price_cents, d.stock))
+        Text(d.description)
+      }
+    }
+    Button("Back", on_click: || back(), style: .Plain)
+  }
+}

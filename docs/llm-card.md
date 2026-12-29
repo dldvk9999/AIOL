@@ -216,9 +216,12 @@ pub view Main() {                       // the app's entry when there is no `fn 
 Views are drawn only in a view's body and in the `{ ... }` children of views in it; closures such as `on_click` change state. Add `"ui"` to `[capabilities] allow`. A view's parameters are read again when the caller's state changes; `Row { ... }` needs no `()`.
 
 ```aiol
+use std.ui.{Binding, Button, Column, Router, Spinner, Text}
+
 pub enum Route {
   Home
   Detail(id: Int)
+  NotFound
 }
 
 view DetailPage(id: Int, route: Binding<Route>) uses net {
@@ -237,15 +240,18 @@ view DetailPage(id: Int, route: Binding<Route>) uses net {
 
 pub view Main() uses net {
   state route = Route.Home              // shared state lives in a view and is passed down with `bind`
-  Router(bind route) {                  // the address is `#/` or `#/detail/5`; back and reload work
+  Router(bind route, not_found: .NotFound) {  // the address is `#/` or `#/detail/5`; back and reload work
     match route {
       Home => Button("Open 5", on_click: || route = .Detail(id: 5), style: .Primary)
       Detail(id) => DetailPage(id: id, route: bind route)
+      NotFound => Text("Not found")     // an address that names no route (`#/x`, `#/detail/abc`)
     }
   }
 }
 ```
+A `Binding<T>` parameter is passed on as it is, without `bind`: `TextField(query, placeholder: "Search")`.
 Colors and sizes are theme values (`color: .Muted`, `style: .Title`), never CSS. `Image` needs `alt` (`alt: none` for decoration).
+Files in `public/` are served next to the page (`public/logo.png` is `Image("logo.png", ...)`); a relative `url"data.json"` is fetched from there.
 `aiol run --target web` serves the app and rebuilds on save: the page reloads keeping each view's `state` (a state whose type changed starts over), and compile errors show on the page.
 `aiol build --target linux|windows` makes the same app a desktop window (the system web view; `std.storage` keeps files in the user's data folder). `[app] id` and `display_name` in aiol.toml name its data folder and title.
 To see the screen, `aiol ui tree` prints it as text (each widget with its text, state and box, then warnings: overflow, overlap, contrast, small tap targets, wrapped labels, errors), after steps if given: `aiol ui tree --size 360x640 --do 'type "Name" "Ada"; click "Add"; click Checkbox#2'` (a widget by kind, its text or placeholder in quotes, `#n` after it for the n-th match: `click "+" #2`; also `submit` (Enter in the field typed into last, or `submit "Qty"`), `wait 500`, `back`; `--route '#/detail/5'`, `--dark`). It needs Chrome, Edge or Chromium.

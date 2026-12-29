@@ -34,7 +34,39 @@ pub fn build_web(comp: &Compilation, out_dir: &Path) -> Result<Vec<PathBuf>, Str
     let index = out_dir.join("index.html");
     write(&app, &script)?;
     write(&index, &aiol_codegen_js::html_page(&comp.manifest.name, "app.js"))?;
-    Ok(vec![index, app])
+    let mut out = vec![index, app];
+    copy_public(&comp.root.join("public"), out_dir, &mut out)?;
+    Ok(out)
+}
+
+/// The package's `public/` folder goes into the web build as it is (`public/data.json` is served
+/// as `data.json`, next to the page): pictures, data files, anything the page fetches.
+fn copy_public(public: &Path, out_dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    fn walk(dir: &Path, rel: &Path, out_dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        let mut entries: Vec<_> = std::fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for e in entries {
+            let (path, rel) = (e.path(), rel.join(e.file_name()));
+            if path.is_dir() {
+                walk(&path, &rel, out_dir, out)?;
+                continue;
+            }
+            if rel == Path::new("index.html") || rel == Path::new("app.js") {
+                return Err(format!("public/{} would replace the page's own {}; rename it", rel.display(), rel.display()));
+            }
+            let to = out_dir.join(&rel);
+            if let Some(d) = to.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("cannot create {}: {e}", d.display()))?;
+            }
+            std::fs::copy(&path, &to).map_err(|e| format!("cannot copy {} to {}: {e}", path.display(), to.display()))?;
+            out.push(to);
+        }
+        Ok(())
+    }
+    if public.is_dir() {
+        walk(public, Path::new(""), out_dir, out)?;
+    }
+    Ok(())
 }
 
 /// A Node.js script for `aiol run --target node` / `aiol test --target web`.
@@ -222,6 +254,9 @@ fn shell_source(template: &str, comp: &Compilation, air: &Air) -> String {
 fn build_desktop(comp: &Compilation, air: &Air, target: &str, out_dir: &Path, release: bool) -> Result<PathBuf, String> {
     let exe = out_dir.join(exe_name(&comp.manifest.name, target));
     let dir = comp.root.join(".aiol").join("build").join(target);
+    if std::fs::read_dir(comp.root.join("public")).is_ok_and(|mut d| d.next().is_some()) {
+        return Err("a window app does not carry the `public/` folder yet, so the page could not fetch those files; build `--target web` for now".into());
+    }
     match target {
         "linux" => {
             if host_target() != "linux" {

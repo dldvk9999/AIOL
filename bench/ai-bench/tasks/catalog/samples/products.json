@@ -1,0 +1,44 @@
+[
+ {
+  "id": 1,
+  "name": "Kettle",
+  "price_cents": 2450,
+  "stock": 3
+ },
+ {
+  "id": 2,
+  "name": "Mug",
+  "price_cents": 799,
+  "stock": 0
+ },
+ {
+  "id": 3,
+  "name": "Teapot",
+  "price_cents": 3200,
+  "stock": 5
+ },
+ {
+  "id": 4,
+  "name": "Coffee grinder",
+  "price_cents": 129950,
+  "stock": 2
+ },
+ {
+  "id": 5,
+  "name": "Tea towel",
+  "price_cents": 450,
+  "stock": 12
+ },
+ {
+  "id": 6,
+  "name": "Cup & saucer",
+  "price_cents": 1250,
+  "stock": 4
+ },
+ {
+  "id": 7,
+  "name": "Spoon",
+  "price_cents": 5,
+  "stock": 100
+ }
+]

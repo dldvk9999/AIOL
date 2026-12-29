@@ -1,0 +1,156 @@
+use std.ui.{Binding, Button, Column, Row, Router, Text, TextField}
+
+pub type Contact = {
+  id: Int
+  name: Str
+  email: Str
+}
+
+pub enum Route {
+  List
+  Contact(id: Int)
+  Edit(id: Int)
+  New
+  NotFound
+}
+
+/// One `@`, something before it, no spaces, and a `.` inside the domain (not first or last).
+pub fn valid_email(email: Str) -> Bool {
+  if email.contains(" ") { return false }
+  let parts = email.split("@")
+  if parts.len() != 2 or parts[0].is_empty() { return false }
+  let domain = parts[1].chars()
+  domain.len() >= 3 and domain.slice(1, domain.len() - 1).contains(".")
+}
+
+/// The first failing check's message, or none when the contact can be saved.
+pub fn problem(name: Str, email: Str, id: Int, all: List<Contact>) -> Str? {
+  if name.is_empty() { return "Name is required" }
+  if not valid_email(email) { return "Enter a valid email" }
+  if all.any(|c| c.id != id and c.email.to_lower() == email.to_lower()) { return "Email already used" }
+  none
+}
+
+test "emails" {
+  expect valid_email("a@b.co")
+  expect ["a@b", "a@.b", "a@b.", "@b.co", "a@@b.co", "a b@c.de"].all(|e| not valid_email(e))
+}
+
+pub view Main() {
+  state route = Route.List
+  state contacts: List<Contact> = [
+    Contact { id: 1, name: "Grace Hopper", email: "grace@example.com" },
+    Contact { id: 2, name: "Ada Lovelace", email: "ada@example.com" },
+    Contact { id: 3, name: "Alan Turing", email: "alan@example.com" },
+  ]
+  state next = 4
+  state search = ""
+  state deleted = ""
+
+  Column(gap: 12, padding: 16) {
+    Router(bind route, not_found: .NotFound) {
+      match route {
+        List => ListPage(contacts: contacts, search: bind search, deleted: deleted, open: |r| go(r))
+        Contact(id) => match contacts.find(|c| c.id == id) {
+          none => Missing(open: |r| go(r))
+          Some(c) => Column(gap: 8) {
+            Text(c.name, style: .Title)
+            Text(c.email)
+            Row(gap: 8) {
+              Button("Edit", on_click: || go(.Edit(id: id)))
+              Button("Delete", on_click: || delete(id), style: .Danger)
+              Button("Back", on_click: || go(.List), style: .Plain)
+            }
+          }
+        }
+        Edit(id) => match contacts.find(|c| c.id == id) {
+          none => Missing(open: |r| go(r))
+          Some(c) => Form(start: c, all: contacts, save: |n, e| save(id, n, e), cancel: || go(.Contact(id: id)))
+        }
+        New => Form(start: Contact { id: 0, name: "", email: "" }, all: contacts, save: |n, e| save(0, n, e), cancel: || go(.List))
+        NotFound => Missing(open: |r| go(r))
+      }
+    }
+  }
+
+  fn go(r: Route) {
+    deleted = ""
+    route = r
+  }
+
+  fn delete(id: Int) {
+    let name = contacts.find(|c| c.id == id).map(|c| c.name) ?? ""
+    contacts = contacts.filter(|c| c.id != id)
+    route = .List
+    deleted = "Deleted ${name}"
+  }
+
+  fn save(id: Int, name: Str, email: Str) {
+    if id == 0 {
+      let fresh = Contact { id: next, name: name, email: email }
+      contacts.push(fresh)
+      next = next + 1
+      go(.Contact(id: fresh.id))
+    } else {
+      contacts = contacts.map(|c| if c.id == id { Contact { id: id, name: name, email: email } } else { c })
+      go(.Contact(id: id))
+    }
+  }
+}
+
+view ListPage(contacts: List<Contact>, search: Binding<Str>, deleted: Str, open: fn(Route)) {
+  let q = search.get().trim().to_lower()
+  let shown = contacts
+    .filter(|c| c.name.to_lower().contains(q) or c.email.to_lower().contains(q))
+    .sorted_by(|c| (c.name.to_lower(), c.id))
+
+  Column(gap: 8) {
+    if not deleted.is_empty() { Text(deleted, color: .Muted) }
+    Row(gap: 8) {
+      TextField(search, placeholder: "Search")
+      Button("New contact", on_click: || open(.New), style: .Primary)
+    }
+    if contacts.is_empty() {
+      Text("No contacts yet", color: .Muted)
+    } else if shown.is_empty() {
+      Text("No contacts match \"${search.get().trim()}\"", color: .Muted)
+    } else {
+      for c in shown key c.id {
+        Button(c.name, on_click: || open(.Contact(id: c.id)), style: .Plain)
+      }
+      Text(if shown.len() == 1 { "1 contact" } else { "${shown.len()} contacts" }, style: .Caption)
+    }
+  }
+}
+
+view Form(start: Contact, all: List<Contact>, save: fn(Str, Str), cancel: fn()) {
+  state name = start.name
+  state email = start.email
+  state message = ""
+
+  Column(gap: 8) {
+    TextField(bind name, placeholder: "Name", on_submit: || submit())
+    TextField(bind email, placeholder: "Email", on_submit: || submit())
+    if not message.is_empty() { Text(message, color: .Danger) }
+    Row(gap: 8) {
+      Button("Save", on_click: || submit(), style: .Primary)
+      Button("Cancel", on_click: || cancel(), style: .Plain)
+    }
+  }
+
+  fn submit() {
+    let n = name.trim()
+    let e = email.trim()
+    match problem(n, e, start.id, all) {
+      Some(m) => message = m
+      none => save(n, e)
+    }
+  }
+}
+
+view Missing(open: fn(Route)) {
+  Column(gap: 8) {
+    Text("Not found")
+    Button("Back to contacts", on_click: || open(.List))
+  }
+}

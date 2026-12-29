@@ -452,6 +452,38 @@ impl Sema {
         None
     }
 
+    /// The module (other than `m`) whose public type is `name`, std first.
+    pub(crate) fn pub_type_elsewhere(&self, name: &str, m: ModId) -> Option<String> {
+        let mut found: Vec<&str> = (0..self.scopes.len())
+            .filter(|&i| i as ModId != m && self.scopes[i].types.contains_key(name) && self.scopes[i].type_pub.get(name).copied().unwrap_or(false))
+            .map(|i| self.prog.modules[i].name.as_str())
+            .filter(|n| *n != "std.core")
+            .collect();
+        found.sort_by_key(|n| (!n.starts_with("std."), *n));
+        found.first().map(|n| n.to_string())
+    }
+
+    /// Adds `name` to the file's `use <module>.{...}` when there is one, else a new `use` line.
+    pub(crate) fn import_type_fix(&self, m: ModId, module: &str, name: &str) -> Fix {
+        let file = &self.prog.modules[m as usize].file;
+        for item in &file.items {
+            let ast::ItemKind::Use(u) = &item.kind else { continue };
+            let path: Vec<&str> = u.path.iter().map(|i| i.name.as_str()).collect();
+            if path.join(".") == module {
+                if let Some(last) = u.items.as_ref().and_then(|v| v.last()) {
+                    let at = Span::new(last.span.file, last.span.end, last.span.end);
+                    return Fix::new(format!("Add `{name}` to `use {module}.{{...}}`"), vec![Edit { span: at, replacement: format!(", {name}") }]);
+                }
+            }
+        }
+        let last_use = file.items.iter().filter(|i| matches!(i.kind, ast::ItemKind::Use(_))).map(|i| i.span).last();
+        let (at, text) = match last_use {
+            Some(sp) => (Span::new(sp.file, sp.end, sp.end), format!("\nuse {module}.{{{name}}}")),
+            None => (Span::new(file.file, 0, 0), format!("use {module}.{{{name}}}\n\n")),
+        };
+        Fix::new(format!("Add `use {module}.{{{name}}}`"), vec![Edit { span: at, replacement: text }])
+    }
+
     pub(crate) fn all_type_names(&self, m: ModId) -> Vec<String> {
         let mut v: Vec<String> = self.scopes[m as usize].types.keys().cloned().collect();
         v.extend(self.scopes[m as usize].imported_types.keys().cloned());
@@ -568,7 +600,9 @@ impl Sema {
                         None => {
                             let cands = self.all_type_names(m);
                             let mut d = Diagnostic::error("E1013", path[0].span, format!("unknown type `{name}`"));
-                            if let Some(s) = did_you_mean(name, cands.iter().map(|s| s.as_str())) {
+                            if let Some(module) = self.pub_type_elsewhere(name, m) {
+                                d = d.note(format!("`{name}` is in `{module}`")).fix(self.import_type_fix(m, &module, name));
+                            } else if let Some(s) = did_you_mean(name, cands.iter().map(|s| s.as_str())) {
                                 d = d.fix(Fix::new(format!("Use `{s}`"), vec![Edit { span: path[0].span, replacement: s }]));
                             }
                             self.diags.push(d);

@@ -65,7 +65,21 @@ fn broadcast(shared: &Mutex<Shared>, event: &str, data: &str) {
     sh.clients.retain_mut(|c| sse(c, event, data));
 }
 
-/// What the watcher compares: every source file with its size and change time.
+/// Every file under `dir` (the `public/` folder, copied into the build as it is).
+fn walk_all(dir: &Path, out: &mut Vec<(PathBuf, u64, Option<SystemTime>)>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        let Ok(md) = e.metadata() else { continue };
+        if md.is_dir() {
+            walk_all(&p, out);
+        } else {
+            out.push((p, md.len(), md.modified().ok()));
+        }
+    }
+}
+
+/// What the watcher compares: every source file (and `public/` file) with its size and change time.
 fn fingerprint(root: &Path) -> Vec<(PathBuf, u64, Option<SystemTime>)> {
     fn walk(dir: &Path, out: &mut Vec<(PathBuf, u64, Option<SystemTime>)>) {
         let Ok(rd) = std::fs::read_dir(dir) else { return };
@@ -81,6 +95,7 @@ fn fingerprint(root: &Path) -> Vec<(PathBuf, u64, Option<SystemTime>)> {
     }
     let mut out = Vec::new();
     walk(&root.join("src"), &mut out);
+    walk_all(&root.join("public"), &mut out);
     if let Ok(md) = std::fs::metadata(root.join("aiol.toml")) {
         out.push((root.join("aiol.toml"), md.len(), md.modified().ok()));
     }

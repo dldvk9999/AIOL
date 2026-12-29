@@ -1,0 +1,1 @@
+{"kind": "ui", "langs": ["aiol", "ts"], "allow": ["net"], "data": ["products.json", "product-*.json"]}

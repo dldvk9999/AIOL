@@ -1013,6 +1013,15 @@ impl Sema {
             _ => false,
         };
         if !is_state {
+            let is_binding = matches!(&vt, Ty::Adt(b, _) if Some(*b) == self.prog.known.binding);
+            if let (true, ExprKind::Name(id)) = (is_binding, &a.value.kind) {
+                // A `Binding` parameter is passed on as it is.
+                self.diags.push(
+                    Diagnostic::error("E2027", a.value.span, format!("`{}` is already a binding: pass it on without `bind`", id.name))
+                        .fix(unbind_fix(a, &id.name)),
+                );
+                return;
+            }
             self.err("E2027", a.value.span, "`bind` takes a `state` variable of this view");
             return;
         }
@@ -1021,7 +1030,10 @@ impl Sema {
             let ps = self.ty_str(pt);
             self.diags.push(
                 Diagnostic::error("E2027", a.span, format!("parameter `{pname}` takes `{ps}`, not a binding"))
-                    .fix(Fix::new("Remove `bind`", vec![Edit { span: Span::new(a.span.file, a.span.start, a.value.span.start), replacement: String::new() }])),
+                    .fix(match &a.value.kind {
+                        ExprKind::Name(id) => unbind_fix(a, &id.name),
+                        _ => Fix::new("Remove `bind`", vec![Edit { span: Span::new(a.span.file, a.span.start, a.value.span.start), replacement: String::new() }]),
+                    }),
             );
             return;
         }
@@ -3415,4 +3427,13 @@ fn default_vars(t: &Ty) -> Ty {
         Ty::Var(_) => Some(Ty::Unit),
         _ => None,
     })
+}
+
+/// `bind x` (or `name: bind x`) written as `x` (`name: x`).
+fn unbind_fix(a: &ast::Arg, value: &str) -> Fix {
+    let text = match &a.name {
+        Some(n) => format!("{}: {value}", n.name),
+        None => value.to_string(),
+    };
+    Fix::new("Remove `bind`", vec![Edit { span: a.span, replacement: text }])
 }

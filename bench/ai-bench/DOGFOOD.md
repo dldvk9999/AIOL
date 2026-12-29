@@ -218,6 +218,42 @@ passed every case. AIOL cost 8% more tokens, about the size of its card and UI g
 Open: the tree printer squeezes runs of spaces in texts (2 TypeScript runs could not check a
 name with repeated spaces) and cuts long texts with `…` (the JSON has them whole).
 
+## Round 13: two more UI tasks
+
+Writing the `contacts` and `catalog` references, before any run:
+
+- The Router sent an unknown address back to the current route, so a "Not found" screen could
+  not be written. `Router(bind route, not_found: .NotFound)` now selects that route and keeps the
+  address as typed.
+- A web build had no place for files the page fetches. `public/` is copied into the build as it
+  is (`public/data.json` is served as `data.json`); `aiol ui tree` and the dev server serve it.
+  A window app with a `public/` folder is refused with a clear message for now.
+- `TextField` had no way to react to typing (resetting "Show more" when the search changes):
+  `on_change: |text| ...`, called once the state holds the new text.
+- `Binding<Str>` without `use std.ui.{Binding}` was "unknown type `Binding`". An unknown type
+  that another module exports now says where it is, with a fix that adds it to the file's
+  `use std.ui.{...}`. `bind x` where `x` is already a `Binding` parameter says to pass it on
+  without `bind`, with a fix.
+- One click that changed a list and the route crashed the page ("insertBefore ... not a child").
+  A view that may wait (it calls a closure, so it became async) awaited its own parameters while
+  drawing, and the region it drew into was replaced meanwhile. Drawing code (regions, list items,
+  content blocks, parameter values) no longer waits, and a view that resumes after its part of
+  the page went away draws nothing. UI tree test.
+
+3 AIOL and 3 TypeScript runs of each (`results/ui2-2026-12-29`, see the README). Every
+`contacts` run passed every case; every failed `catalog` case was one ambiguous line of TASK.md.
+
+| # | friction | fix |
+|---|---|---|
+| 88 | The first route also answered to its own name: with `Home` first, `#/home` opened it instead of "Not found" (3 `contacts` runs renamed it `ContactList` or `AllContacts`) | the first variant without fields is `#/` only. An `Int` in an address must be written plainly (`#/contact/01` names no route) |
+| 89 | `not_found: .List` (unknown addresses show the list) kept the address on every visit to the list, so after "Back" the address still named the product and the browser's back skipped a screen (all 3 `catalog` runs; their first attempts failed that case, then each added a route of its own) | the address is kept only while it names no route; once the app navigates, the address follows the route again. UI tree test |
+| 90 | `aiol ui tree --do 'back'` from the first page left the app, and the tool waited until "the browser did not finish in 99s" (2 `catalog` runs, 3 calls) | the step fails at once: "there is no page before this one: the app started here" |
+| 91 | `Text` collapsed runs of spaces, and AIOL has no CSS to change it (5 runs noted it; names are "shown exactly as saved") | `Text` shows its string as it is, spaces and line breaks included; `ui tree` reports a text with the spaces the page shows |
+| 92 | A long name in a `Button` next to a `Text` in a `Row` squeezed the text to 0 px wide (1 run noticed, and stacked them instead) | a `Button` breaks a label that does not fit; `ui tree` warns that it wrapped |
+| 93 | `aiol explain task`, `aiol explain view`: "unknown code"; `aiol query task`: "did you mean `List.last`" | `explain` with a word says it takes a code and where to read instead; `query` with a keyword points to `aiol spec ui` or `aiol spec` |
+
+Open: a window app does not carry `public/` yet.
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

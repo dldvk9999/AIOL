@@ -28,7 +28,9 @@ pub fn load(root: &Path) -> Result<Compilation, String> {
 
 fn find<'a>(idx: &'a Index, q: &str) -> Result<&'a Symbol, Out> {
     idx.lookup(q).map_err(|cands| {
-        if cands.is_empty() {
+        if let Some(kw) = crate::keyword_guide(q) {
+            Out::err(format!("`{q}` is a keyword, not a symbol. {kw}"))
+        } else if cands.is_empty() {
             Out::err(format!("no symbol `{q}`"))
         } else if cands.len() > 1 && cands.iter().all(|c| c.ends_with(&format!(".{q}")) || c == q) {
             Out { text: format!("`{q}` is ambiguous; use one of:\n  {}", cands.join("\n  ")), json: json!({ "error": "ambiguous", "candidates": cands }), is_error: true }

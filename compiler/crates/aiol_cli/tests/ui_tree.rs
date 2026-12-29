@@ -135,3 +135,74 @@ fn any_page_can_be_read_with_page() {
     assert!(text.contains("small-target: Button \"Add\""), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const ROUTES: &str = r#"use std.ui.{Button, Column, Router, Text}
+
+pub enum Page {
+  Home
+  Item(id: Int)
+  Missing
+}
+
+view Show(name: Str, done: fn()) {
+  Column {
+    Text(name)
+    Button("Done", on_click: || done())
+  }
+}
+
+pub view Main() {
+  state page = Page.Home
+  state names = ["a", "b"]
+
+  Router(bind page, not_found: .Missing) {
+    match page {
+      Home => Button("Open", on_click: || page = .Item(id: 1))
+      Item(id) => match names.get(id) {
+        none => Text("gone")
+        Some(n) => Show(name: n, done: || finish())
+      }
+      Missing => Text("Not found")
+    }
+  }
+
+  fn finish() {
+    names = ["x", "y"]
+    page = .Home
+  }
+}
+"#;
+
+#[test]
+fn routes_unknown_addresses_and_public_files() {
+    let dir = package("routes");
+    std::fs::write(dir.join("src/main.aiol"), ROUTES).unwrap();
+    std::fs::create_dir_all(dir.join("public/data")).unwrap();
+    std::fs::write(dir.join("public/data/names.json"), "[\"a\"]").unwrap();
+    // `public/` goes into the web build as it is.
+    let (out, text) = aiol(&dir, &["build", "--target", "web"]);
+    assert!(out.status.success(), "{text}");
+    assert_eq!(std::fs::read_to_string(dir.join("dist/web/data/names.json")).unwrap(), "[\"a\"]");
+    // Changing the list a region reads and the route in one click redraws once, without errors.
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"click "Open"; click "Done""#]);
+    if !browser_here(&text) {
+        return;
+    }
+    assert!(out.status.success() && text.contains("Button \"Open\" @") && !text.contains("errors:"), "{text}");
+    // An address that names no route shows `not_found` and stays as typed; the first route is
+    // `#/` only, so `#/home` names no route either.
+    for addr in ["#/nope", "#/home", "#/item/01"] {
+        let (out, text) = aiol(&dir, &["ui", "tree", "--route", addr]);
+        assert!(out.status.success() && text.starts_with(&format!("480x720 light {addr}\n")) && text.contains("Text \"Not found\""), "{text}");
+    }
+    // Going back from the first page is a failed step, not a wait.
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", "back"]);
+    assert!(out.status.code() == Some(1) && text.contains("FAIL  back: there is no page before this one"), "{text}");
+    // `not_found` may be a real route: after navigating, the address follows the route again.
+    std::fs::write(dir.join("src/main.aiol"), ROUTES.replace("not_found: .Missing", "not_found: .Home").replace("Text(name)", "Text(\"${name}  two\")")).unwrap();
+    let (out, text) = aiol(&dir, &["ui", "tree", "--route", "#/nope", "--do", r#"click "Open""#]);
+    assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"b  two\""), "{text}");
+    let (out, text) = aiol(&dir, &["ui", "tree", "--route", "#/nope", "--do", r#"click "Open"; click "Done"; back"#]);
+    assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"y  two\""), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

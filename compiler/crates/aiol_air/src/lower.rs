@@ -92,6 +92,8 @@ struct L<'a> {
     cell_locals: HashSet<LocalId>,
     box_locals: HashSet<LocalId>,
     prop_locals: HashSet<LocalId>,
+    /// The next `lift` is a value worked out while drawing (a thunk, a list, a key): sync.
+    lift_sync: bool,
 }
 
 /// Lower the reachable part of a checked program: `main`, tests and what they use.
@@ -110,6 +112,7 @@ pub fn lower(prog: &Program, src: &dyn Fn(Span) -> String) -> Air {
         cell_locals: HashSet::new(),
         box_locals: HashSet::new(),
         prop_locals: HashSet::new(),
+        lift_sync: false,
     };
     let main = prog.main.map(|m| l.fn_index(m));
     let main_returns_result = prog.main.map_or(false, |m| matches!(prog.fns[m as usize].sig.ret, Ty::Result(..)));
@@ -338,6 +341,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: def.may_suspend,
+            sync: false,
             has_outs: cx.has_outs,
         }
     }
@@ -364,6 +368,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: t.may_suspend,
+            sync: false,
             has_outs: false,
         }));
         idx
@@ -388,6 +393,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: false,
+            sync: false,
             has_outs: false,
         }));
         let idx = self.consts.len() as u32;
@@ -418,6 +424,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: false,
+            sync: false,
             has_outs: false,
         }));
         self.pred_map.insert(adt, fidx);
@@ -1598,6 +1605,7 @@ impl<'a> L<'a> {
     /// A closure over every local in scope (views do not record captures for the code they
     /// turn into closures): `[locals..., h?, params...]`. With `handle` its body draws.
     fn lift(&mut self, handle: bool, params: impl FnOnce(&mut Self) -> Vec<VarId>, body: impl FnOnce(&mut Self) -> Operand) -> Operand {
+        let sync = handle || std::mem::take(&mut self.lift_sync);
         let mut caps: Vec<(LocalId, VarId)> = self.cx.locals.iter().map(|(l, v)| (*l, *v)).collect();
         caps.sort_unstable();
         let saved = std::mem::replace(&mut self.cx, Cx { blocks: vec![Vec::new()], ..Default::default() });
@@ -1628,6 +1636,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: false,
+            sync,
             has_outs: false,
         }));
         let cap_ops = caps.iter().map(|(_, v)| Operand::Var(*v)).collect();
@@ -1636,6 +1645,7 @@ impl<'a> L<'a> {
 
     /// `() -> value of e`, for a view argument or a derived `let`.
     fn thunk(&mut self, e: &'a Expr) -> Operand {
+        self.lift_sync = true;
         self.lift(
             false,
             |_| vec![],
@@ -1707,6 +1717,7 @@ impl<'a> L<'a> {
     /// writes from a run that a newer run (or the view going away) replaced are dropped.
     fn ui_task(&mut self, deps: &'a [Expr], body: &'a ast::Block) {
         let Some(h) = self.cx.ui_parent else { return };
+        self.lift_sync = true;
         let dep_list = self.lift(
             false,
             |_| vec![],
@@ -1750,6 +1761,7 @@ impl<'a> L<'a> {
             Ty::Map(k, v) => Ty::Tuple(vec![(**k).clone(), (**v).clone()]),
             _ => Ty::Unit,
         };
+        self.lift_sync = true;
         let list = self.lift(
             false,
             |_| vec![],
@@ -1763,6 +1775,7 @@ impl<'a> L<'a> {
             },
         );
         let et = elem_ty.clone();
+        self.lift_sync = true;
         let key_fn = self.lift(
             false,
             |s| {
@@ -1914,6 +1927,7 @@ impl<'a> L<'a> {
             vars: cx.vars,
             body: cx.blocks.into_iter().next().unwrap(),
             is_async: self.prog.tables.lambda_suspends.get(&e.id).copied().unwrap_or(false),
+            sync: false,
             has_outs: false,
         }));
         self.set_tmp(ty, Rv::Closure(idx, cap_ops))

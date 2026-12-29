@@ -1434,3 +1434,22 @@ const CARD_NOTES: &[&str] = &[
     "env.args",
     "env.exit",
 ];
+
+/// Where a language keyword is explained (`aiol query task` finds no symbol).
+pub fn keyword_guide(word: &str) -> Option<&'static str> {
+    match word {
+        "view" | "state" | "task" | "bind" | "Binding" => Some("Views, `state`, `task` and `bind` are in the UI guide: `aiol spec ui`."),
+        "fn" | "let" | "var" | "match" | "if" | "for" | "while" | "loop" | "type" | "enum" | "impl" | "interface" | "uses" | "test" | "expect" | "use" | "pub" | "const" => {
+            Some("The language card explains it: `aiol spec`.")
+        }
+        _ => None,
+    }
+}
+
+/// What to read instead, for a word that is not a diagnostic code.
+pub fn guide_for(word: &str) -> String {
+    match keyword_guide(word) {
+        Some(g) => g.to_string(),
+        None => format!("For a std name: `aiol query {word}`; to search std: `aiol std search {word}`; the language: `aiol spec`; views: `aiol spec ui`."),
+    }
+}

@@ -86,7 +86,7 @@ pub fn html_page(title: &str, script: &str) -> String {
   .aiol-col > :is(.aiol-button, .aiol-seg, .aiol-check, .aiol-spinner, .aiol-image) {{ align-self: flex-start; }}
   :root {{ --aiol-fg: #1d1d1f; --aiol-muted: #6e6e73; --aiol-primary: #0a66d9; --aiol-danger: #c62828; --aiol-success: #1e7d34; --aiol-line: #c7c7cc; --aiol-surface: #fff; --aiol-hover: #f2f2f7; }}
   @media (prefers-color-scheme: dark) {{ :root {{ --aiol-fg: #f2f2f7; --aiol-muted: #98989d; --aiol-primary: #4c9bff; --aiol-danger: #ff6b6b; --aiol-success: #4cd964; --aiol-line: #48484a; --aiol-surface: #2c2c2e; --aiol-hover: #3a3a3c; }} }}
-  .aiol-text {{ font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; min-width: 0; }}
+  .aiol-text {{ font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; }}
   .aiol-text[data-color="muted"] {{ color: var(--aiol-muted); }}
   .aiol-text[data-color="primary"] {{ color: var(--aiol-primary); }}
   .aiol-text[data-color="danger"] {{ color: var(--aiol-danger); }}
@@ -106,6 +106,7 @@ pub fn html_page(title: &str, script: &str) -> String {
   .aiol-text[data-style="caption"] {{ font-size: 13px; color: #6e6e73; }}
   .aiol-strike {{ text-decoration: line-through; color: var(--aiol-muted); }}
   .aiol-button, .aiol-seg-item {{ font: inherit; font-size: 15px; padding: 6px 14px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; cursor: pointer; }}
+  .aiol-button {{ overflow-wrap: anywhere; min-width: 0; }}
   .aiol-button:hover, .aiol-seg-item:hover {{ background: #f2f2f7; }}
   .aiol-button:focus-visible, .aiol-seg-item:focus-visible, .aiol-field:focus-visible {{ outline: 2px solid #0a84ff; outline-offset: 1px; }}
   .aiol-field {{ font: inherit; font-size: 15px; padding: 6px 10px; border-radius: 8px; border: 1px solid #c7c7cc; background: #fff; color: inherit; min-width: 0; }}
@@ -170,7 +171,8 @@ fn async_fns(air: &Air) -> Vec<bool> {
     loop {
         let mut changed = false;
         for (i, f) in air.fns.iter().enumerate() {
-            if !a[i] && awaits_any(&f.body, &a) {
+            // Drawing code never waits (see `AFn::sync`).
+            if !a[i] && !f.sync && awaits_any(&f.body, &a) {
                 a[i] = true;
                 changed = true;
             }

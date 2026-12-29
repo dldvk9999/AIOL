@@ -44,8 +44,9 @@ pub extern "aiol" view Text(text: Str, style: TextStyle = .Body, color: Color = 
 /// A push button; `label` is also what screen readers say.
 pub extern "aiol" view Button(label: Str, on_click: fn(), style: ButtonStyle = .Default, disabled: Bool = false) uses ui
 
-/// A one-line text input bound to a `Str` state; Enter calls `on_submit`.
-pub extern "aiol" view TextField(value: Binding<Str>, placeholder: Str = "", on_submit: fn() = || {}) uses ui
+/// A one-line text input bound to a `Str` state; Enter calls `on_submit`, and typing calls
+/// `on_change` with the new text once the state holds it.
+pub extern "aiol" view TextField(value: Binding<Str>, placeholder: Str = "", on_submit: fn() = || {}, on_change: fn(Str) = |_| {}) uses ui
 
 /// A check box; a click calls `on_change` with the new value (the box shows `checked`).
 pub extern "aiol" view Checkbox(checked: Bool, on_change: fn(Bool), label: Str = "") uses ui
@@ -71,5 +72,7 @@ pub extern "aiol" view Divider() uses ui
 /// Shows the page for `route` (a state of an enum: `Router(bind route) { match route { ... } }`).
 /// On the web the route is in the address (`#/detail/5` for `Detail(id: 5)`, `#/` for the first
 /// variant), so links, reload and the back button work; setting the state navigates.
+/// An address that names no route selects `not_found` and stays in the address bar; without
+/// `not_found` it goes back to the current route.
 @reflect
-pub extern "aiol" view Router<R>(route: Binding<R>, content: fn()) uses ui
+pub extern "aiol" view Router<R>(route: Binding<R>, not_found: R? = none, content: fn()) uses ui

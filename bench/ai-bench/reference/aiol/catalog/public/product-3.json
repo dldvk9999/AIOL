@@ -1,0 +1,7 @@
+{
+ "id": 3,
+ "name": "Teapot",
+ "price_cents": 3200,
+ "stock": 5,
+ "description": "Glass teapot with a steel strainer."
+}

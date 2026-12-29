@@ -1,0 +1,237 @@
+{
+ "name": "catalog-ts",
+ "lang": "ts",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 0,
+   "secs": 240.9,
+   "timed_out": false,
+   "passed": 31,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 31,
+   "first_builds": true,
+   "tool_calls": 28,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 68613
+   },
+   "failures": [
+    {
+     "case": "the list, by name",
+     "args": [],
+     "expected": [
+      "7 products",
+      "$1,299.50 \u00b7 2 in stock",
+      "$12.50 \u00b7 4 in stock",
+      "$24.50 \u00b7 3 in stock",
+      "$7.99 \u00b7 sold out",
+      "$0.05 \u00b7 100 in stock",
+      "[By name]",
+      "[By price]",
+      "[Coffee grinder]",
+      "[Cup & saucer]",
+      "[Kettle]",
+      "[Mug]",
+      "[Spoon]",
+      "[Show more]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "search goes back to 5",
+     "args": [
+      "click \"Show more\"",
+      "type \"Search\" \"item\""
+     ],
+     "expected": [
+      "12 products",
+      "[Item 01]",
+      "[Item 05]",
+      "[Show more]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '12 products' (in this order: ['12 products']); the page shows ['5 products', '$12.07 \u00b7 1 in stock', '$11.07 \u00b7 2 in stock', '$10.07 \u00b7 sold out', '$9.07 \u00b7 1 in stock', '$8.07 \u00b7 2 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "Back opens the list",
+     "args": [
+      "route #/product/1",
+      "click \"Back\""
+     ],
+     "expected": [
+      "7 products",
+      "[By name]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "the back button",
+     "args": [
+      "click \"Mug\"",
+      "back"
+     ],
+     "expected": [
+      "7 products",
+      "[Coffee grinder]",
+      "[Cup & saucer]",
+      "[Kettle]",
+      "[Mug]",
+      "[Spoon]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "an unknown address shows the list",
+     "args": [
+      "route #/about"
+     ],
+     "expected": [
+      "7 products",
+      "[By name]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 1,
+   "secs": 366.6,
+   "timed_out": false,
+   "passed": 31,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 31,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 86610
+   },
+   "failures": [
+    {
+     "case": "the list, by name",
+     "args": [],
+     "expected": [
+      "7 products",
+      "$1,299.50 \u00b7 2 in stock",
+      "$12.50 \u00b7 4 in stock",
+      "$24.50 \u00b7 3 in stock",
+      "$7.99 \u00b7 sold out",
+      "$0.05 \u00b7 100 in stock",
+      "[By name]",
+      "[By price]",
+      "[Coffee grinder]",
+      "[Cup & saucer]",
+      "[Kettle]",
+      "[Mug]",
+      "[Spoon]",
+      "[Show more]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "search goes back to 5",
+     "args": [
+      "click \"Show more\"",
+      "type \"Search\" \"item\""
+     ],
+     "expected": [
+      "12 products",
+      "[Item 01]",
+      "[Item 05]",
+      "[Show more]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '12 products' (in this order: ['12 products']); the page shows ['5 products', '$12.07 \u00b7 1 in stock', '$11.07 \u00b7 2 in stock', '$10.07 \u00b7 sold out', '$9.07 \u00b7 1 in stock', '$8.07 \u00b7 2 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "Back opens the list",
+     "args": [
+      "route #/product/1",
+      "click \"Back\""
+     ],
+     "expected": [
+      "7 products",
+      "[By name]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "the back button",
+     "args": [
+      "click \"Mug\"",
+      "back"
+     ],
+     "expected": [
+      "7 products",
+      "[Coffee grinder]",
+      "[Cup & saucer]",
+      "[Kettle]",
+      "[Mug]",
+      "[Spoon]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    },
+    {
+     "case": "an unknown address shows the list",
+     "args": [
+      "route #/about"
+     ],
+     "expected": [
+      "7 products",
+      "[By name]"
+     ],
+     "expected_exit": 0,
+     "got": "missing '7 products' (in this order: ['7 products']); the page shows ['5 products', '$1,299.50 \u00b7 2 in stock', '$12.50 \u00b7 4 in stock', '$24.50 \u00b7 3 in stock', '$7.99 \u00b7 sold out', '$0.05 \u00b7 100 in stock']",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "ts",
+   "task": "catalog",
+   "run": 2,
+   "secs": 284.6,
+   "timed_out": false,
+   "passed": 36,
+   "cases": 36,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 36,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 74255
+   },
+   "failures": []
+  }
+ ]
+}

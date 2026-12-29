@@ -157,8 +157,8 @@ impl Drop for Server {
     }
 }
 
-/// Generated files by path, then each folder in turn (the build, then the package folder for
-/// an `Image("assets/x.png")`).
+/// Generated files by path, then each folder in turn (the build, with the package's `public/`
+/// files in it).
 fn serve(files: HashMap<String, (Vec<u8>, &'static str)>, roots: Vec<PathBuf>) -> Result<Server, String> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| format!("cannot open a local port: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -231,8 +231,10 @@ pub fn render(comp: &Compilation, opts: &TreeOpts) -> Result<Value, String> {
         return Err("`aiol ui tree` shows an app whose entry is `pub view Main` (in src/main.aiol)".into());
     }
     let dir = comp.root.join(".aiol").join("build").join("ui-tree");
+    // A fresh folder, so a file taken out of `public/` is gone here too.
+    let _ = std::fs::remove_dir_all(&dir);
     aiol_driver::build::build_web(comp, &dir)?;
-    render_dir(&dir, vec![dir.clone(), comp.root.clone()], opts)
+    render_dir(&dir, vec![dir.clone()], opts)
 }
 
 /// Any web page: `dir/index.html` and the files beside it (`aiol ui tree --page dir`).

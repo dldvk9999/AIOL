@@ -545,6 +545,11 @@ fn cmd_explain(a: &Args) {
         Some(c) => {
             println!("{}: {}\n\n{}\n\nwrong:\n    {}\n\nright:\n    {}", c.code, c.summary, c.rule, c.bad.replace('\n', "\n    "), c.good.replace('\n', "\n    "));
         }
+        None if !code.starts_with(['E', 'W']) || !code[1..].chars().all(|c| c.is_ascii_digit()) => fail(format!(
+            "`aiol explain` takes a diagnostic code such as E2027, not `{}`. {}",
+            a.positional[0],
+            aiol_query::guide_for(&a.positional[0])
+        )),
         None => fail(format!("unknown code `{code}`")),
     }
 }

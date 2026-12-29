@@ -22,6 +22,11 @@
 
   // ------------------------------------------------------------------ widgets
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+  // A widget's text as the page shows it: runs of spaces stay where its CSS keeps them.
+  const shown = (el) => {
+    const ws = el.ownerDocument.defaultView.getComputedStyle(el).whiteSpace;
+    return /^(pre|pre-wrap|break-spaces)$/.test(ws) ? (el.textContent || "") : clean(el.textContent);
+  };
   function kindOf(el) {
     const c = el.classList;
     if (c.contains("aiol-scroll")) return "Scroll";
@@ -65,7 +70,7 @@
     const d = el.dataset || {};
     switch (w) {
       case "Text":
-        n.text = clean(el.textContent);
+        n.text = shown(el);
         if (d.style && d.style !== "body") n.style = d.style;
         if (d.color && d.color !== "default") n.color = d.color;
         if (el.classList.contains("aiol-strike")) n.strike = true;
@@ -248,6 +253,8 @@
         break;
       }
       case "back":
+        // Going back from the first page would leave the app (and the tool would wait in vain).
+        if (win.navigation && !win.navigation.canGoBack) throw new Error("there is no page before this one: the app started here");
         win.history.back();
         break;
       default:

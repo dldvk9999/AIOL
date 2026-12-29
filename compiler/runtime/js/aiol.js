@@ -872,6 +872,9 @@ const $rt = (() => {
     try { uiGuard(e.fn); } finally { observer = prev; }
   }
   function effect(owner, fn) {
+    // A view that waited (`state x = storage.load(...)`) may resume after its part of the page
+    // went away: it then draws nothing.
+    if (owner.dead) return;
     const e = { fn, deps: new Set(), subs: null, dead: false };
     owner.effects.push(e);
     runEffect(e);
@@ -904,7 +907,8 @@ const $rt = (() => {
     const segs = path.replace(/^\/+|\/+$/g, "").split("/").filter((x) => x !== "").map(decodeURIComponent);
     if (!d || d.k !== "enum") { const r = segs.length ? decodeJson(t, segs[0]) : null; return r && r.ok ? r.v : null; }
     if (segs.length === 0) return d.variants[0][1].length === 0 ? { $a: d.adt, $v: 0 } : null;
-    const vi = d.variants.findIndex(([n]) => kebab(n) === segs[0]);
+    // The first variant without fields is `/` only (`#/home` is not an address of `Home`).
+    const vi = d.variants.findIndex(([n, fs], i) => kebab(n) === segs[0] && !(i === 0 && fs.length === 0));
     if (vi < 0) return null;
     const fields = d.variants[vi][1];
     if (segs.length !== fields.length + 1) return null;
@@ -914,14 +918,18 @@ const $rt = (() => {
       const k = T[ft] ? T[ft].k : "dyn";
       const raw = segs[i + 1];
       if (k === "str") o[f] = raw;
-      else if (k === "int") { if (!/^-?\d+$/.test(raw)) return null; o[f] = Number(raw); }
+      else if (k === "int") { if (!/^(0|-?[1-9]\d*)$/.test(raw)) return null; o[f] = Number(raw); }
       else if (k === "float") { const n = Number(raw); if (raw === "" || Number.isNaN(n)) return null; o[f] = n; }
       else if (k === "bool") { if (raw !== "true" && raw !== "false") return null; o[f] = raw === "true"; }
       else { const r = decodeJson(ft, raw); if (!r.ok) return null; o[f] = r.v; }
     }
     return o;
   }
-  function insert(h, node) { h.el.insertBefore(node, h.before); }
+  function insert(h, node) {
+    if (h.owner && h.owner.dead) return;
+    if (h.before && h.before.parentNode !== h.el) return;
+    h.el.insertBefore(node, h.before);
+  }
   function marker() { return document.createComment(""); }
   function removeRange(a, b) { const p = a.parentNode; let n = a; for (;;) { const next = n.nextSibling; p.removeChild(n); if (n === b) break; n = next; } }
   function clearBetween(a, b) { while (a.nextSibling && a.nextSibling !== b) a.parentNode.removeChild(a.nextSibling); }
@@ -1069,13 +1077,13 @@ const $rt = (() => {
       effect(h.owner, () => { e.dataset.style = BUTTON_STYLES[style().$v]; e.disabled = disabled(); });
       e.addEventListener("click", () => call(onClick));
     },
-    std_ui_TextField: (h, value, placeholder, onSubmit) => {
+    std_ui_TextField: (h, value, placeholder, onSubmit, onChange) => {
       const e = elem("input", "aiol-field");
       e.type = "text";
       insert(h, e);
       effect(h.owner, () => { const v = value.get(); if (e.value !== v) e.value = v; });
       effect(h.owner, () => { e.placeholder = placeholder(); });
-      e.addEventListener("input", () => call(value.set, e.value));
+      e.addEventListener("input", () => { const v = e.value; call(value.set, v); call(onChange, v); });
       e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing) call(onSubmit); });
     },
     std_ui_Checkbox: (h, checked, onChange, label) => {
@@ -1149,18 +1157,23 @@ const $rt = (() => {
       });
     },
     ui_task_set: (run, c, v) => { if (run.alive) U.ui_set(c, v); },
-    std_ui_Router: (t, h, route, content) => {
+    std_ui_Router: (t, h, route, notFound, content) => {
       const hasHistory = typeof window !== "undefined" && window.history && window.location;
       const here = () => (hasHistory ? window.location.hash.replace(/^#/, "") : "");
+      // An unknown address selects `not_found` (when given), which keeps the address as typed.
+      const parse = (p) => { const r = routeParse(p, t); return r !== null ? r : untrack(notFound); };
       if (hasHistory) {
-        const start = routeParse(here() || "/", t);
+        const start = parse(here() || "/");
         if (start !== null && here() !== "") route.set(start);
         else history.replaceState(history.state, "", "#" + routePath(untrack(route.get), t));
-        const onPop = () => { const r = routeParse(here() || "/", t); if (r !== null) route.set(r); };
+        const onPop = () => { const r = parse(here() || "/"); if (r !== null) route.set(r); };
         window.addEventListener("popstate", onPop);
         h.owner.cleanups.push(() => window.removeEventListener("popstate", onPop));
         effect(h.owner, () => {
-          const p = routePath(route.get(), t);
+          const cur = route.get(), nf = untrack(notFound);
+          // `not_found` keeps an unknown address as typed; once the app navigates, the address follows.
+          if (nf !== null && eq(cur, nf) && routeParse(here() || "/", t) === null) return;
+          const p = routePath(cur, t);
           if (p !== here()) history.pushState(null, "", "#" + p);
         });
       }

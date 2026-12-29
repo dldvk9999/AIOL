@@ -66,6 +66,10 @@ pub struct AFn {
     pub body: Vec<Stmt>,
     /// May suspend: async on the web target.
     pub is_async: bool,
+    /// Drawing code (a region or list item, content, a view argument, a list or its keys): runs
+    /// to the end without waiting. A view itself may wait (`state x = storage.load(..)`), and
+    /// what it draws after that is dropped if its part of the page went away meanwhile.
+    pub sync: bool,
     /// Has `mut` parameters: returns `(result, out1, ...)` as a tuple.
     pub has_outs: bool,
 }

@@ -1,0 +1,7 @@
+{
+ "id": 1,
+ "name": "Kettle",
+ "price_cents": 2450,
+ "stock": 3,
+ "description": "A 1.7 litre kettle that switches off by itself."
+}

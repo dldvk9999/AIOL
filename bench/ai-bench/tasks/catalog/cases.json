@@ -1,0 +1,832 @@
+{
+ "cases": [
+  {
+   "name": "the list, by name",
+   "steps": [],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "7 products",
+    "$1,299.50 · 2 in stock",
+    "$12.50 · 4 in stock",
+    "$24.50 · 3 in stock",
+    "$7.99 · sold out",
+    "$0.05 · 100 in stock"
+   ],
+   "buttons": [
+    "By name",
+    "By price",
+    "Coffee grinder",
+    "Cup & saucer",
+    "Kettle",
+    "Mug",
+    "Spoon",
+    "Show more"
+   ],
+   "no_button": [
+    "Tea towel",
+    "Teapot",
+    "Retry"
+   ],
+   "fields": {
+    "Search": ""
+   },
+   "not_see": [
+    "Loading products…"
+   ]
+  },
+  {
+   "name": "show more",
+   "steps": [
+    "click \"Show more\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "7 products",
+    "$0.05 · 100 in stock",
+    "$4.50 · 12 in stock",
+    "$32.00 · 5 in stock"
+   ],
+   "buttons": [
+    "Coffee grinder",
+    "Cup & saucer",
+    "Kettle",
+    "Mug",
+    "Spoon",
+    "Tea towel",
+    "Teapot"
+   ],
+   "no_button": [
+    "Show more"
+   ]
+  },
+  {
+   "name": "by price",
+   "steps": [
+    "click \"By price\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "$0.05 · 100 in stock",
+    "$4.50 · 12 in stock",
+    "$7.99 · sold out",
+    "$12.50 · 4 in stock",
+    "$24.50 · 3 in stock"
+   ],
+   "buttons": [
+    "Spoon",
+    "Tea towel",
+    "Mug",
+    "Cup & saucer",
+    "Kettle",
+    "Show more"
+   ],
+   "no_button": [
+    "Teapot",
+    "Coffee grinder"
+   ]
+  },
+  {
+   "name": "by price, then more",
+   "steps": [
+    "click \"By price\"",
+    "click \"Show more\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "buttons": [
+    "Spoon",
+    "Tea towel",
+    "Mug",
+    "Cup & saucer",
+    "Kettle",
+    "Teapot",
+    "Coffee grinder"
+   ],
+   "no_button": [
+    "Show more"
+   ],
+   "see": []
+  },
+  {
+   "name": "back to by name",
+   "steps": [
+    "click \"By price\"",
+    "click \"By name\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "buttons": [
+    "Coffee grinder",
+    "Cup & saucer",
+    "Kettle",
+    "Mug",
+    "Spoon",
+    "Show more"
+   ],
+   "see": []
+  },
+  {
+   "name": "ties sort by name, then id",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 3, \"name\": \"b\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 1, \"name\": \"B\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 2, \"name\": \"a\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 4, \"name\": \"A\", \"price_cents\": 50, \"stock\": 1}]"
+   },
+   "buttons": [
+    "a",
+    "A",
+    "B",
+    "b"
+   ],
+   "see": [
+    "4 products"
+   ]
+  },
+  {
+   "name": "price ties sort by name, then id",
+   "steps": [
+    "click \"By price\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 3, \"name\": \"b\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 1, \"name\": \"B\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 2, \"name\": \"a\", \"price_cents\": 100, \"stock\": 1}, {\"id\": 4, \"name\": \"A\", \"price_cents\": 50, \"stock\": 1}]"
+   },
+   "buttons": [
+    "A",
+    "a",
+    "B",
+    "b"
+   ],
+   "see": []
+  },
+  {
+   "name": "search ignores case and spaces",
+   "steps": [
+    "type \"Search\" \"  TEA \""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "2 products"
+   ],
+   "buttons": [
+    "Tea towel",
+    "Teapot"
+   ],
+   "no_button": [
+    "Kettle",
+    "Show more"
+   ]
+  },
+  {
+   "name": "one match",
+   "steps": [
+    "type \"Search\" \"grind\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "1 product",
+    "$1,299.50 · 2 in stock"
+   ],
+   "buttons": [
+    "Coffee grinder"
+   ]
+  },
+  {
+   "name": "no match",
+   "steps": [
+    "type \"Search\" \"  zz z \""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "No products match \"zz z\""
+   ],
+   "no_button": [
+    "Kettle",
+    "Show more"
+   ],
+   "not_see": [
+    "0 products",
+    "No products yet"
+   ]
+  },
+  {
+   "name": "search goes back to 5",
+   "steps": [
+    "click \"Show more\"",
+    "type \"Search\" \"item\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1}, {\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2}, {\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0}, {\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1}, {\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2}, {\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0}, {\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1}, {\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2}, {\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0}, {\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1}, {\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2}, {\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0}]",
+    "product-1.json": "{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1, \"description\": \"Number 1.\"}",
+    "product-2.json": "{\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2, \"description\": \"Number 2.\"}",
+    "product-3.json": "{\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0, \"description\": \"Number 3.\"}",
+    "product-4.json": "{\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1, \"description\": \"Number 4.\"}",
+    "product-5.json": "{\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2, \"description\": \"Number 5.\"}",
+    "product-6.json": "{\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0, \"description\": \"Number 6.\"}",
+    "product-7.json": "{\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1, \"description\": \"Number 7.\"}",
+    "product-8.json": "{\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2, \"description\": \"Number 8.\"}",
+    "product-9.json": "{\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0, \"description\": \"Number 9.\"}",
+    "product-10.json": "{\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1, \"description\": \"Number 10.\"}",
+    "product-11.json": "{\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2, \"description\": \"Number 11.\"}",
+    "product-12.json": "{\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0, \"description\": \"Number 12.\"}"
+   },
+   "see": [
+    "12 products"
+   ],
+   "buttons": [
+    "Item 01",
+    "Item 05",
+    "Show more"
+   ],
+   "no_button": [
+    "Item 06"
+   ]
+  },
+  {
+   "name": "a sort click goes back to 5",
+   "steps": [
+    "click \"Show more\"",
+    "click \"By price\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1}, {\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2}, {\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0}, {\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1}, {\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2}, {\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0}, {\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1}, {\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2}, {\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0}, {\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1}, {\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2}, {\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0}]",
+    "product-1.json": "{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1, \"description\": \"Number 1.\"}",
+    "product-2.json": "{\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2, \"description\": \"Number 2.\"}",
+    "product-3.json": "{\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0, \"description\": \"Number 3.\"}",
+    "product-4.json": "{\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1, \"description\": \"Number 4.\"}",
+    "product-5.json": "{\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2, \"description\": \"Number 5.\"}",
+    "product-6.json": "{\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0, \"description\": \"Number 6.\"}",
+    "product-7.json": "{\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1, \"description\": \"Number 7.\"}",
+    "product-8.json": "{\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2, \"description\": \"Number 8.\"}",
+    "product-9.json": "{\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0, \"description\": \"Number 9.\"}",
+    "product-10.json": "{\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1, \"description\": \"Number 10.\"}",
+    "product-11.json": "{\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2, \"description\": \"Number 11.\"}",
+    "product-12.json": "{\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0, \"description\": \"Number 12.\"}"
+   },
+   "buttons": [
+    "Item 12",
+    "Item 08",
+    "Show more"
+   ],
+   "no_button": [
+    "Item 07"
+   ],
+   "see": []
+  },
+  {
+   "name": "show more twice shows all",
+   "steps": [
+    "click \"Show more\"",
+    "click \"Show more\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1}, {\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2}, {\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0}, {\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1}, {\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2}, {\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0}, {\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1}, {\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2}, {\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0}, {\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1}, {\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2}, {\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0}]",
+    "product-1.json": "{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1, \"description\": \"Number 1.\"}",
+    "product-2.json": "{\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2, \"description\": \"Number 2.\"}",
+    "product-3.json": "{\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0, \"description\": \"Number 3.\"}",
+    "product-4.json": "{\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1, \"description\": \"Number 4.\"}",
+    "product-5.json": "{\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2, \"description\": \"Number 5.\"}",
+    "product-6.json": "{\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0, \"description\": \"Number 6.\"}",
+    "product-7.json": "{\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1, \"description\": \"Number 7.\"}",
+    "product-8.json": "{\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2, \"description\": \"Number 8.\"}",
+    "product-9.json": "{\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0, \"description\": \"Number 9.\"}",
+    "product-10.json": "{\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1, \"description\": \"Number 10.\"}",
+    "product-11.json": "{\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2, \"description\": \"Number 11.\"}",
+    "product-12.json": "{\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0, \"description\": \"Number 12.\"}"
+   },
+   "buttons": [
+    "Item 01",
+    "Item 10",
+    "Item 11",
+    "Item 12"
+   ],
+   "no_button": [
+    "Show more"
+   ],
+   "see": []
+  },
+  {
+   "name": "sort and count stay after a product",
+   "steps": [
+    "click \"By price\"",
+    "click \"Show more\"",
+    "click \"Item 05\"",
+    "click \"Back\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1}, {\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2}, {\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0}, {\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1}, {\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2}, {\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0}, {\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1}, {\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2}, {\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0}, {\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1}, {\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2}, {\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0}]",
+    "product-1.json": "{\"id\": 1, \"name\": \"Item 01\", \"price_cents\": 1207, \"stock\": 1, \"description\": \"Number 1.\"}",
+    "product-2.json": "{\"id\": 2, \"name\": \"Item 02\", \"price_cents\": 1107, \"stock\": 2, \"description\": \"Number 2.\"}",
+    "product-3.json": "{\"id\": 3, \"name\": \"Item 03\", \"price_cents\": 1007, \"stock\": 0, \"description\": \"Number 3.\"}",
+    "product-4.json": "{\"id\": 4, \"name\": \"Item 04\", \"price_cents\": 907, \"stock\": 1, \"description\": \"Number 4.\"}",
+    "product-5.json": "{\"id\": 5, \"name\": \"Item 05\", \"price_cents\": 807, \"stock\": 2, \"description\": \"Number 5.\"}",
+    "product-6.json": "{\"id\": 6, \"name\": \"Item 06\", \"price_cents\": 707, \"stock\": 0, \"description\": \"Number 6.\"}",
+    "product-7.json": "{\"id\": 7, \"name\": \"Item 07\", \"price_cents\": 607, \"stock\": 1, \"description\": \"Number 7.\"}",
+    "product-8.json": "{\"id\": 8, \"name\": \"Item 08\", \"price_cents\": 507, \"stock\": 2, \"description\": \"Number 8.\"}",
+    "product-9.json": "{\"id\": 9, \"name\": \"Item 09\", \"price_cents\": 407, \"stock\": 0, \"description\": \"Number 9.\"}",
+    "product-10.json": "{\"id\": 10, \"name\": \"Item 10\", \"price_cents\": 307, \"stock\": 1, \"description\": \"Number 10.\"}",
+    "product-11.json": "{\"id\": 11, \"name\": \"Item 11\", \"price_cents\": 207, \"stock\": 2, \"description\": \"Number 11.\"}",
+    "product-12.json": "{\"id\": 12, \"name\": \"Item 12\", \"price_cents\": 107, \"stock\": 0, \"description\": \"Number 12.\"}"
+   },
+   "buttons": [
+    "By name",
+    "By price",
+    "Item 12",
+    "Item 03",
+    "Show more"
+   ],
+   "no_button": [
+    "Item 02"
+   ],
+   "address": "#/",
+   "see": []
+  },
+  {
+   "name": "the search stays after a product",
+   "steps": [
+    "type \"Search\" \"kettle\"",
+    "click \"Kettle\"",
+    "click \"Back\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "1 product"
+   ],
+   "buttons": [
+    "Kettle"
+   ],
+   "fields": {
+    "Search": "kettle"
+   },
+   "no_button": [
+    "Mug"
+   ]
+  },
+  {
+   "name": "a product from the list",
+   "steps": [
+    "click \"Cup & saucer\""
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Cup & saucer",
+    "$12.50 · 4 in stock",
+    "Bone china."
+   ],
+   "buttons": [
+    "Back"
+   ],
+   "address": "#/product/6",
+   "no_button": [
+    "By name"
+   ]
+  },
+  {
+   "name": "a product by its address",
+   "steps": [],
+   "route": "#/product/4",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Coffee grinder",
+    "$1,299.50 · 2 in stock",
+    "Burr grinder with 40 settings."
+   ],
+   "buttons": [
+    "Back"
+   ],
+   "not_see": [
+    "Loading product…"
+   ]
+  },
+  {
+   "name": "a sold out product",
+   "steps": [],
+   "route": "#/product/2",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Mug",
+    "$7.99 · sold out",
+    "Stoneware, holds 350 ml."
+   ]
+  },
+  {
+   "name": "Back opens the list",
+   "steps": [
+    "click \"Back\""
+   ],
+   "route": "#/product/1",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "7 products"
+   ],
+   "buttons": [
+    "By name"
+   ],
+   "address": "#/"
+  },
+  {
+   "name": "the back button",
+   "steps": [
+    "click \"Mug\"",
+    "back"
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "7 products"
+   ],
+   "buttons": [
+    "Coffee grinder",
+    "Cup & saucer",
+    "Kettle",
+    "Mug",
+    "Spoon"
+   ],
+   "address": "#/"
+  },
+  {
+   "name": "the back button to a product",
+   "steps": [
+    "click \"Mug\"",
+    "click \"Back\"",
+    "back"
+   ],
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Mug",
+    "$7.99 · sold out"
+   ],
+   "address": "#/product/2"
+  },
+  {
+   "name": "a product file that is missing",
+   "steps": [],
+   "route": "#/product/42",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Could not load product (HTTP 404)"
+   ],
+   "buttons": [
+    "Back"
+   ]
+  },
+  {
+   "name": "a product with missing fields",
+   "steps": [],
+   "route": "#/product/1",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\"id\": 1, \"name\": \"Kettle\"}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Could not load product (bad data)"
+   ],
+   "buttons": [
+    "Back"
+   ],
+   "not_see": [
+    "Kettle"
+   ]
+  },
+  {
+   "name": "a product file that is not JSON",
+   "steps": [],
+   "route": "#/product/3",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "Teapot!",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "Could not load product (bad data)"
+   ],
+   "buttons": [
+    "Back"
+   ]
+  },
+  {
+   "name": "a missing list",
+   "steps": [],
+   "files": {},
+   "see": [
+    "Could not load products (HTTP 404)"
+   ],
+   "buttons": [
+    "Retry"
+   ],
+   "no_button": [
+    "By name",
+    "By price"
+   ]
+  },
+  {
+   "name": "retry when it still fails",
+   "steps": [
+    "click \"Retry\""
+   ],
+   "files": {},
+   "see": [
+    "Could not load products (HTTP 404)"
+   ],
+   "buttons": [
+    "Retry"
+   ]
+  },
+  {
+   "name": "a list that is not JSON",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 1,"
+   },
+   "see": [
+    "Could not load products (bad data)"
+   ],
+   "buttons": [
+    "Retry"
+   ]
+  },
+  {
+   "name": "a price that is a string",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"A\", \"price_cents\": \"12\", \"stock\": 1}]"
+   },
+   "see": [
+    "Could not load products (bad data)"
+   ]
+  },
+  {
+   "name": "a product without stock",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"A\", \"price_cents\": 12}]"
+   },
+   "see": [
+    "Could not load products (bad data)"
+   ]
+  },
+  {
+   "name": "an object instead of a list",
+   "steps": [],
+   "files": {
+    "products.json": "{\"products\": []}"
+   },
+   "see": [
+    "Could not load products (bad data)"
+   ]
+  },
+  {
+   "name": "no products",
+   "steps": [],
+   "files": {
+    "products.json": "[]"
+   },
+   "see": [
+    "No products yet"
+   ],
+   "buttons": [
+    "By name",
+    "By price"
+   ],
+   "fields": {
+    "Search": ""
+   },
+   "not_see": [
+    "0 products"
+   ],
+   "no_button": [
+    "Retry"
+   ]
+  },
+  {
+   "name": "no products, whatever the search",
+   "steps": [
+    "type \"Search\" \"x\""
+   ],
+   "files": {
+    "products.json": "[]"
+   },
+   "see": [
+    "No products yet"
+   ],
+   "not_see": [
+    "No products match \"x\""
+   ]
+  },
+  {
+   "name": "other fields are ignored",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 9, \"name\": \"Lamp\", \"price_cents\": 1999, \"stock\": 1, \"color\": \"red\", \"tags\": [\"a\"]}]"
+   },
+   "see": [
+    "1 product",
+    "$19.99 · 1 in stock"
+   ],
+   "buttons": [
+    "Lamp"
+   ]
+  },
+  {
+   "name": "prices",
+   "steps": [],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"a\", \"price_cents\": 0, \"stock\": 1}, {\"id\": 2, \"name\": \"b\", \"price_cents\": 99, \"stock\": 1}, {\"id\": 3, \"name\": \"c\", \"price_cents\": 1000, \"stock\": 1}, {\"id\": 4, \"name\": \"d\", \"price_cents\": 100000000, \"stock\": 1}, {\"id\": 5, \"name\": \"e\", \"price_cents\": 12345678, \"stock\": 1}]"
+   },
+   "see": [
+    "$0.00 · 1 in stock",
+    "$0.99 · 1 in stock",
+    "$10.00 · 1 in stock",
+    "$1,000,000.00 · 1 in stock",
+    "$123,456.78 · 1 in stock"
+   ]
+  },
+  {
+   "name": "an unknown address shows the list",
+   "steps": [],
+   "route": "#/about",
+   "files": {
+    "product-6.json": "{\n \"id\": 6,\n \"name\": \"Cup & saucer\",\n \"price_cents\": 1250,\n \"stock\": 4,\n \"description\": \"Bone china.\"\n}",
+    "product-3.json": "{\n \"id\": 3,\n \"name\": \"Teapot\",\n \"price_cents\": 3200,\n \"stock\": 5,\n \"description\": \"Glass teapot with a steel strainer.\"\n}",
+    "product-4.json": "{\n \"id\": 4,\n \"name\": \"Coffee grinder\",\n \"price_cents\": 129950,\n \"stock\": 2,\n \"description\": \"Burr grinder with 40 settings.\"\n}",
+    "product-1.json": "{\n \"id\": 1,\n \"name\": \"Kettle\",\n \"price_cents\": 2450,\n \"stock\": 3,\n \"description\": \"A 1.7 litre kettle that switches off by itself.\"\n}",
+    "product-5.json": "{\n \"id\": 5,\n \"name\": \"Tea towel\",\n \"price_cents\": 450,\n \"stock\": 12,\n \"description\": \"Cotton, 50 x 70 cm.\"\n}",
+    "product-2.json": "{\n \"id\": 2,\n \"name\": \"Mug\",\n \"price_cents\": 799,\n \"stock\": 0,\n \"description\": \"Stoneware, holds 350 ml.\"\n}",
+    "products.json": "[\n {\n  \"id\": 1,\n  \"name\": \"Kettle\",\n  \"price_cents\": 2450,\n  \"stock\": 3\n },\n {\n  \"id\": 2,\n  \"name\": \"Mug\",\n  \"price_cents\": 799,\n  \"stock\": 0\n },\n {\n  \"id\": 3,\n  \"name\": \"Teapot\",\n  \"price_cents\": 3200,\n  \"stock\": 5\n },\n {\n  \"id\": 4,\n  \"name\": \"Coffee grinder\",\n  \"price_cents\": 129950,\n  \"stock\": 2\n },\n {\n  \"id\": 5,\n  \"name\": \"Tea towel\",\n  \"price_cents\": 450,\n  \"stock\": 12\n },\n {\n  \"id\": 6,\n  \"name\": \"Cup & saucer\",\n  \"price_cents\": 1250,\n  \"stock\": 4\n },\n {\n  \"id\": 7,\n  \"name\": \"Spoon\",\n  \"price_cents\": 5,\n  \"stock\": 100\n }\n]",
+    "product-7.json": "{\n \"id\": 7,\n \"name\": \"Spoon\",\n \"price_cents\": 5,\n \"stock\": 100,\n \"description\": \"Teaspoon, steel.\"\n}"
+   },
+   "see": [
+    "7 products"
+   ],
+   "buttons": [
+    "By name"
+   ]
+  },
+  {
+   "name": "names and descriptions are text",
+   "steps": [
+    "click \"<img src=x onerror=alert(1)>\""
+   ],
+   "files": {
+    "products.json": "[{\"id\": 1, \"name\": \"<img src=x onerror=alert(1)>\", \"price_cents\": 100, \"stock\": 1}]",
+    "product-1.json": "{\"id\": 1, \"name\": \"<img src=x onerror=alert(1)>\", \"price_cents\": 100, \"stock\": 1, \"description\": \"<script>alert(1)</script> & <b>bold</b>\"}"
+   },
+   "see": [
+    "<img src=x onerror=alert(1)>",
+    "$1.00 · 1 in stock",
+    "<script>alert(1)</script> & <b>bold</b>"
+   ],
+   "security": true
+  }
+ ]
+}

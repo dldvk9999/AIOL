@@ -1,0 +1,746 @@
+{
+ "cases": [
+  {
+   "name": "starts with the list",
+   "steps": [],
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ],
+   "fields": {
+    "Search": ""
+   },
+   "not_see": [
+    "Not found"
+   ]
+  },
+  {
+   "name": "open a contact",
+   "steps": [
+    "click \"Ada Lovelace\""
+   ],
+   "see": [
+    "Ada Lovelace",
+    "ada@example.com"
+   ],
+   "buttons": [
+    "Edit",
+    "Delete",
+    "Back"
+   ],
+   "address": "#/contact/2",
+   "no_button": [
+    "New contact"
+   ]
+  },
+  {
+   "name": "open a contact by its address",
+   "steps": [],
+   "route": "#/contact/1",
+   "see": [
+    "Grace Hopper",
+    "grace@example.com"
+   ],
+   "buttons": [
+    "Edit",
+    "Delete",
+    "Back"
+   ]
+  },
+  {
+   "name": "Back opens the list",
+   "steps": [
+    "click \"Back\""
+   ],
+   "route": "#/contact/3",
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ],
+   "address": "#/"
+  },
+  {
+   "name": "the back button goes to the screen before",
+   "steps": [
+    "click \"Alan Turing\"",
+    "click \"Edit\"",
+    "back"
+   ],
+   "see": [
+    "Alan Turing",
+    "alan@example.com"
+   ],
+   "buttons": [
+    "Edit",
+    "Delete",
+    "Back"
+   ],
+   "address": "#/contact/3"
+  },
+  {
+   "name": "the back button twice goes to the list",
+   "steps": [
+    "click \"Alan Turing\"",
+    "click \"Edit\"",
+    "back",
+    "back"
+   ],
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "search by name ignores case",
+   "steps": [
+    "type \"Search\" \"GRACE\""
+   ],
+   "see": [
+    "1 contact"
+   ],
+   "buttons": [
+    "Grace Hopper"
+   ],
+   "no_button": [
+    "Ada Lovelace",
+    "Alan Turing"
+   ]
+  },
+  {
+   "name": "search matches the email",
+   "steps": [
+    "type \"Search\" \"a@e\""
+   ],
+   "see": [
+    "1 contact"
+   ],
+   "buttons": [
+    "Ada Lovelace"
+   ],
+   "no_button": [
+    "Alan Turing",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "search is trimmed",
+   "steps": [
+    "type \"Search\" \"  turing  \""
+   ],
+   "see": [
+    "1 contact"
+   ],
+   "buttons": [
+    "Alan Turing"
+   ],
+   "no_button": [
+    "Ada Lovelace",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "search for several",
+   "steps": [
+    "type \"Search\" \"al\""
+   ],
+   "see": [
+    "1 contact"
+   ],
+   "buttons": [
+    "Alan Turing"
+   ]
+  },
+  {
+   "name": "search for two",
+   "steps": [
+    "type \"Search\" \"A\""
+   ],
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "no match",
+   "steps": [
+    "type \"Search\" \"zzz\""
+   ],
+   "see": [
+    "No contacts match \"zzz\""
+   ],
+   "no_button": [
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ],
+   "not_see": [
+    "0 contacts",
+    "No contacts yet"
+   ]
+  },
+  {
+   "name": "no match shows the trimmed search",
+   "steps": [
+    "type \"Search\" \"  x y  \""
+   ],
+   "see": [
+    "No contacts match \"x y\""
+   ],
+   "no_button": [
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "the search stays when coming back",
+   "steps": [
+    "type \"Search\" \"ada\"",
+    "click \"Ada Lovelace\"",
+    "click \"Back\""
+   ],
+   "see": [
+    "1 contact"
+   ],
+   "buttons": [
+    "Ada Lovelace"
+   ],
+   "fields": {
+    "Search": "ada"
+   },
+   "no_button": [
+    "Alan Turing"
+   ]
+  },
+  {
+   "name": "delete",
+   "steps": [
+    "click \"Grace Hopper\"",
+    "click \"Delete\""
+   ],
+   "see": [
+    "Deleted Grace Hopper",
+    "2 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing"
+   ],
+   "no_button": [
+    "Grace Hopper"
+   ],
+   "address": "#/"
+  },
+  {
+   "name": "the delete message goes away on the next screen",
+   "steps": [
+    "click \"Grace Hopper\"",
+    "click \"Delete\"",
+    "click \"Alan Turing\"",
+    "click \"Back\""
+   ],
+   "see": [
+    "2 contacts"
+   ],
+   "not_see": [
+    "Deleted Grace Hopper"
+   ]
+  },
+  {
+   "name": "deleting everything",
+   "steps": [
+    "click \"Ada Lovelace\"",
+    "click \"Delete\"",
+    "click \"Alan Turing\"",
+    "click \"Delete\"",
+    "click \"Grace Hopper\"",
+    "click \"Delete\"",
+    "type \"Search\" \"zzz\""
+   ],
+   "see": [
+    "Deleted Grace Hopper",
+    "No contacts yet"
+   ],
+   "not_see": [
+    "No contacts match \"zzz\"",
+    "0 contacts"
+   ],
+   "no_button": [
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "the deleted contact's address is not found",
+   "steps": [
+    "click \"Ada Lovelace\"",
+    "click \"Delete\"",
+    "back"
+   ],
+   "see": [
+    "Not found"
+   ],
+   "buttons": [
+    "Back to contacts"
+   ],
+   "not_see": [
+    "Ada Lovelace"
+   ]
+  },
+  {
+   "name": "edit shows the contact",
+   "steps": [],
+   "route": "#/edit/2",
+   "fields": {
+    "Name": "Ada Lovelace",
+    "Email": "ada@example.com"
+   },
+   "buttons": [
+    "Save",
+    "Cancel"
+   ],
+   "see": []
+  },
+  {
+   "name": "Edit opens the form",
+   "steps": [
+    "click \"Grace Hopper\"",
+    "click \"Edit\""
+   ],
+   "fields": {
+    "Name": "Grace Hopper",
+    "Email": "grace@example.com"
+   },
+   "address": "#/edit/1",
+   "see": []
+  },
+  {
+   "name": "save an edit",
+   "steps": [
+    "type \"Name\" \"Zed Turing\"",
+    "click \"Save\""
+   ],
+   "route": "#/edit/3",
+   "see": [
+    "Zed Turing",
+    "alan@example.com"
+   ],
+   "buttons": [
+    "Edit",
+    "Delete",
+    "Back"
+   ],
+   "address": "#/contact/3"
+  },
+  {
+   "name": "a renamed contact sorts by its new name",
+   "steps": [
+    "type \"Name\" \"Zed Turing\"",
+    "click \"Save\"",
+    "click \"Back\""
+   ],
+   "route": "#/edit/3",
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Grace Hopper",
+    "Zed Turing"
+   ],
+   "see": []
+  },
+  {
+   "name": "names and emails are trimmed",
+   "steps": [
+    "type \"Name\" \"  Grace B. Hopper  \"",
+    "type \"Email\" \" GRACE@navy.mil \"",
+    "submit \"Email\""
+   ],
+   "route": "#/edit/1",
+   "see": [
+    "Grace B. Hopper",
+    "GRACE@navy.mil"
+   ],
+   "address": "#/contact/1"
+  },
+  {
+   "name": "keeping its own email is fine",
+   "steps": [
+    "type \"Name\" \"Alan M. Turing\"",
+    "click \"Save\""
+   ],
+   "route": "#/edit/3",
+   "see": [
+    "Alan M. Turing",
+    "alan@example.com"
+   ]
+  },
+  {
+   "name": "a name is required",
+   "steps": [
+    "type \"Email\" \"x@y.zz\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Name is required"
+   ],
+   "fields": {
+    "Name": "",
+    "Email": "x@y.zz"
+   },
+   "buttons": [
+    "Save",
+    "Cancel"
+   ],
+   "address": "#/new"
+  },
+  {
+   "name": "a name of spaces is empty",
+   "steps": [
+    "type \"Name\" \"   \"",
+    "click \"Save\""
+   ],
+   "route": "#/edit/2",
+   "see": [
+    "Name is required"
+   ],
+   "address": "#/edit/2"
+  },
+  {
+   "name": "the name is checked first",
+   "steps": [
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Name is required"
+   ],
+   "not_see": [
+    "Enter a valid email"
+   ]
+  },
+  {
+   "name": "'a@b' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"a@b\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "a@b"
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "'a@b.' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"a@b.\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "a@b."
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "'@b.co' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"@b.co\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "@b.co"
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "'a@@b.co' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"a@@b.co\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "a@@b.co"
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "'a b@c.de' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"a b@c.de\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "a b@c.de"
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "'a@.b' is not an email",
+   "steps": [
+    "type \"Name\" \"Bo\"",
+    "type \"Email\" \"a@.b\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Enter a valid email"
+   ],
+   "fields": {
+    "Name": "Bo",
+    "Email": "a@.b"
+   },
+   "address": "#/new"
+  },
+  {
+   "name": "the last check: an email in use, ignoring case",
+   "steps": [
+    "type \"Name\" \"X\"",
+    "type \"Email\" \"ALAN@example.com\"",
+    "click \"Save\""
+   ],
+   "route": "#/new",
+   "see": [
+    "Email already used"
+   ],
+   "address": "#/new"
+  },
+  {
+   "name": "a new contact",
+   "steps": [
+    "click \"New contact\"",
+    "type \"Name\" \"Bob\"",
+    "type \"Email\" \"a@b.co\"",
+    "click \"Save\""
+   ],
+   "see": [
+    "Bob",
+    "a@b.co"
+   ],
+   "buttons": [
+    "Edit",
+    "Delete",
+    "Back"
+   ],
+   "address": "#/contact/4"
+  },
+  {
+   "name": "a new contact is on the list",
+   "steps": [
+    "click \"New contact\"",
+    "type \"Name\" \"Bob\"",
+    "type \"Email\" \"a@b.co\"",
+    "submit \"Name\"",
+    "click \"Back\""
+   ],
+   "see": [
+    "4 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Bob",
+    "Grace Hopper"
+   ]
+  },
+  {
+   "name": "ids are not reused",
+   "steps": [
+    "click \"Alan Turing\"",
+    "click \"Delete\"",
+    "click \"New contact\"",
+    "type \"Name\" \"Kat\"",
+    "type \"Email\" \"kat@ex.io\"",
+    "click \"Save\""
+   ],
+   "see": [
+    "Kat",
+    "kat@ex.io"
+   ],
+   "address": "#/contact/4"
+  },
+  {
+   "name": "the next id after two new ones",
+   "steps": [
+    "click \"New contact\"",
+    "type \"Name\" \"A1\"",
+    "type \"Email\" \"a1@x.io\"",
+    "click \"Save\"",
+    "click \"Back\"",
+    "click \"New contact\"",
+    "type \"Name\" \"A2\"",
+    "type \"Email\" \"a2@x.io\"",
+    "click \"Save\""
+   ],
+   "see": [
+    "A2",
+    "a2@x.io"
+   ],
+   "address": "#/contact/5"
+  },
+  {
+   "name": "Cancel on an edit changes nothing",
+   "steps": [
+    "type \"Name\" \"Changed\"",
+    "click \"Cancel\""
+   ],
+   "route": "#/edit/2",
+   "see": [
+    "Ada Lovelace",
+    "ada@example.com"
+   ],
+   "address": "#/contact/2",
+   "not_see": [
+    "Changed"
+   ]
+  },
+  {
+   "name": "Cancel on a new contact opens the list",
+   "steps": [
+    "type \"Name\" \"Nobody\"",
+    "type \"Email\" \"no@bo.dy\"",
+    "click \"Cancel\""
+   ],
+   "route": "#/new",
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ],
+   "no_button": [
+    "Nobody"
+   ]
+  },
+  {
+   "name": "an unknown id is not found",
+   "steps": [],
+   "route": "#/contact/9",
+   "see": [
+    "Not found"
+   ],
+   "buttons": [
+    "Back to contacts"
+   ],
+   "no_button": [
+    "Edit"
+   ]
+  },
+  {
+   "name": "an unknown address is not found",
+   "steps": [],
+   "route": "#/settings",
+   "see": [
+    "Not found"
+   ],
+   "buttons": [
+    "Back to contacts"
+   ],
+   "no_button": [
+    "New contact"
+   ]
+  },
+  {
+   "name": "editing an unknown id is not found",
+   "steps": [],
+   "route": "#/edit/7",
+   "see": [
+    "Not found"
+   ],
+   "no_button": [
+    "Save"
+   ]
+  },
+  {
+   "name": "back to contacts from not found",
+   "steps": [
+    "click \"Back to contacts\""
+   ],
+   "route": "#/contact/9",
+   "see": [
+    "3 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "Ada Lovelace",
+    "Alan Turing",
+    "Grace Hopper"
+   ],
+   "address": "#/"
+  },
+  {
+   "name": "a name that looks like markup is text",
+   "steps": [
+    "click \"New contact\"",
+    "type \"Name\" \"<img src=x onerror=alert(1)>\"",
+    "type \"Email\" \"x@y.io\"",
+    "click \"Save\"",
+    "click \"Back\""
+   ],
+   "see": [
+    "4 contacts"
+   ],
+   "buttons": [
+    "New contact",
+    "<img src=x onerror=alert(1)>",
+    "Ada Lovelace"
+   ],
+   "security": true
+  }
+ ]
+}

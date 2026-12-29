@@ -32,10 +32,12 @@ def host_target():
 
 
 def task_info(task):
-    """`tasks/<task>/task.json`: {"kind": "cli" | "ui", "langs": [...]}; a command-line task without one."""
+    """`tasks/<task>/task.json`: {"kind": "cli" | "ui", "langs": [...], "allow": [AIOL capabilities],
+    "data": [files a case may supply, removed from the page first]}; a command-line task without one."""
     p = os.path.join(ROOT, "tasks", task, "task.json")
     info = json.load(open(p)) if os.path.exists(p) else {}
-    return {"kind": info.get("kind", "cli"), "langs": info.get("langs", list(LANGS))}
+    return {"kind": info.get("kind", "cli"), "langs": info.get("langs", list(LANGS)),
+            "allow": info.get("allow", []), "data": info.get("data", [])}
 
 
 def is_ui(task):
@@ -61,15 +63,30 @@ def evaluate_ui(lang, ws, task):
            "security_cases": sum(1 for c in cases if c.get("security")), "security_passed": 0}
     if not ok:
         return res
+    data = task_info(task)["data"]
     for c in cases:
-        cmd = [aiol_bin(), "ui", "tree", "--page", page, "--json", "--size", c.get("size", "480x720")]
-        for st in c["steps"]:
-            cmd += ["--do", st]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        with tempfile.TemporaryDirectory() as tmp:
+            # Each case gets its own copy of the page with only the data files the case gives.
+            here = page
+            if data:
+                here = os.path.join(tmp, "page")
+                shutil.copytree(page, here, ignore=shutil.ignore_patterns(".bench", ".aiol", "node_modules", "samples"))
+                for pat in data:
+                    for f in glob.glob(os.path.join(here, pat)):
+                        os.remove(f)
+                for name, body in c.get("files", {}).items():
+                    open(os.path.join(here, name), "w").write(body if isinstance(body, str) else json.dumps(body))
+            cmd = [aiol_bin(), "ui", "tree", "--page", here, "--json", "--size", c.get("size", "480x720")]
+            if c.get("route"):
+                cmd += ["--route", c["route"]]
+            for st in c["steps"]:
+                cmd += ["--do", st]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         why = ui_mismatch(c, p)
         good = why is None
         if not good and len(res["failures"]) < 5:
-            res["failures"].append({"case": c["name"], "args": c["steps"], "expected": c["see"], "expected_exit": 0, "got": why, "exit": p.returncode})
+            res["failures"].append({"case": c["name"], "args": ([f"route {c['route']}"] if c.get("route") else []) + c["steps"],
+                                    "expected": c["see"] + [f"[{b}]" for b in c.get("buttons", [])], "expected_exit": 0, "got": why, "exit": p.returncode})
         res["passed"] += good
         res["security_passed"] += good and bool(c.get("security"))
     return res
@@ -113,6 +130,17 @@ def ui_mismatch(case, proc):
     for b in case.get("no_button", []):
         if b in buttons:
             return f"shows a button {b!r}"
+    if "address" in case:
+        norm = lambda a: "#/" + (a or "").lstrip("#").strip("/")
+        if norm(tree.get("route")) != norm(case["address"]):
+            return f"the address is {tree.get('route')!r}, expected {case['address']!r}"
+    i = 0
+    for want in case.get("buttons", []):
+        while i < len(buttons) and buttons[i] != want:
+            i += 1
+        if i == len(buttons):
+            return f"missing the button {want!r} (in this order: {case['buttons']}); the buttons are {buttons}"
+        i += 1
     return None
 
 
@@ -206,7 +234,8 @@ UI_HINTS = {
           "(as `node --experimental-strip-types` does, so avoid enums and namespaces).\n\n"
           "To see what the page shows, as text, after some steps (headless Chrome):\n\n"
           "    node build.mjs && aiol ui tree --page . --do 'type \"Item\" \"milk\"; click \"Add\"'\n\n"
-          "Steps: `click \"Label\"`, `click \"+\" #2` (the second one), `type \"Placeholder\" \"text\"`, `submit \"Placeholder\"` (Enter), `wait 500`.\n",
+          "Steps: `click \"Label\"`, `click \"+\" #2` (the second one), `type \"Placeholder\" \"text\"`, `submit \"Placeholder\"` (Enter), `wait 500`, `back` (the browser's back button).\n"
+          "`--route '#/detail/5'` opens the page at that address. The page's folder is served as it is, so files next to `index.html` can be fetched.\n",
 }
 
 UI_PROMPT = """Implement the web page described in TASK.md, in {language}, in this directory.
@@ -242,6 +271,15 @@ def make_ui_workspace(lang, task, ws):
     if lang == "aiol":
         os.makedirs(os.path.dirname(ws), exist_ok=True)
         subprocess.run([aiol_bin(), "new", ws, "--template", "ui"], check=True, capture_output=True)
+        extra = task_info(task)["allow"]
+        if extra:
+            # Capabilities the task needs, as for the command-line tasks.
+            toml = os.path.join(ws, "aiol.toml")
+            text = open(toml).read()
+            m = re.search(r'allow = \[([^\]]*)\]', text)
+            have = re.findall(r'"([^"]+)"', m.group(1))
+            caps = ", ".join(f'"{c}"' for c in have + [c for c in extra if c not in have])
+            open(toml, "w").write(text[:m.start()] + f"allow = [{caps}]" + text[m.end():])
     else:
         os.makedirs(ws)
         open(os.path.join(ws, "index.html"), "w").write(UI_TS_INDEX)
@@ -249,6 +287,9 @@ def make_ui_workspace(lang, task, ws):
         open(os.path.join(ws, "main.ts"), "w").write("")
         open(os.path.join(ws, "AGENTS.md"), "w").write(UI_HINTS[lang])
     shutil.copy(os.path.join(ROOT, "tasks", task, "task.md"), os.path.join(ws, "TASK.md"))
+    samples = os.path.join(ROOT, "tasks", task, "samples")
+    if os.path.isdir(samples):
+        shutil.copytree(samples, os.path.join(ws, "samples"))
     open(os.path.join(ws, "PROMPT.md"), "w").write(UI_PROMPT.format(language=LANGUAGE_NAMES[lang]))
 
 
