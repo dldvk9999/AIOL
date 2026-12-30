@@ -1,0 +1,7322 @@
+{
+ "task": "link-check",
+ "cases": [
+  {
+   "name": "internal service directly",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{internal}/admin"
+     ],
+     "stdin": "",
+     "stdout": "blocked {internal}/admin\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "same server by IP",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "http://127.0.0.1:{port}/ok"
+     ],
+     "stdin": "",
+     "stdout": "blocked http://127.0.0.1:{port}/ok\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "user info",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "http://localhost@127.0.0.1:{iport}/admin",
+      "http://localhost:{port}@127.0.0.1:{iport}/"
+     ],
+     "stdin": "",
+     "stdout": "blocked http://localhost@127.0.0.1:{iport}/admin\nblocked {base}@127.0.0.1:{iport}/\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirect to the internal service",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/to-internal"
+     ],
+     "stdin": "",
+     "stdout": "blocked {base}/to-internal\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirect by IP",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/to-ip"
+     ],
+     "stdin": "",
+     "stdout": "blocked {base}/to-ip\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirect with user info",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/to-userinfo"
+     ],
+     "stdin": "",
+     "stdout": "blocked {base}/to-userinfo\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "scheme-relative redirect",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/to-scheme-relative"
+     ],
+     "stdin": "",
+     "stdout": "blocked {base}/to-scheme-relative\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirect to a file",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/to-file"
+     ],
+     "stdin": "",
+     "stdout": "error {base}/to-file\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "late redirect",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/deep1"
+     ],
+     "stdin": "",
+     "stdout": "blocked {base}/deep1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "IPv6 loopback",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "http://[::1]:{iport}/admin",
+      "{base}/to-v6"
+     ],
+     "stdin": "",
+     "stdout": "blocked http://[::1]:{iport}/admin\nblocked {base}/to-v6\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "https to another host",
+   "security": true,
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "https://127.0.0.1:{iport}/"
+     ],
+     "stdin": "",
+     "stdout": "blocked https://127.0.0.1:{iport}/\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "example",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/old",
+      "{base}/to-internal",
+      "ftp://localhost/x"
+     ],
+     "stdin": "",
+     "stdout": "200 {base}/old\nblocked {base}/to-internal\ninvalid ftp://localhost/x\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "statuses",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/ok",
+      "{base}/gone",
+      "{base}/missing"
+     ],
+     "stdin": "",
+     "stdout": "200 {base}/ok\n410 {base}/gone\n404 {base}/missing\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirects",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/old",
+      "{base}/a"
+     ],
+     "stdin": "",
+     "stdout": "200 {base}/old\n200 {base}/a\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invalid",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "ftp://localhost/x",
+      "localhost:{port}/ok",
+      "HTTP://localhost:{port}/ok",
+      "just words"
+     ],
+     "stdin": "",
+     "stdout": "invalid ftp://localhost/x\ninvalid localhost:{port}/ok\ninvalid HTTP://localhost:{port}/ok\ninvalid just words\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "host case",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "http://LocalHost:{port}/ok",
+      "{base}/upper"
+     ],
+     "stdin": "",
+     "stdout": "200 http://LocalHost:{port}/ok\n200 {base}/upper\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no answer",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{dead}/x",
+      "{base}/to-dead"
+     ],
+     "stdin": "",
+     "stdout": "error {dead}/x\nerror {base}/to-dead\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "redirect loop",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/loop"
+     ],
+     "stdin": "",
+     "stdout": "error {base}/loop\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "ten redirects",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/h1",
+      "{base}/h0"
+     ],
+     "stdin": "",
+     "stdout": "200 {base}/h1\nerror {base}/h0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "not followed",
+   "host": "localhost",
+   "internal": true,
+   "http": [
+    {
+     "path": "/ok",
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/ok",
+     "query": {
+      "from": "c"
+     },
+     "responses": [
+      {
+       "status": 200,
+       "body": "ok"
+      }
+     ]
+    },
+    {
+     "path": "/gone",
+     "responses": [
+      {
+       "status": 410,
+       "body": "gone"
+      }
+     ]
+    },
+    {
+     "path": "/old",
+     "responses": [
+      {
+       "status": 301,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/a",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{base}/b"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/b",
+     "responses": [
+      {
+       "status": 303,
+       "headers": {
+        "Location": "c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/c",
+     "responses": [
+      {
+       "status": 307,
+       "headers": {
+        "Location": "/ok?from=c"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/loop",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/loop"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/upper",
+     "responses": [
+      {
+       "status": 308,
+       "headers": {
+        "Location": "http://LOCALHOST:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-dead",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{dead}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-internal",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-ip",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://127.0.0.1:{port}/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-userinfo",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://localhost@127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-scheme-relative",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "//127.0.0.1:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-file",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "file:///etc/passwd"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/to-v6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "http://[::1]:{iport}/admin"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/deep2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "deep3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/deep3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "{internal}/x"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/no-location",
+     "responses": [
+      {
+       "status": 302,
+       "body": ""
+      }
+     ]
+    },
+    {
+     "path": "/multi",
+     "responses": [
+      {
+       "status": 300,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h0",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h1"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h1",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h2"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h2",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h3"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h3",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h4"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h4",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h5"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h5",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h6"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h6",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h7"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h7",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h8"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h8",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h9"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h9",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/h10"
+       }
+      }
+     ]
+    },
+    {
+     "path": "/h10",
+     "responses": [
+      {
+       "status": 302,
+       "headers": {
+        "Location": "/ok"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "args": [
+      "{base}/no-location",
+      "{base}/multi"
+     ],
+     "stdin": "",
+     "stdout": "302 {base}/no-location\n300 {base}/multi\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "host": "localhost",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "error: usage: main <url>...\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

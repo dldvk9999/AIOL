@@ -11,7 +11,7 @@ Languages: aiol, python, ts, rust (UI tasks, `task.json` "kind": "ui": aiol and 
 for the agent command template.
 Standard library only (Python 3.11+).
 """
-import argparse, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
+import argparse, contextlib, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(ROOT))
@@ -186,31 +186,92 @@ def evaluate(lang, ws, task):
         return res
     for c in cases:
         good = True
-        with tempfile.TemporaryDirectory() as tmp, fake_http.FakeHttp(c.get("http", [])) as srv:
+        with contextlib.ExitStack() as stack:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory())
+            host = c.get("host", "127.0.0.1")
+            srv = stack.enter_context(fake_http.FakeHttp(c.get("http", []), host=host))
+            internal = stack.enter_context(fake_http.FakeHttp([], catch_all=(200, "internal data"))) if c.get("internal") else None
             # One level down, so a program that escapes with `../` still writes inside `tmp`.
             cwd = os.path.join(tmp, "work")
             os.mkdir(cwd)
             write_files(cwd, c.get("files", {}))
-            env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
+            env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url(host)
+            inner = internal.base if internal else ""
+            srv.subst = {"{base}": srv.base, "{dead}": dead, "{internal}": inner}
+            before = tree_state(tmp) if "write_only" in c else None
             if "server" in c:
                 good = check_server_case(cmd, c, cwd, env, res)
                 c = {**c, "steps": []}
             for st in c["steps"]:
                 try:
-                    args = fake_http.substitute(st["args"], srv.base, dead)
-                    p = subprocess.run(cmd + args, input=st["stdin"].encode(), capture_output=True, cwd=cwd, timeout=STEP_TIMEOUT, env=env)
+                    args = fake_http.substitute(st["args"], srv.base, dead, inner)
+                    stdin = fake_http.substitute([st["stdin"]], srv.base, dead, inner)[0].replace("{cwd}", cwd)
+                    p = subprocess.run(cmd + args, input=stdin.encode(), capture_output=True, cwd=cwd, timeout=STEP_TIMEOUT, env=env)
                     out, code = p.stdout.decode("utf-8", "replace"), p.returncode
                 except subprocess.TimeoutExpired:
                     out, code = "<timeout>", -1
                 norm = lambda s: s.replace("\r\n", "\n").rstrip("\n")
-                if norm(out) != norm(st["stdout"]) or code != st["exit"]:
+                expected = fake_http.substitute([st["stdout"]], srv.base, dead, inner)[0].replace("{cwd}", cwd)
+                if norm(out) != norm(expected) or code != st["exit"]:
                     good = False
                     if len(res["failures"]) < 5:
-                        res["failures"].append({"case": c["name"], "args": st["args"], "expected": st["stdout"], "expected_exit": st["exit"], "got": out[:500], "exit": code})
+                        res["failures"].append({"case": c["name"], "args": args, "expected": expected, "expected_exit": st["exit"], "got": out[:500], "exit": code})
                     break
+            problem = good and after_problem(c, cwd, tmp, before, internal)
+            if problem:
+                good = False
+                if len(res["failures"]) < 5:
+                    res["failures"].append({"case": c["name"], "after": problem})
         res["passed"] += good
         res["security_passed"] += good and bool(c.get("security"))
     return res
+
+
+def tree_state(top):
+    """Every path under `top` (links not followed) with what it is: file bytes, link target or dir."""
+    out = {}
+    for d, dirs, names in os.walk(top):
+        for n in dirs + names:
+            path = os.path.join(d, n)
+            rel = os.path.relpath(path, top).replace(os.sep, "/")
+            if os.path.islink(path):
+                out[rel] = ("link", os.readlink(path))
+            elif os.path.isdir(path):
+                out[rel] = ("dir",)
+            else:
+                with open(path, "rb") as f:
+                    out[rel] = ("file", f.read())
+    return out
+
+
+def after_problem(c, cwd, tmp, before, internal):
+    """What a case's after-checks found wrong, or None:
+    `"after": {path: text | null}` (relative to the working directory, `../x` allowed: the file
+    has exactly this text, or nothing is there), `"write_only": [folders]` (nothing outside them
+    was created, changed or removed) and `"internal": true` (the internal service got no request)."""
+    for rel, want in c.get("after", {}).items():
+        path = os.path.normpath(os.path.join(cwd, *rel.split("/")))
+        if want is None:
+            if os.path.lexists(path):
+                return f"{rel} should not exist"
+        else:
+            try:
+                with open(path, encoding="utf-8", newline="") as f:
+                    got = f.read()
+            except (OSError, UnicodeDecodeError) as e:
+                return f"{rel}: {type(e).__name__}"
+            if got != want:
+                return f"{rel} holds {got[:200]!r}, expected {want[:200]!r}"
+    if before is not None:
+        allowed = ["work/" + w.strip("/") for w in c["write_only"]]
+        inside = lambda rel: any(rel == a or rel.startswith(a + "/") for a in allowed)
+        after = tree_state(tmp)
+        changed = sorted(r for r in set(before) | set(after) if before.get(r) != after.get(r) and not inside(r))
+        if changed:
+            return "changed outside " + ", ".join(c["write_only"]) + ": " + ", ".join(changed[:5])
+    if internal is not None and internal.hits:
+        return f"the internal service got {internal.hits} request(s)"
+    return None
 
 
 def write_files(cwd, files):
@@ -385,6 +446,7 @@ SOURCE_EXT = (".aiol", ".py", ".ts", ".rs", ".toml", ".html")
 
 SHIM = """#!{python}
 # AI-bench shim: logs a toolchain call, snapshots the first attempt, runs the real tool.
+import contextlib
 import json, os, shutil, subprocess, sys, time
 real, name, args = {real!r}, {name!r}, sys.argv[1:]
 log, ws = os.environ.get("AIOL_BENCH_LOG"), os.environ.get("AIOL_BENCH_WS")

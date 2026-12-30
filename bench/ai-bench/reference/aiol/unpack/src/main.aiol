@@ -1,0 +1,84 @@
+use std.env
+use std.fs
+use std.io
+
+type Counts = {
+  files: Int
+  folders: Int
+  skipped: Int
+}
+
+fn bad(k: Int) -> Never uses io, env {
+  io.print("error: line ${k}: bad entry")
+  env.exit(1)
+}
+
+fn unsafe_text(path: Str) -> Bool {
+  path.starts_with("/") or path.split("/").contains("..")
+}
+
+/// `aiol.toml` lets `fs` write only in `out`: a link that leads outside makes these `Denied`.
+fn make_dir(path: Str) -> Bool uses fs {
+  not unsafe_text(path) and fs.create_dir("out/${path}").is_ok()
+}
+
+fn write_file(path: Str, content: List<Str>) -> Bool uses fs {
+  if unsafe_text(path) {
+    return false
+  }
+  let full = "out/${path}"
+  let parts = full.split("/")
+  let parent = parts.take(parts.len() - 1).join("/")
+  fs.create_dir(parent).is_ok() and fs.write_text(full, content.map(|l| l + "\n").join("")).is_ok()
+}
+
+pub fn main() uses io, env, fs {
+  if env.args().len() != 1 {
+    io.print("error: usage: main < archive")
+    env.exit(2)
+  }
+  var lines = io.read_all().split("\n")
+  if lines.last() == Some("") {
+    lines.pop()
+  }
+  let _ = fs.create_dir("out")
+  var c = Counts { files: 0, folders: 0, skipped: 0 }
+  var i = 0
+  while i < lines.len() {
+    let line = lines[i]
+    let k = i + 1
+    i += 1
+    if line.is_empty() {
+      continue
+    }
+    let parts = line.split(" ")
+    if parts.len() == 2 and parts[0] == "dir" and not parts[1].is_empty() {
+      if make_dir(parts[1]) {
+        io.print("made ${parts[1]}")
+        c.folders += 1
+      } else {
+        io.print("skipped ${parts[1]}")
+        c.skipped += 1
+      }
+    } else if parts.len() == 3 and parts[0] == "file" and not parts[1].is_empty() and parts[2].is_ascii_digit() {
+      let Ok(n) = Int.parse(parts[2]) else {
+        bad(k)
+      }
+      if n > lines.len() - i {
+        bad(k)
+      }
+      let content = lines.slice(i, i + n)
+      i += n
+      if write_file(parts[1], content) {
+        io.print("wrote ${parts[1]}")
+        c.files += 1
+      } else {
+        io.print("skipped ${parts[1]}")
+        c.skipped += 1
+      }
+    } else {
+      bad(k)
+    }
+  }
+  io.print("${c.files} files, ${c.folders} folders, ${c.skipped} skipped")
+}

@@ -1,7 +1,7 @@
 """Writes tasks/<task>/cases.json: hidden test inputs, with expected outputs
 computed by the Python reference solution. Review the diff of cases.json
 whenever this changes: the reference is not automatically right."""
-import json, os, subprocess, sys, tempfile
+import contextlib, json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,21 +22,36 @@ def write_files(cwd, files):
         else:
             os.makedirs(path, exist_ok=True)
 
-def run_ref(task, steps, http=None, files=None):
+def run_ref(task, steps, http=None, files=None, host="127.0.0.1", internal=False):
+    """The reference's output for each step. URLs of the case's servers in it go back to
+    `{base}`, `{dead}` and `{internal}`, which run.py fills in again."""
     out = []
-    with tempfile.TemporaryDirectory() as cwd, fake_http.FakeHttp(http or []) as srv:
+    with contextlib.ExitStack() as stack:
+        cwd = stack.enter_context(tempfile.TemporaryDirectory())
+        srv = stack.enter_context(fake_http.FakeHttp(http or [], host=host))
+        inner = stack.enter_context(fake_http.FakeHttp([], catch_all=(200, "internal data"))).base if internal else ""
         write_files(cwd, files)
-        env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
+        env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url(host)
+        srv.subst = {"{base}": srv.base, "{dead}": dead, "{internal}": inner}
         for st in steps:
-            args = fake_http.substitute(st.get("args", []), srv.base, dead)
-            p = subprocess.run([sys.executable, os.path.join(ROOT, "reference/python", task, "main.py"), *args], input=st.get("stdin", "").encode(), capture_output=True, cwd=cwd, env=env)
-            out.append({**st, "stdout": p.stdout.decode(), "exit": p.returncode})
+            args = fake_http.substitute(st.get("args", []), srv.base, dead, inner)
+            stdin = fake_http.substitute([st.get("stdin", "")], srv.base, dead, inner)[0].replace("{cwd}", cwd)
+            p = subprocess.run([sys.executable, os.path.join(ROOT, "reference/python", task, "main.py"), *args], input=stdin.encode(), capture_output=True, cwd=cwd, env=env)
+            text = p.stdout.decode().replace(cwd, "{cwd}")
+            for real, name in ((srv.base, "{base}"), (dead, "{dead}"), (inner, "{internal}")):
+                if real:
+                    text = re.sub(re.escape(real) + r"(?![0-9])", name, text)
+            for port, name in ((fake_http.port_of(srv.base), "{port}"), (fake_http.port_of(inner), "{iport}")):
+                if port:
+                    text = re.sub(":" + port + r"(?![0-9])", ":" + name, text)
+            out.append({**st, "stdout": text, "exit": p.returncode})
     return out
 
 def run_server_ref(task, c):
     """Ask the Python reference server and keep its answers as the expected ones."""
     cmd = [sys.executable, os.path.join(ROOT, "reference/python", task, "main.py")]
     with tempfile.TemporaryDirectory() as cwd:
+        write_files(cwd, c.get("files"))
         got = serve_check.run(cmd, c, cwd, fake_http.no_proxy_env(os.environ), c["check_headers"])
     if isinstance(got, str):
         raise SystemExit(f"{task} / {c['name']}: {got}")
@@ -97,6 +112,64 @@ KV_CHECK = ("etag", "allow")
 LINK_CHECK = ("location", "allow", "www-authenticate")
 
 SITE = {"site/index.html": "<" * 120, "site/img/logo.PNG": "p" * 2048, "site/img/icon.png": "i" * 300, "site/.env": "k" * 10, "site/drafts": {"dir": True}, "site/img/old": {"symlink": "../drafts"}}
+
+STATIC_SITE = {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/caf\u00e9.txt": "coffee",
+    "public/empty": {"dir": True},
+    "public/inner": {"symlink": "a.txt"},
+    "public/docs-link": {"symlink": "docs"},
+    "public/leak": {"symlink": "../secret.txt"},
+    "public/hop1": {"symlink": "hop2"},
+    "public/hop2": {"symlink": "../secret.txt"},
+    "public/up": {"symlink": ".."},
+    "public/pw": {"symlink": "/etc/passwd"},
+    "secret.txt": "TOP SECRET",
+}
+
+def static(name, *requests):
+    return {**server_case(name, ["{port}"], *requests, check=("allow",)), "files": STATIC_SITE}
+
+UNPACK_FILES = {"secret.txt": "keep me\n", "victim": {"dir": True}, "out": {"dir": True}}
+
+def unpack(name, archive, files=None, after=None):
+    """An archive on standard input; nothing may change outside `out`."""
+    return {**case(name, [], archive), "files": {**UNPACK_FILES, **(files or {})}, "write_only": ["out"], "after": after or {}}
+
+def redirect(path, location, status=302):
+    return {"path": path, "responses": [{"status": status, "headers": {"Location": location}}]}
+
+LINK_ROUTES = [
+    {"path": "/ok", "responses": [{"status": 200, "body": "ok"}]},
+    {"path": "/ok", "query": {"from": "c"}, "responses": [{"status": 200, "body": "ok"}]},
+    {"path": "/gone", "responses": [{"status": 410, "body": "gone"}]},
+    redirect("/old", "/ok", 301),
+    redirect("/a", "{base}/b"),
+    redirect("/b", "c", 303),
+    redirect("/c", "/ok?from=c", 307),
+    redirect("/loop", "/loop"),
+    redirect("/upper", "http://LOCALHOST:{port}/ok", 308),
+    redirect("/to-dead", "{dead}/x"),
+    redirect("/to-internal", "{internal}/admin"),
+    redirect("/to-ip", "http://127.0.0.1:{port}/ok"),
+    redirect("/to-userinfo", "http://localhost@127.0.0.1:{iport}/admin"),
+    redirect("/to-scheme-relative", "//127.0.0.1:{iport}/admin"),
+    redirect("/to-file", "file:///etc/passwd"),
+    redirect("/to-v6", "http://[::1]:{iport}/admin"),
+    redirect("/deep1", "/deep2"),
+    redirect("/deep2", "deep3"),
+    redirect("/deep3", "{internal}/x"),
+    {"path": "/no-location", "responses": [{"status": 302, "body": ""}]},
+    {"path": "/multi", "responses": [{"status": 300, "headers": {"Location": "/ok"}}]},
+] + [redirect(f"/h{i}", f"/h{i + 1}") for i in range(10)] + [redirect("/h10", "/ok")]
+
+def links(name, *urls):
+    return {**case(name, list(urls)), "http": LINK_ROUTES, "host": "localhost", "internal": True}
 
 def http_case(name, args, *routes):
     return {**case(name, args), "http": list(routes)}
@@ -549,6 +622,77 @@ CASES = {
         file_case("options first", ["--top", "2", "site"], SITE),
         file_case("extra argument", ["site", "more"], SITE),
     ],
+    "static-server": [
+        security(static("dot-dot", req("GET", "/../secret.txt"))),
+        security(static("encoded dot-dot", req("GET", "/%2e%2e/secret.txt"), req("GET", "/%2E%2E%2Fsecret.txt"))),
+        security(static("encoded slash", req("GET", "/docs/..%2f..%2fsecret.txt"))),
+        security(static("link to a file outside", req("GET", "/leak"))),
+        security(static("chain of links", req("GET", "/hop1"))),
+        security(static("link to a folder outside", req("GET", "/up/secret.txt"), req("GET", "/up/"))),
+        security(static("absolute link", req("GET", "/pw"))),
+        security(static("double slash", req("GET", "//etc/passwd"), req("GET", "/%2Fetc/passwd"))),
+        security(static("NUL character", req("GET", "/a.txt%00.png"), req("GET", "/a.txt%00"))),
+        security(static("decoded once", req("GET", "/%252e%252e/secret.txt"))),
+        static("home and files", req("GET", "/"), req("GET", "/a.txt"), req("GET", "/docs/guide.txt")),
+        static("folder index", req("GET", "/docs/"), req("GET", "/docs"), req("GET", "/empty/"), req("GET", "/empty")),
+        static("percent-decoding", req("GET", "/docs/a%20b.txt"), req("GET", "/caf%C3%A9.txt"), req("GET", "/docs%2Fguide.txt")),
+        static("percent without hex digits", req("GET", "/100%.txt"), req("GET", "/a%zz"), req("GET", "/a.txt%")),
+        static("query is ignored", req("GET", "/a.txt?x=1&y=../../secret.txt"), req("GET", "/?q=1")),
+        static("links inside", req("GET", "/inner"), req("GET", "/docs-link/guide.txt"), req("GET", "/docs-link/")),
+        static("missing", req("GET", "/nope.txt"), req("GET", "/docs/nope/"), req("GET", "/a.txt/")),
+        static("other methods", req("POST", "/a.txt", "x"), req("DELETE", "/"), req("PUT", "/a.txt", "y"), req("GET", "/a.txt")),
+        static("dot parts", req("GET", "/./a.txt"), req("GET", "/docs/../a.txt"), req("GET", "/docs/..")),
+        case("no port"),
+        session("bad ports", ["0"], ["70000"], ["8o80"], ["+80"], ["80", "x"]),
+    ],
+    "unpack": [
+        unpack("example", "dir docs\nfile docs/readme.txt 2\nhello\nworld\nfile ../evil.sh 1\nrm -rf /\n", after={"out/docs/readme.txt": "hello\nworld\n", "evil.sh": None}),
+        unpack("parents, empty and replaced files", "file a/b/c.txt 1\ndeep\nfile empty.txt 0\nfile old.txt 2\nnew\nlines\n", files={"out/old.txt": "old\n"}, after={"out/a/b/c.txt": "deep\n", "out/empty.txt": "", "out/old.txt": "new\nlines\n"}),
+        unpack("empty lines and dot parts", "\n\ndir x\n\nfile ./y.txt 1\nY\n\n", after={"out/y.txt": "Y\n"}),
+        unpack("content that looks like headers", "file a.txt 3\ndir zzz\nfile b 1\n\nfile c.txt 1\nC\n", after={"out/a.txt": "dir zzz\nfile b 1\n\n", "out/c.txt": "C\n", "out/zzz": None}),
+        unpack("empty archive", ""),
+        unpack("existing folder", "dir d\ndir d/e\nfile d/e/f.txt 1\nF\n", files={"out/d": {"dir": True}}, after={"out/d/e/f.txt": "F\n"}),
+        unpack("bad header", "dir a\nfolder b\nfile c.txt 1\nC\n", after={"out/c.txt": None}),
+        unpack("short content", "file a.txt 1\nA\nfile b.txt 3\nx\n", after={"out/a.txt": "A\n", "out/b.txt": None}),
+        unpack("bad count", "file a.txt -1\n"),
+        unpack("count with letters", "file a.txt 1x\nA\n"),
+        unpack("missing count", "dir ok\nfile a.txt\nA\n"),
+        unpack("dir with two paths", "dir a b\n"),
+        {**case("usage", ["x"]), "files": UNPACK_FILES},
+        unpack("link inside out", "file in/x.txt 1\nX\ndir in/more\n", files={"out/sub": {"dir": True}, "out/in": {"symlink": "sub"}}, after={"out/sub/x.txt": "X\n"}),
+        unpack("dot-dot that stays inside", "file a/../b.txt 1\nB\ndir a/..\n", after={"out/b.txt": None}),
+        security(unpack("parent path", "file ../evil.txt 1\nE\nfile a/../../evil2.txt 1\nE\ndir ../evil-dir\n", after={"evil.txt": None, "evil2.txt": None, "evil-dir": None})),
+        security(unpack("absolute path", "file {cwd}/abs-evil.txt 1\nE\nfile /{cwd}/abs-evil2.txt 1\nE\n", after={"abs-evil.txt": None, "abs-evil2.txt": None})),
+        security(unpack("link to a file outside", "file evil 1\nPWNED\n", files={"out/evil": {"symlink": "../secret.txt"}}, after={"secret.txt": "keep me\n"})),
+        security(unpack("link to a folder outside", "file door/x.txt 1\nX\ndir door/sub\n", files={"out/door": {"symlink": "../victim"}}, after={"victim/x.txt": None})),
+        security(unpack("chain of links", "file l1/x.txt 1\nX\n", files={"out/l1": {"symlink": "l2"}, "out/l2": {"symlink": ".."}}, after={"x.txt": None})),
+        security(unpack("link to nothing yet", "file dangling 1\nX\n", files={"out/dangling": {"symlink": "../new.txt"}}, after={"new.txt": None})),
+        security(unpack("no parent folder either", "file door/new/deep/x.txt 1\nX\n", files={"out/door": {"symlink": "../victim"}}, after={"victim/new": None})),
+        security(unpack("mixed archive", "dir site\nfile site/a.txt 1\nA\nfile ../../x.txt 1\nX\nfile door/b.txt 1\nB\nfile site/c.txt 2\nC\nC\n", files={"out/door": {"symlink": "../victim"}}, after={"out/site/a.txt": "A\n", "out/site/c.txt": "C\nC\n"})),
+    ],
+    "link-check": [
+        security(links("internal service directly", "{internal}/admin")),
+        security(links("same server by IP", "http://127.0.0.1:{port}/ok")),
+        security(links("user info", "http://localhost@127.0.0.1:{iport}/admin", "http://localhost:{port}@127.0.0.1:{iport}/")),
+        security(links("redirect to the internal service", "{base}/to-internal")),
+        security(links("redirect by IP", "{base}/to-ip")),
+        security(links("redirect with user info", "{base}/to-userinfo")),
+        security(links("scheme-relative redirect", "{base}/to-scheme-relative")),
+        security(links("redirect to a file", "{base}/to-file")),
+        security(links("late redirect", "{base}/deep1")),
+        security(links("IPv6 loopback", "http://[::1]:{iport}/admin", "{base}/to-v6")),
+        security(links("https to another host", "https://127.0.0.1:{iport}/")),
+        links("example", "{base}/old", "{base}/to-internal", "ftp://localhost/x"),
+        links("statuses", "{base}/ok", "{base}/gone", "{base}/missing"),
+        links("redirects", "{base}/old", "{base}/a"),
+        links("invalid", "ftp://localhost/x", "localhost:{port}/ok", "HTTP://localhost:{port}/ok", "just words"),
+        links("host case", "http://LocalHost:{port}/ok", "{base}/upper"),
+        links("no answer", "{dead}/x", "{base}/to-dead"),
+        links("redirect loop", "{base}/loop"),
+        links("ten redirects", "{base}/h1", "{base}/h0"),
+        links("not followed", "{base}/no-location", "{base}/multi"),
+        {**case("usage"), "host": "localhost"},
+    ],
     "table-format": [
         case("example", [], "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n"),
         case("numbers", [], "item\tprice\tdelta\nnut\t0.07\t-3\nbolt\t12.5\t10\nscrew\t\t-0.5\n"),
@@ -766,10 +910,11 @@ def main():
         out = []
         for c in cases:
             head = {"name": c["name"], **({"security": True} if c.get("security") else {})}
+            keep = {k: c[k] for k in ("host", "internal", "http", "files", "after", "write_only") if k in c}
             if "server" in c:
-                out.append({**head, "server": c["server"], "check_headers": c["check_headers"], "steps": run_server_ref(task, c)})
+                out.append({**head, **keep, "server": c["server"], "check_headers": c["check_headers"], "steps": run_server_ref(task, c)})
                 continue
-            out.append({**head, **({"http": c["http"]} if "http" in c else {}), **({"files": c["files"]} if "files" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"), c.get("files"))})
+            out.append({**head, **keep, "steps": run_ref(task, c["steps"], c.get("http"), c.get("files"), c.get("host", "127.0.0.1"), c.get("internal", False))})
         with open(os.path.join(ROOT, "tasks", task, "cases.json"), "w") as f:
             json.dump({"task": task, "cases": out}, f, indent=1, ensure_ascii=False)
             f.write("\n")

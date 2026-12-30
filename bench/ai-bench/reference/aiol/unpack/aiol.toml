@@ -1,0 +1,12 @@
+[package]
+name = "unpack"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env", "fs"]
+
+[capabilities.fs]
+write = ["out"]
+
+[targets]
+build = ["linux", "windows"]

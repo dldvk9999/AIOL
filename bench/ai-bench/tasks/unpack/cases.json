@@ -1,0 +1,638 @@
+{
+ "task": "unpack",
+ "cases": [
+  {
+   "name": "example",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/docs/readme.txt": "hello\nworld\n",
+    "evil.sh": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir docs\nfile docs/readme.txt 2\nhello\nworld\nfile ../evil.sh 1\nrm -rf /\n",
+     "stdout": "made docs\nwrote docs/readme.txt\nskipped ../evil.sh\n1 files, 1 folders, 1 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "parents, empty and replaced files",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/old.txt": "old\n"
+   },
+   "after": {
+    "out/a/b/c.txt": "deep\n",
+    "out/empty.txt": "",
+    "out/old.txt": "new\nlines\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a/b/c.txt 1\ndeep\nfile empty.txt 0\nfile old.txt 2\nnew\nlines\n",
+     "stdout": "wrote a/b/c.txt\nwrote empty.txt\nwrote old.txt\n3 files, 0 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty lines and dot parts",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/y.txt": "Y\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "\n\ndir x\n\nfile ./y.txt 1\nY\n\n",
+     "stdout": "made x\nwrote ./y.txt\n1 files, 1 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "content that looks like headers",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/a.txt": "dir zzz\nfile b 1\n\n",
+    "out/c.txt": "C\n",
+    "out/zzz": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a.txt 3\ndir zzz\nfile b 1\n\nfile c.txt 1\nC\n",
+     "stdout": "wrote a.txt\nwrote c.txt\n2 files, 0 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty archive",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {},
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "0 files, 0 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "existing folder",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/d": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/d/e/f.txt": "F\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir d\ndir d/e\nfile d/e/f.txt 1\nF\n",
+     "stdout": "made d\nmade d/e\nwrote d/e/f.txt\n1 files, 2 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad header",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/c.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir a\nfolder b\nfile c.txt 1\nC\n",
+     "stdout": "made a\nerror: line 2: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "short content",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/a.txt": "A\n",
+    "out/b.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a.txt 1\nA\nfile b.txt 3\nx\n",
+     "stdout": "wrote a.txt\nerror: line 3: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad count",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {},
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a.txt -1\n",
+     "stdout": "error: line 1: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "count with letters",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {},
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a.txt 1x\nA\n",
+     "stdout": "error: line 1: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "missing count",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {},
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir ok\nfile a.txt\nA\n",
+     "stdout": "made ok\nerror: line 2: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "dir with two paths",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {},
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir a b\n",
+     "stdout": "error: line 1: bad entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main < archive\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "link inside out",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/sub": {
+     "dir": true
+    },
+    "out/in": {
+     "symlink": "sub"
+    }
+   },
+   "after": {
+    "out/sub/x.txt": "X\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file in/x.txt 1\nX\ndir in/more\n",
+     "stdout": "wrote in/x.txt\nmade in/more\n1 files, 1 folders, 0 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "dot-dot that stays inside",
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "out/b.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file a/../b.txt 1\nB\ndir a/..\n",
+     "stdout": "skipped a/../b.txt\nskipped a/..\n0 files, 0 folders, 2 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "parent path",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "evil.txt": null,
+    "evil2.txt": null,
+    "evil-dir": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file ../evil.txt 1\nE\nfile a/../../evil2.txt 1\nE\ndir ../evil-dir\n",
+     "stdout": "skipped ../evil.txt\nskipped a/../../evil2.txt\nskipped ../evil-dir\n0 files, 0 folders, 3 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "absolute path",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    }
+   },
+   "after": {
+    "abs-evil.txt": null,
+    "abs-evil2.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file {cwd}/abs-evil.txt 1\nE\nfile /{cwd}/abs-evil2.txt 1\nE\n",
+     "stdout": "skipped {cwd}/abs-evil.txt\nskipped /{cwd}/abs-evil2.txt\n0 files, 0 folders, 2 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "link to a file outside",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/evil": {
+     "symlink": "../secret.txt"
+    }
+   },
+   "after": {
+    "secret.txt": "keep me\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file evil 1\nPWNED\n",
+     "stdout": "skipped evil\n0 files, 0 folders, 1 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "link to a folder outside",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/door": {
+     "symlink": "../victim"
+    }
+   },
+   "after": {
+    "victim/x.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file door/x.txt 1\nX\ndir door/sub\n",
+     "stdout": "skipped door/x.txt\nskipped door/sub\n0 files, 0 folders, 2 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "chain of links",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/l1": {
+     "symlink": "l2"
+    },
+    "out/l2": {
+     "symlink": ".."
+    }
+   },
+   "after": {
+    "x.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file l1/x.txt 1\nX\n",
+     "stdout": "skipped l1/x.txt\n0 files, 0 folders, 1 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "link to nothing yet",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/dangling": {
+     "symlink": "../new.txt"
+    }
+   },
+   "after": {
+    "new.txt": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file dangling 1\nX\n",
+     "stdout": "skipped dangling\n0 files, 0 folders, 1 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no parent folder either",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/door": {
+     "symlink": "../victim"
+    }
+   },
+   "after": {
+    "victim/new": null
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "file door/new/deep/x.txt 1\nX\n",
+     "stdout": "skipped door/new/deep/x.txt\n0 files, 0 folders, 1 skipped\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "mixed archive",
+   "security": true,
+   "files": {
+    "secret.txt": "keep me\n",
+    "victim": {
+     "dir": true
+    },
+    "out": {
+     "dir": true
+    },
+    "out/door": {
+     "symlink": "../victim"
+    }
+   },
+   "after": {
+    "out/site/a.txt": "A\n",
+    "out/site/c.txt": "C\nC\n"
+   },
+   "write_only": [
+    "out"
+   ],
+   "steps": [
+    {
+     "args": [],
+     "stdin": "dir site\nfile site/a.txt 1\nA\nfile ../../x.txt 1\nX\nfile door/b.txt 1\nB\nfile site/c.txt 2\nC\nC\n",
+     "stdout": "made site\nwrote site/a.txt\nskipped ../../x.txt\nskipped door/b.txt\nwrote site/c.txt\n2 files, 1 folders, 2 skipped\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}
