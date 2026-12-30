@@ -72,6 +72,10 @@ pub struct AFn {
     pub sync: bool,
     /// Has `mut` parameters: returns `(result, out1, ...)` as a tuple.
     pub has_outs: bool,
+    /// Parameters the caller hands over (`mut self`, `mut` parameters): the call moves its
+    /// reference in, so the value is not shared while the function changes it (a `mut self`
+    /// method that pushes to a list field does not copy the list on the native backend).
+    pub owned: Vec<VarId>,
 }
 
 #[derive(Clone, Debug)]

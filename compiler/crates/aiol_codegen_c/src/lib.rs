@@ -56,11 +56,9 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
         let f = &air.fns[idx as usize];
         let mut args = Vec::new();
         for i in 0..f.params.len() {
-            if i < f.n_caps {
-                args.push(format!("c[{i}]"));
-            } else {
-                args.push(format!("a[{}]", i - f.n_caps));
-            }
+            let a = if i < f.n_caps { format!("c[{i}]") } else { format!("a[{}]", i - f.n_caps) };
+            // An owned parameter gets a reference of its own.
+            args.push(if f.owned.contains(&f.params[i]) { format!("aiol_rt({a})") } else { a });
         }
         let _ = writeln!(out, "static AV tr_{}(AV* c, AV* a) {{ (void)c; (void)a; return {}({}); }}", f.name, f.name, args.join(", "));
     }
@@ -251,7 +249,7 @@ impl<'a> Gen<'a> {
             let _ = writeln!(out, "  aiol_panic(\"views run in a web view (--target web, or a window app)\");\n  return AV_UNIT;\n}}\n");
             return;
         }
-        for p in &f.params {
+        for p in f.params.iter().filter(|p| !f.owned.contains(p)) {
             let _ = writeln!(out, "  aiol_rt({});", var_name(f, *p));
         }
         let locals: Vec<String> = (0..f.vars.len() as VarId).filter(|v| !f.params.contains(v)).map(|v| format!("{} = AV_UNIT", var_name(f, v))).collect();
@@ -509,8 +507,19 @@ impl<'a> Gen<'a> {
                 }
             }
             Rv::Call(idx, args) => {
-                let name = self.air.fns[*idx as usize].name.clone();
-                let xs: Vec<String> = args.iter().map(|o| self.op(f, o)).collect();
+                let callee = &self.air.fns[*idx as usize];
+                let name = callee.name.clone();
+                let owned: Vec<bool> = callee.params.iter().map(|p| callee.owned.contains(p)).collect();
+                let xs: Vec<String> = args
+                    .iter()
+                    .enumerate()
+                    .map(|(i, o)| match o {
+                        // The callee owns this reference: move it out of the caller's variable.
+                        Operand::Var(v) if owned.get(i) == Some(&true) => format!("aiol_take(&{})", var_name(f, *v)),
+                        _ if owned.get(i) == Some(&true) => format!("aiol_rt({})", self.op(f, o)),
+                        _ => self.op(f, o),
+                    })
+                    .collect();
                 format!("{name}({})", xs.join(", "))
             }
             Rv::CallExt { name, args, tds, .. } => {

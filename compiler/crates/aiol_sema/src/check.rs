@@ -381,6 +381,11 @@ impl Sema {
             self.prog.fns[f as usize].checked = true;
             return;
         };
+        // A second definition of a name (E1007 already) never had its signature resolved.
+        if sig.params.iter().filter(|p| !p.is_self).count() != def.sig.params.len() {
+            self.prog.fns[f as usize].checked = true;
+            return;
+        }
         let infer = !def.has_ret_annotation && !def.is_pub && def.abi.is_none();
         let ret = if infer { self.fresh() } else { def.sig.ret.clone() };
         if infer {

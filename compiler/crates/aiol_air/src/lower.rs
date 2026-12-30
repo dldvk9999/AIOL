@@ -343,6 +343,7 @@ impl<'a> L<'a> {
             is_async: def.may_suspend,
             sync: false,
             has_outs: cx.has_outs,
+            owned: cx.outs.clone(),
         }
     }
 
@@ -370,6 +371,7 @@ impl<'a> L<'a> {
             is_async: t.may_suspend,
             sync: false,
             has_outs: false,
+            owned: Vec::new(),
         }));
         idx
     }
@@ -395,6 +397,7 @@ impl<'a> L<'a> {
             is_async: false,
             sync: false,
             has_outs: false,
+            owned: Vec::new(),
         }));
         let idx = self.consts.len() as u32;
         self.consts.push((def.qual.clone(), fidx));
@@ -426,6 +429,7 @@ impl<'a> L<'a> {
             is_async: false,
             sync: false,
             has_outs: false,
+            owned: Vec::new(),
         }));
         self.pred_map.insert(adt, fidx);
         Some(fidx)
@@ -1528,6 +1532,14 @@ impl<'a> L<'a> {
         let fidx = self.fn_index(f);
         let has_outs = def.sig.self_param == Some(true) || def.sig.params.iter().any(|p| p.is_mut);
         if has_outs {
+            let mut all = all;
+            // The call takes its `mut self` operand: one given by value (`x?.m()`) goes
+            // through a temporary, so the variable it came from keeps its value.
+            if def.sig.self_param == Some(true) && recv_changed.is_none() {
+                if let Some(o) = all.first().cloned() {
+                    all[0] = self.set_tmp(Ty::Unit, Rv::Use(o));
+                }
+            }
             let t = self.set_tmp(Ty::Unit, Rv::Call(fidx, all));
             let r = self.set_tmp(ty, Rv::TupleGet(t.clone(), 0));
             let mut k = 1;
@@ -1638,6 +1650,7 @@ impl<'a> L<'a> {
             is_async: false,
             sync,
             has_outs: false,
+            owned: Vec::new(),
         }));
         let cap_ops = caps.iter().map(|(_, v)| Operand::Var(*v)).collect();
         self.set_tmp(Ty::Unit, Rv::Closure(idx, cap_ops))
@@ -1938,6 +1951,7 @@ impl<'a> L<'a> {
             is_async: self.prog.tables.lambda_suspends.get(&e.id).copied().unwrap_or(false),
             sync: false,
             has_outs: false,
+            owned: Vec::new(),
         }));
         self.set_tmp(ty, Rv::Closure(idx, cap_ops))
     }

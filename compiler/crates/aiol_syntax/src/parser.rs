@@ -1131,12 +1131,11 @@ impl<'c> Parser<'c> {
             Tok::Kw(Kw::Let) => {
                 self.bump();
                 // `let Some(x) = opt else { ... }` (Rust habit) means the same as
-                // `let x = opt else { ... }`, and `let Ok(x) = res else { ... }` means
-                // `let x = res.ok() else { ... }`: unwrap the wrapper here.
-                // A plain name inside: `let Some(x) =`, `let Ok(_) =`.
+                // `let x = opt else { ... }`: unwrap the wrapper here. A plain name inside.
+                // `let Ok(x) = res else` is a refutable pattern like any other: `res.ok()`
+                // would turn `Ok(none)` (a `Result<T?, E>`) into the else branch.
                 let plain_inner = matches!(self.peek_n(2), Tok::Ident(s) if !is_pascal(s)) && matches!(self.peek_n(3), Tok::RParen);
-                let ok_wrapped = self.at_ident("Ok") && matches!(self.peek_n(1), Tok::LParen) && plain_inner;
-                let some_wrapped = ok_wrapped || (self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen) && plain_inner);
+                let some_wrapped = self.at_ident("Some") && matches!(self.peek_n(1), Tok::LParen) && plain_inner;
                 // Any other variant pattern (`let Num(n) = v else`, `let Some(Cell(to)) = x else`).
                 let refutable = !some_wrapped && (matches!(self.peek(), Tok::Ident(s) if is_pascal(s)) || self.at(&Tok::Dot));
                 if refutable {
@@ -1153,13 +1152,7 @@ impl<'c> Parser<'c> {
                 };
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
                 self.expect(Tok::Eq, "`=`")?;
-                let mut value = self.parse_expr();
-                if ok_wrapped {
-                    let sp = value.span;
-                    let name = Ident { name: "ok".into(), span: sp };
-                    let field = self.mk(ExprKind::Field { base: Box::new(value), name, optional: false }, sp);
-                    value = self.mk(ExprKind::Call { callee: Box::new(field), type_args: Vec::new(), args: Vec::new(), trailing: None, multiline: false }, sp);
-                }
+                let value = self.parse_expr();
                 let else_block = if self.at_kw(Kw::Else) {
                     self.bump();
                     Some(self.parse_block()?)
@@ -1167,8 +1160,7 @@ impl<'c> Parser<'c> {
                     None
                 };
                 if some_wrapped && else_block.is_none() {
-                    let w = if ok_wrapped { "Ok" } else { "Some" };
-                    return Err(self.error_here(&format!("`else {{ ... }}` after `let {w}(..) = ...`")));
+                    return Err(self.error_here("`else { ... }` after `let Some(..) = ...`"));
                 }
                 StmtKind::Let { pat, ty, value, else_block, sugar: None }
             }

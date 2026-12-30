@@ -35,7 +35,8 @@ pub type Info = {
   size: Int
 }
 
-/// What is at `path`, without following a symbolic link at the end of it.
+/// What is at `path` (a file, a directory or a symbolic link (symlink)) and a file's size in
+/// bytes: its metadata, like `lstat`, without following a symbolic link at the end of it.
 pub extern "aiol" fn info(path: Str) -> Result<Info, Error> uses fs
 
 /// The names of the files and directories in a directory, sorted (no `.` or `..`).

@@ -440,3 +440,26 @@ test "var ... else unwraps an optional into a variable" {
   expect grown(lists, 5) == []
   expect lists == [[1], [2, 3]]
 }
+
+fn lookup(x: Int) -> Result<Int?, Str> {
+  if x < 0 {
+    return Err("negative")
+  }
+  if x == 0 {
+    return Ok(none)
+  }
+  Ok(x * 10)
+}
+
+fn describe_lookup(x: Int) -> Str {
+  let Ok(v) = lookup(x) else {
+    return "error"
+  }
+  "ok ${v ?? -1}"
+}
+
+test "let Ok(x) else keeps an absent value inside Ok" {
+  expect describe_lookup(-1) == "error"
+  expect describe_lookup(0) == "ok -1"
+  expect describe_lookup(2) == "ok 20"
+}

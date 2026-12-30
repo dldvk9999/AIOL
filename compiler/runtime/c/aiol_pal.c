@@ -189,6 +189,13 @@ static AV rt_std_fs_read_text(AV path) {
   char buf[65536];
   size_t n;
   while ((n = fread(buf, 1, sizeof buf, f)) > 0) sb_add(&b, buf, (int64_t)n);
+  if (ferror(f)) {
+    /* A directory opens on POSIX and fails here (EISDIR): an error, not empty text. */
+    int e = errno;
+    fclose(f);
+    free(b.d);
+    return fs_error(e ? e : EIO, path);
+  }
   fclose(f);
   return ok_owned(sb_done_text(&b));
 }

@@ -333,3 +333,10 @@ fn closures_take_tuples_apart() {
     let src = "pub fn f(xs: List<Str>) -> List<Str> {\n  xs.enumerate().filter(|(i, _)| i != 1).map(|(_, x)| x)\n}\n\npub fn g(m: Map<Str, Int>) -> Int {\n  m.entries().fold(0, |acc, (k, v)| acc + v + k.byte_len())\n}\n";
     assert!(check(src).is_empty(), "{:?}", check(src));
 }
+
+#[test]
+fn a_second_function_of_the_same_name_is_an_error_not_a_crash() {
+    let src = "pub fn f(a: Int) -> Int {\n  a\n}\n\npub fn f(a: Int, b: Int) -> Int {\n  a + b\n}\n";
+    let ds = check(src);
+    assert_eq!(codes(&ds), vec!["E1007"], "{ds:?}");
+}
