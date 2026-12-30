@@ -685,7 +685,7 @@ fn cmd_new(a: &Args) {
     );
     if template == "ui" {
         // The UI guide follows, so the card's pointers to it would only print it twice.
-        agents = agents.replace("(read it before writing a view)", "(it is the UI section at the end of this file)");
+        agents = agents.lines().filter(|l| !l.starts_with("aiol spec ui ")).map(|l| format!("{l}\n")).collect();
         agents.push_str(&format!(
             "\n# UI\n\nThis section is all of `aiol spec ui` (std.ui included, as `aiol spec std ui` lists it): no need to print them again.\n\n{}",
             ui_guide()

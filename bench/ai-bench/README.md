@@ -486,6 +486,27 @@ each, TypeScript run again beside it ([results/ui3-2026-12-29](results/ui3-2026-
 - Clearing a one-time message when the route changes has no direct way in AIOL: two `contacts`
   runs used `task(route)` with a flag, one wrapped the route in its own `Binding`. Open.
 
+### `contacts` once more, with `Router(on_change:)`
+
+Compiler `6fc7c2d`: round 14's fixes (AGENTS.md no longer sends the agent to print the UI guide
+it holds, the guide gives the route-to-address rule, the keyed-`for` fix) plus `on_change` on
+`Router`. 3 AIOL and 3 TypeScript runs in one new session
+([results/ui4-2026-12-30](results/ui4-2026-12-30)).
+
+| task | language | hidden cases | first attempt | tokens (mean) | tokens (range) | lines | toolchain calls |
+|---|---|---|---|---|---|---|---|
+| `contacts` | AIOL | 100% | 100% | 74.1k | 72k–77k | 230 | 40.7 |
+| `contacts` | TypeScript | 100% | 100% | 64.5k | 61k–67k | 232 | 36.7 |
+
+- The gap went from 47% to 15%. AIOL fell from 101.4k to 74.1k; TypeScript, the control in the
+  same session, from 68.8k to 64.5k (sessions differ a little).
+- All three AIOL runs cleared the "Deleted" message with
+  `Router(bind route, not_found: .NotFound, on_change: |_| notice = none)`, the line the guide
+  shows, and none needed a flag. None searched std or wrote a `task` for it.
+- Lookups fell from 3 to 5 per run to 0 to 2: two runs still printed `aiol spec ui` (the
+  toolchain list named it), one queried `Router`. The list in a UI package's AGENTS.md no longer
+  names it.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

@@ -271,6 +271,18 @@ Open: no direct way to run code when the route changes (2 `contacts` runs cleare
 <name>" with `task(route)` and a flag, 1 wrapped the route in its own `Binding`). `aiol ui tree`
 runs time ahead, so "Loading…" and `Retry` after a failure cannot be seen (both languages noted it).
 
+## Round 15: `contacts` with `on_change`
+
+Fixes for round 14's open items, then 3 AIOL and 3 TypeScript `contacts` runs
+(`results/ui4-2026-12-30`, see the README). Every run passed every case at the first attempt,
+and the token gap went from 47% to 15%.
+
+| # | friction | fix |
+|---|---|---|
+| 99 | No direct way to act on every change of route (round 14: 2 runs used `task(route)` and a flag, 1 wrapped the route in a `Binding`) | `Router(bind route, on_change: \|r\| ...)` runs after each change of route, by code or by the address. It leaves alone what the same click set, so `on_change: \|_\| notice = none` keeps a message set together with the navigation. All 3 runs used it as shown |
+| 100 | `aiol ui tree` runs time ahead, so the loading screen, a failed request and `Retry` could not be seen (both languages, round 14) | steps `offline` (fetches fail), `hold` (fetches wait) and `online`; as the first steps, `offline` and `hold` cover the page's first fetches. Held requests are reported |
+| 101 | Two runs still printed `aiol spec ui`: the toolchain list in AGENTS.md named it | a UI package's AGENTS.md leaves that line out (the guide follows in the same file) |
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type
