@@ -1,0 +1,89 @@
+use std.env
+use std.io
+
+const USAGE: Str = "error: usage: main <limit> <window>"
+
+/// One client's allowed request times (from `head` on, oldest first) and counts.
+type Client = {
+  times: List<Int>
+  head: Int
+  allowed: Int
+  denied: Int
+}
+
+fn number(s: Str, lo: Int, hi: Int) -> Int? {
+  if not s.is_ascii_digit() or s.byte_len() > 10 {
+    return none
+  }
+  let n = Int.parse(s).ok() ?? -1
+  if n < lo or n > hi { none } else { n }
+}
+
+fn is_name(s: Str) -> Bool {
+  let n = s.byte_len()
+  n >= 1 and n <= 32 and s.chars().all(|c| c.is_ascii_digit() or c.is_ascii_letter() or c == "." or c == "_" or c == "-")
+}
+
+fn words_of(line: Str) -> List<Str> {
+  line.replace("\t", " ").replace("\r", " ").split(" ").filter(|w| not w.is_empty())
+}
+
+pub fn main() uses io, env {
+  let args = env.args()
+  let limit = number(args.get(1) ?? "", 1, 1000000) else { usage() }
+  let window = number(args.get(2) ?? "", 1, 1000000) else { usage() }
+  if args.len() != 3 {
+    usage()
+  }
+  var clients: Map<Str, Client> = [:]
+  var last = 0
+  for (i, line) in io.read_all().lines().enumerate() {
+    let words = words_of(line)
+    if words.is_empty() {
+      continue
+    }
+    let t = if words.len() == 2 and is_name(words[1]) { number(words[0], 0, 1000000000) } else { none }
+    let time = t else { fail("error: line ${i + 1}: bad request") }
+    if time < last {
+      fail("error: line ${i + 1}: time goes backwards")
+    }
+    last = time
+    let who = words[1]
+    var c = clients[who] ?? Client { times: [], head: 0, allowed: 0, denied: 0 }
+    while c.head < c.times.len() and c.times[c.head] <= time - window {
+      c.head += 1
+    }
+    if c.times.len() - c.head < limit {
+      c.times.push(time)
+      c.allowed += 1
+      io.print("${time} ${who} allow")
+    } else {
+      c.denied += 1
+      io.print("${time} ${who} deny ${c.times[c.head] + window - time}")
+    }
+    clients[who] = c
+  }
+  io.print("--")
+  for who in clients.keys().sorted() {
+    let c = clients[who] ?? Client { times: [], head: 0, allowed: 0, denied: 0 }
+    io.print("${who} allowed=${c.allowed} denied=${c.denied}")
+  }
+}
+
+fn usage() -> Never uses io, env {
+  io.print(USAGE)
+  env.exit(2)
+}
+
+fn fail(message: Str) -> Never uses io, env {
+  io.print(message)
+  env.exit(1)
+}
+
+test "numbers and names" {
+  expect number("007", 0, 10) == Some(7)
+  expect number("+7", 0, 10) == none
+  expect number("11", 0, 10) == none
+  expect is_name("a.b-c_D9")
+  expect not is_name("a/b")
+}

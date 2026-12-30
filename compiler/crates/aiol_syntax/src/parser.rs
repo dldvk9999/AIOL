@@ -1978,6 +1978,12 @@ impl<'c> Parser<'c> {
                 let span = start.to(e.span);
                 Ok(self.mk(ExprKind::Spawn(Box::new(e)), span))
             }
+            // `{ ...old, x: 1 }` (JavaScript's spread) names no type: a record with an empty
+            // path, which the checker reports with a fix that names the type of `old`.
+            Tok::LBrace if matches!(self.peek_n(1), Tok::DotDotDot) => {
+                let start = self.span().start;
+                self.parse_record(Vec::new(), start)
+            }
             _ => Err(self.error_here("an expression")),
         }
     }
@@ -2107,15 +2113,21 @@ impl<'c> Parser<'c> {
             self.no_union = true;
             while !self.at(&Tok::Pipe) {
                 let pstart = self.span();
+                let mut pat = None;
                 let name = match self.peek().clone() {
                     Tok::Ident(s) if s == "_" => {
                         self.bump();
                         None
                     }
+                    // `|(k, v)| ...` takes a tuple apart, as in Rust.
+                    Tok::LParen => {
+                        pat = Some(self.parse_let_pat()?);
+                        None
+                    }
                     _ => Some(self.expect_ident("parameter name")?),
                 };
                 let ty = if self.eat(&Tok::Colon) { Some(self.parse_type()?) } else { None };
-                params.push(LParam { name, ty, span: pstart.to(self.prev_span()) });
+                params.push(LParam { name, pat, ty, span: pstart.to(self.prev_span()) });
                 if !self.eat(&Tok::Comma) {
                     break;
                 }

@@ -181,6 +181,14 @@ impl Str {
 }
 
 impl<T> List<T> {
+  /// `count` copies of `item`: `List.repeat(0, 3)` is `[0, 0, 0]`.
+  pub fn repeat(item: T, count: Int) -> List<T> {
+    var out: List<T> = []
+    for _ in 0..count {
+      out.push(item)
+    }
+    out
+  }
   /// Number of elements.
   pub extern "aiol" fn len(self) -> Int
   /// True when there are no elements.

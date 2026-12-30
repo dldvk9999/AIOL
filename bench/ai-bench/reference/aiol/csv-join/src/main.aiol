@@ -1,0 +1,188 @@
+use std.env
+use std.fs
+use std.io
+
+const USAGE: Str = "error: usage: main [--left] <left.csv> <right.csv> <key>"
+
+/// A record and the line it starts on.
+type Record = {
+  line: Int
+  fields: List<Str>
+}
+
+type Table = {
+  header: List<Str>
+  rows: List<List<Str>>
+}
+
+/// The records of a CSV text, or the error message.
+pub fn parse(path: Str, text: Str) -> Result<List<Record>, Str> {
+  let cs = text.chars()
+  let n = cs.len()
+  var i = 0
+  var line = 1
+  var recs: List<Record> = []
+  // Is there a record end (`\n` or `\r\n`) at `at`? Its length, or 0.
+  let end_at = |at: Int| if at < n and cs[at] == "\n" { 1 } else if at + 1 < n and cs[at] == "\r" and cs[at + 1] == "\n" { 2 } else { 0 }
+  while i < n {
+    let skip = end_at(i)
+    if skip > 0 {
+      i += skip
+      line += 1
+      continue
+    }
+    let start = line
+    var fields: List<Str> = []
+    loop {
+      var buf: List<Str> = []
+      if i < n and cs[i] == "\"" {
+        i += 1
+        loop {
+          if i >= n {
+            return Err("error: ${path} line ${start}: unterminated quote")
+          }
+          if cs[i] == "\"" {
+            if i + 1 < n and cs[i + 1] == "\"" {
+              buf.push("\"")
+              i += 2
+              continue
+            }
+            i += 1
+            break
+          }
+          if cs[i] == "\n" {
+            line += 1
+          }
+          buf.push(cs[i])
+          i += 1
+        }
+        fields.push(buf.join(""))
+        if i < n and cs[i] == "," {
+          i += 1
+          continue
+        }
+        if i >= n or end_at(i) > 0 {
+          break
+        }
+        return Err("error: ${path} line ${start}: bad quote")
+      }
+      while i < n and cs[i] != "," and end_at(i) == 0 {
+        if cs[i] == "\"" {
+          return Err("error: ${path} line ${start}: bad quote")
+        }
+        buf.push(cs[i])
+        i += 1
+      }
+      fields.push(buf.join(""))
+      if i < n and cs[i] == "," {
+        i += 1
+        continue
+      }
+      break
+    }
+    recs.push(Record { line: start, fields })
+    let skip_end = end_at(i)
+    if skip_end > 0 {
+      i += skip_end
+      line += 1
+    }
+  }
+  Ok(recs)
+}
+
+fn load(path: Str, key: Str) -> Result<Table, Str> uses fs {
+  let text = fs.read_text(path).map_err(|_| "error: cannot read ${path}")?
+  let recs = parse(path, text)?
+  let first = recs.first() else { return Err("error: ${path}: no header") }
+  let header = first.fields
+  var seen: Set<Str> = Set.from([])
+  for h in header {
+    if seen.contains(h) {
+      return Err("error: ${path}: duplicate column ${h}")
+    }
+    seen.insert(h)
+  }
+  for r in recs.skip(1) {
+    if r.fields.len() != header.len() {
+      return Err("error: ${path} line ${r.line}: expected ${header.len()} fields, got ${r.fields.len()}")
+    }
+  }
+  if not header.contains(key) {
+    return Err("error: ${path}: no column ${key}")
+  }
+  Ok(Table { header, rows: recs.skip(1).map(|r| r.fields) })
+}
+
+/// A field as CSV: quoted when it holds `,`, `"`, `\r` or `\n`.
+pub fn quote(f: Str) -> Str {
+  if f.contains(",") or f.contains("\"") or f.contains("\r") or f.contains("\n") {
+    "\"" + f.replace("\"", "\"\"") + "\""
+  } else {
+    f
+  }
+}
+
+fn without(fields: List<Str>, at: Int) -> List<Str> {
+  var out: List<Str> = []
+  for (j, f) in fields.enumerate() {
+    if j != at {
+      out.push(f)
+    }
+  }
+  out
+}
+
+pub fn main() uses io, env, fs {
+  var args = env.args().skip(1)
+  var keep = false
+  if args.first() == Some("--left") {
+    keep = true
+    args = args.skip(1)
+  }
+  if args.len() != 3 {
+    io.print(USAGE)
+    env.exit(2)
+  }
+  let key = args[2]
+  let tables = load(args[0], key).and_then(|l| load(args[1], key).map(|r| (l, r)))
+  let (left, right) = match tables {
+    Ok(t) => t
+    Err(message) => {
+      io.print(message)
+      env.exit(1)
+    }
+  }
+  let li = left.header.index_of(key) ?? 0
+  let ri = right.header.index_of(key) ?? 0
+  var header = [key] + without(left.header, li)
+  for h in without(right.header, ri) {
+    header.push(if header.contains(h) { h + "_right" } else { h })
+  }
+  var out = [header.map(quote).join(",")]
+  for l in left.rows {
+    let mine = [l[li]] + without(l, li)
+    let matches = right.rows.filter(|r| r[ri] == l[li])
+    for m in matches {
+      out.push((mine + without(m, ri)).map(quote).join(","))
+    }
+    if matches.is_empty() and keep {
+      var row = mine
+      for _ in 1..right.header.len() {
+        row.push("")
+      }
+      out.push(row.map(quote).join(","))
+    }
+  }
+  for o in out {
+    io.print(o)
+  }
+}
+
+test "quoted fields and line numbers" {
+  let recs = parse("t", "a,\"b\"\"c\"\n\n\"x\ny\",z").unwrap_or([])
+  expect recs.map(|r| r.line) == [1, 3]
+  expect recs[0].fields == ["a", "b\"c"]
+  expect recs[1].fields == ["x\ny", "z"]
+  expect parse("t", "a\n\"open") == Err("error: t line 2: unterminated quote")
+  expect quote("a,b") == "\"a,b\""
+}

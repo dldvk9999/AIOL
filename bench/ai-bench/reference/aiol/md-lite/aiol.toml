@@ -1,0 +1,9 @@
+[package]
+name = "md-lite"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env"]
+
+[targets]
+build = ["linux", "windows"]

@@ -2819,8 +2819,53 @@ impl Sema {
 
     // ================================================================ records
 
+    /// `{ ...old, x: 1 }` (JavaScript's spread): an error, with a fix that names the type of `old`;
+    /// the rest is checked as if the name were there.
+    fn untyped_record_update(&mut self, e: &Expr, fields: &[ast::FieldInit], exp: Option<&Ty>) -> Ty {
+        let at = Span::new(e.span.file, e.span.start, e.span.start + 1);
+        let spread = fields.iter().find_map(|f| match f {
+            ast::FieldInit::Spread(x) => Some(x),
+            _ => None,
+        });
+        let t = match spread {
+            Some(x) => self.expr(x, exp),
+            None => Ty::Error,
+        };
+        let msg = "a record update names its type: `Point { ...old, x: 1 }`";
+        let named = match self.zonk(&t) {
+            Ty::Adt(a, _) if matches!(self.prog.adts[a as usize].kind, AdtKind::Record(_)) => {
+                let name = self.prog.adts[a as usize].name.clone();
+                let here = matches!(self.lookup_type_name(self.cx.module, &name), Some(TypeItem::Adt(b)) if b == a);
+                Some((name, here))
+            }
+            _ => None,
+        };
+        let mut d = Diagnostic::error("E2001", at, msg);
+        match &named {
+            Some((name, _)) => {
+                let edit = Edit { span: Span::new(e.span.file, e.span.start, e.span.start), replacement: format!("{name} ") };
+                d = d.fix(Fix::new(format!("Name the type: `{name} {{ ...`"), vec![edit]));
+            }
+            None => d = d.help("write the record's type before the `{`, as in `Lock { ...lock, wrong: 0 }`"),
+        }
+        self.diags.push(d);
+        if let Some((name, true)) = named {
+            let path = vec![ast::Ident { name, span: at }];
+            return self.record_expr(e, &path, fields, exp);
+        }
+        for f in fields {
+            if let ast::FieldInit::Field { value, .. } = f {
+                self.expr(value, None);
+            }
+        }
+        Ty::Error
+    }
+
     fn record_expr(&mut self, e: &Expr, path: &[ast::Ident], fields: &[ast::FieldInit], exp: Option<&Ty>) -> Ty {
         let m = self.cx.module;
+        if path.is_empty() {
+            return self.untyped_record_update(e, fields, exp);
+        }
         let ty = if path.len() == 1 {
             match self.lookup_type_name(m, &path[0].name) {
                 Some(TypeItem::Adt(a)) => Some(a),
@@ -2994,6 +3039,9 @@ impl Sema {
                 let l = self.declare_local(n, t.clone(), false);
                 // Closure parameters are often intentionally unused.
                 let _ = l;
+            }
+            if let Some(pat) = &p.pat {
+                self.bind_letpat(pat, t.clone(), false, p.span);
             }
         }
         let bt = match &body.kind {

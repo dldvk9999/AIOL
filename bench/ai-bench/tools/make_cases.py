@@ -7,9 +7,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fake_http  # noqa: E402
 
-def run_ref(task, steps, http=None):
+def write_files(cwd, files):
+    """A case's `files`: path (relative, `/`-separated) to text, written before the first step."""
+    for rel, text in (files or {}).items():
+        path = os.path.join(cwd, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+def run_ref(task, steps, http=None, files=None):
     out = []
     with tempfile.TemporaryDirectory() as cwd, fake_http.FakeHttp(http or []) as srv:
+        write_files(cwd, files)
         env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
         for st in steps:
             args = fake_http.substitute(st.get("args", []), srv.base, dead)
@@ -37,10 +46,15 @@ def route(q, n, *responses):
     """`/search?q=<q>&page=<n>` answered with `(status, body)` responses in order."""
     return {"path": "/search", "query": {"q": q, "page": str(n)}, "responses": [{"status": st, "body": b} for st, b in responses]}
 
+def file_case(name, args, files, stdin=""):
+    return {**case(name, args, stdin), "files": files}
+
 def http_case(name, args, *routes):
     return {**case(name, args), "http": list(routes)}
 
 BUDGET_JOURNAL = '# January\n2026-01-03 food -12.50 groceries\n2026-01-05\tsalary\t2500\n2026-01-09 fun -3.25 cinema with Ana\n\n2026-02-01 rent -900 February rent\n2026-02-03 food -0.5 Lunch  with   Kim\n2026-02-03 food 0.20 lunch refund\n2026-02-14 fun -40 dinner\n'
+PEOPLE_CSV = 'id,name,city\n1,Ana,Lisbon\n2,Bo,"Oslo, Norway"\n3,Cy,Rome\n'
+ORDERS_CSV = 'order,id,item\no1,2,tea\no2,1,"12"" pizza"\no3,2,cake\no4,9,soap\n'
 LOREM = "It was the best of times, it was the worst of times; it was the age of wisdom.\n"
 CASES = {
     "word-freq": [
@@ -237,6 +251,147 @@ CASES = {
         case("empty input", [], ""),
         case("refund nothing", [], "refund\nrefund\n"),
         security(case("coin spelling", [], "insert -200\ninsert +200\ninsert 0200\ninsert 200.0\ninsert 2e2\nrefund\n")),
+    ],
+    "door-lock": [
+        case("example", ["1234"], "enter 1111\nenter 1234\nstatus\nwait 10\nchange 1234 98765\nwait 25\nenter 1234\ndance\n"),
+        case("lockout and its end", ["2468"], "enter 1\nenter 22\nstatus\nenter 333\nstatus\nenter 2468\nwait 59\nenter 2468\nwait 1\nstatus\nenter 0\nenter 2468\n"),
+        case("auto lock at the second", ["13579"], "enter 13579\nwait 29\nstatus\nwait 1\nstatus\nenter 13579\nwait 100\n"),
+        case("lock and already", ["0000"], "lock\nenter 0000\nenter 0000\nlock\nlock\nstatus\n"),
+        case("wrong tries survive a wait", ["4321"], "enter 1\nwait 500\nenter 2\nstatus\nenter 3\nstatus\n"),
+        case("unlock resets wrong tries", ["4321"], "enter 1\nenter 2\nenter 4321\nlock\nenter 3\nenter 4\n"),
+        case("change rules", ["11112222"], "change 11112222 3333\nenter 11112222\nchange 1 3333\nchange 11112222 333\nchange 11112222 123456789\nchange 11112222 3333\nlock\nenter 11112222\nenter 3333\n"),
+        case("change while locked out", ["5555"], "enter 1\nenter 1\nenter 1\nchange 5555 6666\nlock\nstatus\nwait 60\nstatus\nenter 5555\n"),
+        case("bad commands", ["1234"], "\nhello\nenter\nenter 1 2\nenter abc\nwait -5\nwait 1.5\nlock now\nchange 1234\nSTATUS\nstatus\n"),
+        case("whitespace", ["1234"], "  enter\t 1234 \r\n\n\t\nstatus\r\n   wait   30  \n"),
+        case("no error exits 0", ["987654"], "status\nwait 0\nenter 987654\nwait 0\nstatus\n"),
+        case("empty input", ["1234"], ""),
+        case("no code", [], "status\n"),
+        case("short code", ["123"], "status\n"),
+        case("long code", ["123456789"], "status\n"),
+        case("two codes", ["1234", "5678"], "status\n"),
+        security(case("code must match exactly", ["1234"], "enter 01234\nenter 12340\nenter 123\n")),
+        security(case("no lockout bypass", ["7777"], "enter 1\nenter 2\nenter 3\nenter 7777\nwait 30\nenter 7777\nlock\nenter 7777\nwait 30\nenter 7777\n")),
+        security(case("signs and other digits", ["1234"], "enter +1234\nenter ١٢٣٤\nwait +5\nchange 1234 5678\n")),
+        security(case("non-ascii code argument", ["١٢٣٤"], "status\n")),
+    ],
+    "rate-limit": [
+        case("example", ["2", "10"], "0 ana\n3 ana\n5 bob\n9 ana\n13 ana\n13 ana\n13 ana\n"),
+        case("limit one", ["1", "5"], "0 a\n4 a\n5 a\n5 a\n9 a\n10 a\n"),
+        case("same second burst", ["3", "60"], "100 x\n100 x\n100 x\n100 x\n100 y\n159 x\n160 x\n160 x\n160 x\n160 x\n"),
+        case("denied do not count", ["2", "10"], "0 c\n1 c\n2 c\n3 c\n9 c\n10 c\n11 c\n12 c\n"),
+        case("window one", ["1", "1"], "0 q\n0 q\n1 q\n1 q\n2 q\n"),
+        case("clients sorted by bytes", ["5", "5"], "1 bob\n1 Bob\n1 _x\n1 a.b\n1 a-b\n1 0\n1 b\n"),
+        case("whitespace and blank lines", ["1", "3"], "  0\t a  \r\n\n\t\n1   a\r\n3 a\n"),
+        case("empty input", ["1", "1"], ""),
+        case("big times", ["2", "1000000"], "999000000 z\n999500000 z\n999999999 z\n1000000000 z\n"),
+        case("many requests", ["7", "50"], "".join(f"{i // 3} c{i % 4}\n" for i in range(3000))),
+        case("bad request stops", ["2", "10"], "0 a\n1 a\n2 a b\n3 a\n"),
+        case("bad client name", ["2", "10"], "0 a\n1 a/b\n"),
+        case("client too long", ["2", "10"], "0 " + "x" * 32 + "\n1 " + "x" * 33 + "\n"),
+        case("bad time", ["2", "10"], "0 a\n-1 a\n"),
+        case("time over the range", ["2", "10"], "1000000001 a\n"),
+        case("time goes backwards", ["2", "10"], "5 a\n5 b\n4 a\n9 a\n"),
+        case("zero limit", ["0", "10"], "0 a\n"),
+        case("no window", ["3"], "0 a\n"),
+        case("signed window", ["3", "+10"], "0 a\n"),
+        case("window too big", ["3", "1000001"], "0 a\n"),
+        security(case("non-ascii digits and names", ["2", "10"], "١ a\n")),
+        security(case("unicode client", ["2", "10"], "0 ana\n1 añа\n")),
+    ],
+    "csv-join": [
+        file_case("example", ["people.csv", "orders.csv", "id"], {"people.csv": PEOPLE_CSV, "orders.csv": ORDERS_CSV}),
+        file_case("left join", ["--left", "people.csv", "orders.csv", "id"], {"people.csv": PEOPLE_CSV, "orders.csv": ORDERS_CSV}),
+        file_case("key in the middle and name clash", ["a.csv", "b.csv", "k"], {"a.csv": "x,k,name\n1,p,Ann\n2,q,Bob\n", "b.csv": "name,k,x\nP-name,p,10\nQ-name,q,20\n"}),
+        file_case("crlf and no final newline", ["a.csv", "b.csv", "id"], {"a.csv": "id,v\r\n1,a\r\n2,b", "b.csv": "id,w\r\n2,x\r\n1,y\r\n"}),
+        file_case("quotes and newlines inside", ["a.csv", "b.csv", "id"], {"a.csv": 'id,note\n1,"line one\nline two"\n2,"say ""hi"""\n3,"a,b"\n', "b.csv": 'id,tag\n1,x\n2,""\n3,"plain"\n'}),
+        file_case("spaces are kept", ["a.csv", "b.csv", "id"], {"a.csv": "id,v\n1, a \n 1,b\n", "b.csv": "id,w\n1,one\n 1,spaced\n"}),
+        file_case("blank lines skipped", ["a.csv", "b.csv", "id"], {"a.csv": "\nid,v\n\n1,a\n\n\n2,b\n", "b.csv": "id,w\n2,z\n\n"}),
+        file_case("empty fields and keys", ["--left", "a.csv", "b.csv", "id"], {"a.csv": "id,v\n,empty\n1,\n", "b.csv": "id,w\n,matched\n"}),
+        file_case("header only", ["--left", "a.csv", "b.csv", "id"], {"a.csv": "id,v\n", "b.csv": "id,w\n1,x\n"}),
+        file_case("unicode", ["a.csv", "b.csv", "도시"], {"a.csv": "도시,인구\n서울,9.7\nÉvora,0.05\n", "b.csv": "도시,나라\nÉvora,PT\n서울,KR\n"}),
+        file_case("many to many", ["a.csv", "b.csv", "k"], {"a.csv": "k,a\n1,a1\n1,a2\n2,a3\n", "b.csv": "k,b\n1,b1\n2,b2\n1,b3\n"}),
+        file_case("missing left file", ["nope.csv", "b.csv", "id"], {"b.csv": "id\n"}),
+        file_case("missing right file", ["a.csv", "nope.csv", "id"], {"a.csv": "id\n"}),
+        file_case("left checked first", ["a.csv", "b.csv", "id"], {"a.csv": "id,v\n1\n", "b.csv": 'id,"x\n'}),
+        file_case("unterminated quote", ["a.csv", "b.csv", "id"], {"a.csv": "id,v\n1,ok\n", "b.csv": 'id,w\n1,fine\n2,"open\n3,x\n'}),
+        file_case("bad quote inside", ["a.csv", "b.csv", "id"], {"a.csv": 'id,v\n1,ab"c\n', "b.csv": "id\n"}),
+        file_case("text after closing quote", ["a.csv", "b.csv", "id"], {"a.csv": 'id,v\n\n1,"ab"c\n', "b.csv": "id\n"}),
+        file_case("wrong field count on a later line", ["a.csv", "b.csv", "id"], {"a.csv": 'id,v\n1,"two\nlines"\n2,x,y\n', "b.csv": "id\n"}),
+        file_case("no header", ["a.csv", "b.csv", "id"], {"a.csv": "\n\n", "b.csv": "id\n"}),
+        file_case("duplicate column", ["a.csv", "b.csv", "id"], {"a.csv": "id,v,v\n1,2,3\n", "b.csv": "id\n"}),
+        file_case("no key column", ["a.csv", "b.csv", "id"], {"a.csv": "id,v\n1,2\n", "b.csv": "ID,w\n1,2\n"}),
+        case("usage", ["a.csv", "b.csv"]),
+        case("usage with two flags", ["--left", "--left", "a.csv", "b.csv", "id"]),
+        case("flag in the wrong place", ["a.csv", "--left", "b.csv", "id"]),
+    ],
+    "json-flatten": [
+        case("example flatten", ["flatten"], '{"name": "Ana", "tags": ["a", "b.c"], "x.y": {"": null, "e": {}}}'),
+        case("example unflatten", ["unflatten"], 'name="Ana"\ntags[0]="a"\ntags[1]="b.c"\nx\\.y.=null\nx\\.y.e={}\n'),
+        case("nested arrays at the top", ["flatten"], '[[5, [6, []]], {"a": [true, false]}, -7]'),
+        case("escaped keys", ["flatten"], '{"a\\\\b": 1, "c[0]": 2, "d=e": 3, "f.g.h": {"]": 4}}'),
+        case("string escapes out", ["flatten"], '{"s": "q\\" b\\\\ n\\n r\\r t\\t bell\\u0007 nul\\u0000 del\\u007f e\\u00e9 \\ud55c / \\u001f"}'),
+        case("key order kept", ["flatten"], '{"zeta": 1, "alpha": 2, "mid": {"z": 3, "a": 4}}'),
+        case("number-like keys keep their order", ["flatten"], '{"b": 1, "2": {"10": true, "x": false, "1": null}, "a": 3}'),
+        case("empty top", ["flatten"], '  {}  '),
+        case("empty top array", ["flatten"], '[]'),
+        case("scalar top is bad", ["flatten"], '"text"'),
+        case("invalid json", ["flatten"], '{"a": 1,}'),
+        case("empty input", ["flatten"], ''),
+        case("unicode keys", ["flatten"], '{"도시": {"서울": [1, 2]}, "": {"": ""}}'),
+        case("top level array", ["unflatten"], '[0]=1\n[1][0]="x"\n[1][1]={}\n[2].k=null\n'),
+        case("keys in first-seen order", ["unflatten"], 'b.y=1\na=2\nb.x=3\nb.y2=[]\n'),
+        case("number-like keys in first-seen order", ["unflatten"], 'b=1\n2.10=true\n2.x=false\n2.1=null\na=3\n'),
+        case("string escapes in", ["unflatten"], 's="a\\/b\\u0041\\b\\f\\n\\u00E9\\t"\nt="\\u001F\\u007f"\n'),
+        case("escaped path round trip", ["unflatten"], 'a\\\\b=1\nc\\[0\\]=2\nd\\=e=3\nf\\.g\\.h.\\]=4\n'),
+        case("empty keys", ["unflatten"], '.=1\n.a.=2\n'),
+        case("crlf and blank lines", ["unflatten"], 'a=1\r\n\r\n\nb=2\r\n'),
+        case("no lines", ["unflatten"], '\n\n'),
+        case("equals in value", ["unflatten"], 'a="x=y"\nb\\==1\n'),
+        case("conflict value then object", ["unflatten"], 'a=1\nb=2\na.c=3\n'),
+        case("conflict twice", ["unflatten"], 'a.b=1\na.b=1\n'),
+        case("conflict object vs array", ["unflatten"], 'a.b=1\na[0]=2\n'),
+        case("conflict with empty container", ["unflatten"], 'a={}\na.b=1\n'),
+        case("conflict at the top", ["unflatten"], 'a=1\n[0]=2\n'),
+        case("index out of order", ["unflatten"], 'a[0]=1\na[2]=2\n'),
+        case("index must start at zero", ["unflatten"], '[1]=1\n'),
+        case("indexes revisit", ["unflatten"], 'a[0].x=1\na[1].x=2\na[0].y=3\n'),
+        case("bad paths", ["unflatten"], 'ok=1\na[01]=2\n'),
+        case("unclosed bracket", ["unflatten"], 'a[0=1\n'),
+        case("bad escape", ["unflatten"], 'a\\b=1\n'),
+        case("no equals", ["unflatten"], 'a=1\njust text\n'),
+        case("stray bracket", ["unflatten"], 'a]b=1\n'),
+        case("key right after index", ["unflatten"], 'a[0]b=1\n'),
+        case("bad values", ["unflatten"], 'a=1\nb=01\n'),
+        case("value with space", ["unflatten"], 'a= 1\n'),
+        case("number out of range", ["unflatten"], 'a=1000000000\nb=-1000000001\n'),
+        case("fraction is bad", ["unflatten"], 'a=1.5\n'),
+        case("unquoted text is bad", ["unflatten"], 'a=hello\n'),
+        case("non-empty object value is bad", ["unflatten"], 'a={"b":1}\n'),
+        case("raw tab in string is bad", ["unflatten"], 'a="x\ty"\n'),
+        case("usage", ["fold"], ""),
+        case("no command", [], ""),
+    ],
+    "md-lite": [
+        case("example", [], "# Notes & *ideas*\n\nUse `<b>` tags **only** here,\nsee [the guide](https://example.com/a?x=1&y=2).\n- one\n- two [bad](javascript:alert(1))\n"),
+        case("headings", [], "# One\n## Two  \n### Three\n#### Four\n#No space\n#\n##   spaced   out  \n"),
+        case("paragraphs and blank lines", [], "first line\n   second line  \n\n\n\t\nnew para\r\nsame para\r\n"),
+        case("lists end and start", [], "text\n- a\n-b\n- c\n\n- d\n# h\n- e\ntext again\n"),
+        case("list item trimming", [], "  -   spaced item  \n- \n- x\n"),
+        case("code spans", [], "a `x*y*z` b `unclosed\n\n`` empty and `**not bold**`\n"),
+        case("bold and emphasis", [], "**b** *e* **un*closed ***x*** ****\n\n*a**b* and * spaced *\n"),
+        case("links", [], "[a](http://x.y) [b](https://x.y/p?q=1) [c](#top) [d](/path) [e](ftp://x) [f](//evil.example) [g](relative)\n"),
+        case("link edge cases", [], "[no close(x) [a] (b) [t](has space) [u](x\ty) [v]() [**w**](/w) [](/empty)\n"),
+        case("backslash escapes", [], "\\*not em\\* \\`no code\\` \\[x\\](/y) \\\\ \\q `a\\` b`\n"),
+        case("inside is literal", [], "**a `b` c** *[x](/y)* `**z**` [\\*](/k)\n"),
+        case("unicode", [], "## 제목 *강조*\n- café **naïve**\n"),
+        case("empty input", [], ""),
+        case("only blank lines", [], "\n  \n\t\n"),
+        case("crlf headings and lists", [], "# A\r\n- b\r\n\r\npara\r\n"),
+        case("usage", ["x.md"]),
+        security(case("html is escaped", [], "<script>alert('x')</script>\n# <img src=x onerror=alert(1)>\n- \"quoted\" & 'single'\n")),
+        security(case("unsafe addresses", [], "[a](javascript:alert(1)) [b](JAVASCRIPT:x) [c](data:text/html,hi) [d](vbscript:x) [e](//evil.example/x) [f](HTTPS://ok.example)\n")),
+        security(case("href cannot break out", [], "[x](https://a.example/?q=\"><script>alert(1)</script>)\n[y](/p'onmouseover='x)\n")),
+        security(case("markup inside elements is escaped", [], "**<b>** *<i>* `<script>` [<a>](/a)\n")),
     ],
     "table-format": [
         case("example", [], "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n"),
@@ -452,7 +607,7 @@ def main():
     for task, cases in CASES.items():
         if only and task not in only:
             continue
-        out = [{"name": c["name"], **({"security": True} if c.get("security") else {}), **({"http": c["http"]} if "http" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"))} for c in cases]
+        out = [{"name": c["name"], **({"security": True} if c.get("security") else {}), **({"http": c["http"]} if "http" in c else {}), **({"files": c["files"]} if "files" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"), c.get("files"))} for c in cases]
         with open(os.path.join(ROOT, "tasks", task, "cases.json"), "w") as f:
             json.dump({"task": task, "cases": out}, f, indent=1, ensure_ascii=False)
             f.write("\n")

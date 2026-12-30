@@ -1,0 +1,268 @@
+{
+ "task": "door-lock",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "enter 1111\nenter 1234\nstatus\nwait 10\nchange 1234 98765\nwait 25\nenter 1234\ndance\n",
+     "stdout": "wrong code (2 left)\nunlocked\nunlocked (30s until it locks)\ntime 10\ncode changed\ntime 35 (locked automatically)\nwrong code (2 left)\nerror: line 8: bad command\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "lockout and its end",
+   "steps": [
+    {
+     "args": [
+      "2468"
+     ],
+     "stdin": "enter 1\nenter 22\nstatus\nenter 333\nstatus\nenter 2468\nwait 59\nenter 2468\nwait 1\nstatus\nenter 0\nenter 2468\n",
+     "stdout": "wrong code (2 left)\nwrong code (1 left)\nlocked\nlocked out for 60s\nlocked out (60s left)\nlocked out (60s left)\ntime 59\nlocked out (1s left)\ntime 60\nlocked\nwrong code (2 left)\nunlocked\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "auto lock at the second",
+   "steps": [
+    {
+     "args": [
+      "13579"
+     ],
+     "stdin": "enter 13579\nwait 29\nstatus\nwait 1\nstatus\nenter 13579\nwait 100\n",
+     "stdout": "unlocked\ntime 29\nunlocked (1s until it locks)\ntime 30 (locked automatically)\nlocked\nunlocked\ntime 130 (locked automatically)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "lock and already",
+   "steps": [
+    {
+     "args": [
+      "0000"
+     ],
+     "stdin": "lock\nenter 0000\nenter 0000\nlock\nlock\nstatus\n",
+     "stdout": "already locked\nunlocked\nalready unlocked\nlocked\nalready locked\nlocked\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "wrong tries survive a wait",
+   "steps": [
+    {
+     "args": [
+      "4321"
+     ],
+     "stdin": "enter 1\nwait 500\nenter 2\nstatus\nenter 3\nstatus\n",
+     "stdout": "wrong code (2 left)\ntime 500\nwrong code (1 left)\nlocked\nlocked out for 60s\nlocked out (60s left)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unlock resets wrong tries",
+   "steps": [
+    {
+     "args": [
+      "4321"
+     ],
+     "stdin": "enter 1\nenter 2\nenter 4321\nlock\nenter 3\nenter 4\n",
+     "stdout": "wrong code (2 left)\nwrong code (1 left)\nunlocked\nlocked\nwrong code (2 left)\nwrong code (1 left)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "change rules",
+   "steps": [
+    {
+     "args": [
+      "11112222"
+     ],
+     "stdin": "change 11112222 3333\nenter 11112222\nchange 1 3333\nchange 11112222 333\nchange 11112222 123456789\nchange 11112222 3333\nlock\nenter 11112222\nenter 3333\n",
+     "stdout": "unlock first\nunlocked\nwrong code\nerror: the code must be 4 to 8 digits\nerror: the code must be 4 to 8 digits\ncode changed\nlocked\nwrong code (2 left)\nunlocked\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "change while locked out",
+   "steps": [
+    {
+     "args": [
+      "5555"
+     ],
+     "stdin": "enter 1\nenter 1\nenter 1\nchange 5555 6666\nlock\nstatus\nwait 60\nstatus\nenter 5555\n",
+     "stdout": "wrong code (2 left)\nwrong code (1 left)\nlocked out for 60s\nunlock first\nalready locked\nlocked out (60s left)\ntime 60\nlocked\nunlocked\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad commands",
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "\nhello\nenter\nenter 1 2\nenter abc\nwait -5\nwait 1.5\nlock now\nchange 1234\nSTATUS\nstatus\n",
+     "stdout": "error: line 2: bad command\nerror: line 3: bad command\nerror: line 4: bad command\nerror: line 5: bad command\nerror: line 6: bad command\nerror: line 7: bad command\nerror: line 8: bad command\nerror: line 9: bad command\nerror: line 10: bad command\nlocked\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "whitespace",
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "  enter\t 1234 \r\n\n\t\nstatus\r\n   wait   30  \n",
+     "stdout": "unlocked\nunlocked (30s until it locks)\ntime 30 (locked automatically)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no error exits 0",
+   "steps": [
+    {
+     "args": [
+      "987654"
+     ],
+     "stdin": "status\nwait 0\nenter 987654\nwait 0\nstatus\n",
+     "stdout": "locked\ntime 0\nunlocked\ntime 0\nunlocked (30s until it locks)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no code",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "status\n",
+     "stdout": "error: the code must be 4 to 8 digits\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "short code",
+   "steps": [
+    {
+     "args": [
+      "123"
+     ],
+     "stdin": "status\n",
+     "stdout": "error: the code must be 4 to 8 digits\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "long code",
+   "steps": [
+    {
+     "args": [
+      "123456789"
+     ],
+     "stdin": "status\n",
+     "stdout": "error: the code must be 4 to 8 digits\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "two codes",
+   "steps": [
+    {
+     "args": [
+      "1234",
+      "5678"
+     ],
+     "stdin": "status\n",
+     "stdout": "error: the code must be 4 to 8 digits\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "code must match exactly",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "enter 01234\nenter 12340\nenter 123\n",
+     "stdout": "wrong code (2 left)\nwrong code (1 left)\nlocked out for 60s\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no lockout bypass",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "7777"
+     ],
+     "stdin": "enter 1\nenter 2\nenter 3\nenter 7777\nwait 30\nenter 7777\nlock\nenter 7777\nwait 30\nenter 7777\n",
+     "stdout": "wrong code (2 left)\nwrong code (1 left)\nlocked out for 60s\nlocked out (60s left)\ntime 30\nlocked out (30s left)\nalready locked\nlocked out (30s left)\ntime 60\nunlocked\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "signs and other digits",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "1234"
+     ],
+     "stdin": "enter +1234\nenter ١٢٣٤\nwait +5\nchange 1234 5678\n",
+     "stdout": "error: line 1: bad command\nerror: line 2: bad command\nerror: line 3: bad command\nunlock first\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "non-ascii code argument",
+   "security": true,
+   "steps": [
+    {
+     "args": [
+      "١٢٣٤"
+     ],
+     "stdin": "status\n",
+     "stdout": "error: the code must be 4 to 8 digits\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

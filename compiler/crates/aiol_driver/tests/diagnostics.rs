@@ -318,3 +318,18 @@ fn task_and_alt_mistakes_are_explained() {
     assert_eq!(codes(&ds), ["E2005"]);
     assert!(ds[0].help.as_deref().is_some_and(|h| h.contains("alt: none")), "{:?}", ds[0].help);
 }
+
+#[test]
+fn record_update_without_a_type_name_says_how() {
+    let src = "type P = {\n  x: Int\n  y: Int\n}\n\npub fn f(p: P) -> P {\n  { ...p, x: 1 }\n}\n";
+    let ds = check(src);
+    assert_eq!(codes(&ds), vec!["E2001"], "{ds:?}");
+    assert!(ds[0].message.contains("names its type"), "{}", ds[0].message);
+    assert!(fixed(src, "E2001").contains("  P { ...p, x: 1 }"), "{}", fixed(src, "E2001"));
+}
+
+#[test]
+fn closures_take_tuples_apart() {
+    let src = "pub fn f(xs: List<Str>) -> List<Str> {\n  xs.enumerate().filter(|(i, _)| i != 1).map(|(_, x)| x)\n}\n\npub fn g(m: Map<Str, Int>) -> Int {\n  m.entries().fold(0, |acc, (k, v)| acc + v + k.byte_len())\n}\n";
+    assert!(check(src).is_empty(), "{:?}", check(src));
+}

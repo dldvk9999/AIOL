@@ -117,6 +117,22 @@ test "json errors" {
   expect d.is_err()
 }
 
+test "json values of any shape" {
+  let text = r"""{"b": [true, null, 3.0, -2], "10": {"": "\u00e9\n"}, "b2": {}, "a": []}"""
+  let v: Result<json.Value, json.DecodeError> = json.decode(text)
+  let doc = v.unwrap_or(json.Value.Null)
+  match doc {
+    Object(fields) => {
+      expect fields.keys() == ["b", "10", "b2", "a"]
+      expect fields["b"] == json.Value.Array(items: [.Bool(value: true), .Null, .Float(value: 3.0), .Int(value: -2)])
+    }
+    _ => panic("expected an object")
+  }
+  expect json.encode(doc) == r"""{"b":[true,null,3.0,-2],"10":{"":"é\n"},"b2":{},"a":[]}"""
+  let bad: Result<json.Value, json.DecodeError> = json.decode("[1,]")
+  expect bad.is_err()
+}
+
 fn json_msg(text: Str) -> Str {
   let r: Result<List<Int>, json.DecodeError> = json.decode(text)
   match r {

@@ -526,6 +526,7 @@ const $rt = (() => {
       case "record": return "{" + d.fields.map(([n, ft]) => JSON.stringify(n) + ":" + jsonStr(v[n], ft)).join(",") + "}";
       case "enum": {
         const [vn, fs] = d.variants[v.$v];
+        if (d.adt === KNOWN["std.json.Value"]) return fs.length === 0 ? "null" : jsonStr(v[fs[0][0]], fs[0][1]);
         if (fs.length === 0) return JSON.stringify(vn);
         return "{" + JSON.stringify(vn) + ":{" + fs.map(([n, ft]) => JSON.stringify(n) + ":" + jsonStr(v[n], ft)).join(",") + "}}";
       }
@@ -535,6 +536,9 @@ const $rt = (() => {
   // JSON text → generic tree, with the C runtime's grammar and messages. Numbers stay
   // JNum (literal text) so an `Int` field can insist on an integer literal.
   class JNum { constructor(t, int) { this.t = t; this.int = int; } }
+  // An object's keys in the order written (Object.keys puts "2" before "b").
+  const JKEYS = Symbol("keys");
+  const jkeys = (x) => x[JKEYS] || Object.keys(x);
   class JsonSyntax extends Error { constructor(m, i) { super(m); this.at = i; } }
   function parseJson(s) {
     let i = 0;
@@ -584,6 +588,7 @@ const $rt = (() => {
       if (c === "{") {
         i++;
         const o = Object.create(null);
+        o[JKEYS] = [];
         ws();
         if (s[i] === "}") { i++; return o; }
         for (;;) {
@@ -593,6 +598,7 @@ const $rt = (() => {
           ws();
           if (s[i] !== ":") fail("expected ':'");
           i++;
+          if (!(k in o)) o[JKEYS].push(k);
           o[k] = val(depth + 1);
           ws();
           if (s[i] === ",") { i++; continue; }
@@ -671,7 +677,7 @@ const $rt = (() => {
         const m = new Map();
         if (T[d.k2].k === "str") {
           if (!isJObj(x)) jfail(path, "expected an object");
-          for (const k of Object.keys(x)) m.set(k, jsonVal(x[k], d.v, path + "." + k));
+          for (const k of jkeys(x)) m.set(k, jsonVal(x[k], d.v, path + "." + k));
         } else {
           if (!Array.isArray(x)) jfail(path, "expected an array of [key, value] pairs");
           x.forEach((p, i) => m.set(jsonVal(p[0], d.k2, path + "[" + i + "]"), jsonVal(p[1], d.v, path + "[" + i + "]")));
@@ -695,6 +701,7 @@ const $rt = (() => {
         return out;
       }
       case "enum": {
+        if (d.adt === KNOWN["std.json.Value"]) return jsonAny(x, d);
         if (kind === "string") {
           const i = d.variants.findIndex((v) => v[0] === x);
           if (i < 0 || d.variants[i][1].length) jfail(path, "unknown variant " + JSON.stringify(x));
@@ -712,6 +719,26 @@ const $rt = (() => {
       }
       default: return jnumPlain(x);
     }
+  }
+  // A generic tree as a `json.Value` (every variant has one field or none).
+  function jsonAny(x, d) {
+    const V = (name, v) => {
+      const i = d.variants.findIndex((p) => p[0] === name);
+      const out = { $a: d.adt, $v: i };
+      if (d.variants[i][1].length) out[d.variants[i][1][0][0]] = v;
+      return out;
+    };
+    if (x === null || x === undefined) return V("Null");
+    if (typeof x === "boolean") return V("Bool", x);
+    if (typeof x === "string") return V("Str", x);
+    if (x instanceof JNum) {
+      const v = Number(x.t);
+      return x.int && Number.isSafeInteger(v) ? V("Int", v === 0 ? 0 : v) : V("Float", v);
+    }
+    if (Array.isArray(x)) return V("Array", x.map((y) => jsonAny(y, d)));
+    const m = new Map();
+    for (const k of jkeys(x)) m.set(k, jsonAny(x[k], d));
+    return V("Object", m);
   }
   function decodeJson(t, text) {
     let x;

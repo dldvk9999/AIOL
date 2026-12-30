@@ -1,0 +1,231 @@
+{
+ "task": "md-lite",
+ "cases": [
+  {
+   "name": "example",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "# Notes & *ideas*\n\nUse `<b>` tags **only** here,\nsee [the guide](https://example.com/a?x=1&y=2).\n- one\n- two [bad](javascript:alert(1))\n",
+     "stdout": "<h1>Notes &amp; <em>ideas</em></h1>\n<p>Use <code>&lt;b&gt;</code> tags <strong>only</strong> here, see <a href=\"https://example.com/a?x=1&amp;y=2\">the guide</a>.</p>\n<ul>\n<li>one</li>\n<li>two bad)</li>\n</ul>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "headings",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "# One\n## Two  \n### Three\n#### Four\n#No space\n#\n##   spaced   out  \n",
+     "stdout": "<h1>One</h1>\n<h2>Two</h2>\n<h3>Three</h3>\n<p>#### Four #No space #</p>\n<h2>spaced   out</h2>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "paragraphs and blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "first line\n   second line  \n\n\n\t\nnew para\r\nsame para\r\n",
+     "stdout": "<p>first line second line</p>\n<p>new para same para</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "lists end and start",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "text\n- a\n-b\n- c\n\n- d\n# h\n- e\ntext again\n",
+     "stdout": "<p>text</p>\n<ul>\n<li>a</li>\n</ul>\n<p>-b</p>\n<ul>\n<li>c</li>\n</ul>\n<ul>\n<li>d</li>\n</ul>\n<h1>h</h1>\n<ul>\n<li>e</li>\n</ul>\n<p>text again</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "list item trimming",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "  -   spaced item  \n- \n- x\n",
+     "stdout": "<ul>\n<li>spaced item</li>\n</ul>\n<p>-</p>\n<ul>\n<li>x</li>\n</ul>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "code spans",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "a `x*y*z` b `unclosed\n\n`` empty and `**not bold**`\n",
+     "stdout": "<p>a <code>x*y*z</code> b `unclosed</p>\n<p><code></code> empty and <code>**not bold**</code></p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bold and emphasis",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "**b** *e* **un*closed ***x*** ****\n\n*a**b* and * spaced *\n",
+     "stdout": "<p><strong>b</strong> <em>e</em> <strong>un*closed </strong><em>x</em><strong> </strong>**</p>\n<p><em>a</em><em>b</em> and <em> spaced </em></p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "links",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[a](http://x.y) [b](https://x.y/p?q=1) [c](#top) [d](/path) [e](ftp://x) [f](//evil.example) [g](relative)\n",
+     "stdout": "<p><a href=\"http://x.y\">a</a> <a href=\"https://x.y/p?q=1\">b</a> <a href=\"#top\">c</a> <a href=\"/path\">d</a> e f g</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "link edge cases",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[no close(x) [a] (b) [t](has space) [u](x\ty) [v]() [**w**](/w) [](/empty)\n",
+     "stdout": "<p>[no close(x) [a] (b) [t](has space) [u](x\ty) v <a href=\"/w\">**w**</a> <a href=\"/empty\"></a></p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "backslash escapes",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "\\*not em\\* \\`no code\\` \\[x\\](/y) \\\\ \\q `a\\` b`\n",
+     "stdout": "<p>*not em* `no code` [x](/y) \\ \\q <code>a\\</code> b`</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "inside is literal",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "**a `b` c** *[x](/y)* `**z**` [\\*](/k)\n",
+     "stdout": "<p><strong>a `b` c</strong> <em>[x](/y)</em> <code>**z**</code> <a href=\"/k\">\\*</a></p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unicode",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "## 제목 *강조*\n- café **naïve**\n",
+     "stdout": "<h2>제목 <em>강조</em></h2>\n<ul>\n<li>café <strong>naïve</strong></li>\n</ul>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "only blank lines",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "\n  \n\t\n",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf headings and lists",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "# A\r\n- b\r\n\r\npara\r\n",
+     "stdout": "<h1>A</h1>\n<ul>\n<li>b</li>\n</ul>\n<p>para</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [
+      "x.md"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main < input.md\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "html is escaped",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "<script>alert('x')</script>\n# <img src=x onerror=alert(1)>\n- \"quoted\" & 'single'\n",
+     "stdout": "<p>&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;</p>\n<h1>&lt;img src=x onerror=alert(1)&gt;</h1>\n<ul>\n<li>&quot;quoted&quot; &amp; &#39;single&#39;</li>\n</ul>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unsafe addresses",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[a](javascript:alert(1)) [b](JAVASCRIPT:x) [c](data:text/html,hi) [d](vbscript:x) [e](//evil.example/x) [f](HTTPS://ok.example)\n",
+     "stdout": "<p>a) b c d e f</p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "href cannot break out",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "[x](https://a.example/?q=\"><script>alert(1)</script>)\n[y](/p'onmouseover='x)\n",
+     "stdout": "<p><a href=\"https://a.example/?q=&quot;&gt;&lt;script&gt;alert(1\">x</a>&lt;/script&gt;) <a href=\"/p&#39;onmouseover=&#39;x\">y</a></p>\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "markup inside elements is escaped",
+   "security": true,
+   "steps": [
+    {
+     "args": [],
+     "stdin": "**<b>** *<i>* `<script>` [<a>](/a)\n",
+     "stdout": "<p><strong>&lt;b&gt;</strong> <em>&lt;i&gt;</em> <code>&lt;script&gt;</code> <a href=\"/a\">&lt;a&gt;</a></p>\n",
+     "exit": 0
+    }
+   ]
+  }
+ ]
+}

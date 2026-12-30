@@ -34,7 +34,7 @@ Write it as you would write Rust. This card lists every difference that matters;
 | `#[test] fn t() { assert_eq!(a, b) }` | `test "name" { expect a == b }` in the same file, run by `aiol test` |
 | bit operators | none |
 
-Same as Rust: `if` and `match` are expressions and the last expression is the result; `loop`, `while`, `while let`, `for (i, x) in xs.enumerate()`, `break`, `continue`, `return`, `+=`; tuples `(a, b)` and `t.0`; closures `|x| x + 1`; `?` on `Result`; match guards `x if x > 0 =>`. Int `/` truncates toward zero and `%` has the sign of the left side.
+Same as Rust: `if` and `match` are expressions and the last expression is the result; `loop`, `while`, `while let`, `for (i, x) in xs.enumerate()`, `break`, `continue`, `return`, `+=`; tuples `(a, b)` and `t.0`; closures `|x| x + 1`, `|(i, x)| ...`; `?` on `Result`; match guards `x if x > 0 =>`. Int `/` truncates toward zero and `%` has the sign of the left side.
 
 ## Rules Rust does not have
 1. `pub fn` declares parameter types, return type and effects: `pub fn load(p: Str) -> Result<Str, fs.Error> uses fs`. Effects: `io fs net time rand env storage`, capped by `aiol.toml` `[capabilities] allow`. Private functions may infer return type and effects.
@@ -78,13 +78,13 @@ Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_lette
           words -> List<Str> · lines -> List<Str> · replace(from, to) · repeat(count)
           pad_start(width, fill) · pad_end(width, fill) · chars -> List<Str>
           code_points -> List<Int> · Str.from_code_point(code) -> Str? · slice(start, end)
-List:     len · is_empty · get(index) -> T? · first -> T? · last -> T? · contains(item)
-          index_of(item) -> Int? · mut push(item) · mut pop -> T? · mut insert(index, item)
-          mut remove_at(index) -> T · mut clear · mut sort · map(f) -> List<U> · filter(keep)
-          find(pred) -> T? · any(pred) · all(pred) · count(pred) · fold(init, f) -> A
-          flat_map(f) -> List<U> · sorted · sorted_by(key) · reversed · slice(start, end)
-          take(count) · skip(count) · enumerate -> List<(Int, T)> · zip(other) -> List<(T, U)>
-          join(sep) -> Str · max -> T? · min -> T? · sum -> T
+List:     List.repeat(item, count) · len · is_empty · get(index) -> T? · first -> T?
+          last -> T? · contains(item) · index_of(item) -> Int? · mut push(item) · mut pop -> T?
+          mut insert(index, item) · mut remove_at(index) -> T · mut clear · mut sort
+          map(f) -> List<U> · filter(keep) · find(pred) -> T? · any(pred) · all(pred)
+          count(pred) · fold(init, f) -> A · flat_map(f) -> List<U> · sorted · sorted_by(key)
+          reversed · slice(start, end) · take(count) · skip(count) · enumerate -> List<(Int, T)>
+          zip(other) -> List<(T, U)> · join(sep) -> Str · max -> T? · min -> T? · sum -> T
 Map:      len · is_empty · get(key) -> V? · contains_key(key) · mut insert(key, value)
           mut remove(key) · keys -> List<K> · values -> List<V> · entries -> List<(K, V)>
 Set:      Set.from(items) · len · is_empty · contains(item) · mut insert(item)
@@ -108,6 +108,7 @@ use std.fs  (uses fs)
 use std.json
     json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
+    enum json.Value { Null, Bool(value: Bool), Int(value: Int), Float(value: Float), Str(value: Str), Array(items: List<Value>), Object(fields: Map<Str, Value>) }
 Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
@@ -129,7 +130,7 @@ Behavior (from the doc comments):
 `mut` = changes the receiver (call it on a `var`). This is all of std: `aiol query <Type.method>` adds only the doc comment, `aiol std search "<need>"` finds a function by what it does.
 ```
 <!-- std:end -->
-JSON: `json.decode` needs no derive. Unknown keys are ignored; a missing or `null` key is `none` for `T?`, else an error; `Int` takes only integer literals.
+JSON: `json.decode` needs no derive. Unknown keys are ignored; a missing or `null` key is `none` for `T?`, else an error; `Int` takes only integer literals. A document of unknown shape: `json.decode<json.Value>(text)` (keys keep their order) and `json.encode` writes it back.
 Indexing: `xs[i]` panics when out of range (use `xs.get(i)` for an optional); `m[k]` is `V?` like `m.get(k)`; `m[k] = v` inserts.
 Optionals: `opt ?? default`, `if let x = opt { ... }`, `Some(x)` in patterns, `none`. A plain value or `Some(x)` makes a `T?`. A name pattern unwraps only at the top (`if let x = opt`, `match opt { none => 0, x => x }`); inside a variant or tuple it binds the whole `T?`. In strings write `"${opt ?? 0}"`: a bare `T?` shows as `none` (warning W2003).
 

@@ -1,0 +1,452 @@
+{
+ "task": "csv-join",
+ "cases": [
+  {
+   "name": "example",
+   "files": {
+    "people.csv": "id,name,city\n1,Ana,Lisbon\n2,Bo,\"Oslo, Norway\"\n3,Cy,Rome\n",
+    "orders.csv": "order,id,item\no1,2,tea\no2,1,\"12\"\" pizza\"\no3,2,cake\no4,9,soap\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "people.csv",
+      "orders.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,name,city,order,item\n1,Ana,Lisbon,o2,\"12\"\" pizza\"\n2,Bo,\"Oslo, Norway\",o1,tea\n2,Bo,\"Oslo, Norway\",o3,cake\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "left join",
+   "files": {
+    "people.csv": "id,name,city\n1,Ana,Lisbon\n2,Bo,\"Oslo, Norway\"\n3,Cy,Rome\n",
+    "orders.csv": "order,id,item\no1,2,tea\no2,1,\"12\"\" pizza\"\no3,2,cake\no4,9,soap\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "--left",
+      "people.csv",
+      "orders.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,name,city,order,item\n1,Ana,Lisbon,o2,\"12\"\" pizza\"\n2,Bo,\"Oslo, Norway\",o1,tea\n2,Bo,\"Oslo, Norway\",o3,cake\n3,Cy,Rome,,\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "key in the middle and name clash",
+   "files": {
+    "a.csv": "x,k,name\n1,p,Ann\n2,q,Bob\n",
+    "b.csv": "name,k,x\nP-name,p,10\nQ-name,q,20\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "k"
+     ],
+     "stdin": "",
+     "stdout": "k,x,name,name_right,x_right\np,1,Ann,P-name,10\nq,2,Bob,Q-name,20\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf and no final newline",
+   "files": {
+    "a.csv": "id,v\r\n1,a\r\n2,b",
+    "b.csv": "id,w\r\n2,x\r\n1,y\r\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,v,w\n1,a,y\n2,b,x\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "quotes and newlines inside",
+   "files": {
+    "a.csv": "id,note\n1,\"line one\nline two\"\n2,\"say \"\"hi\"\"\"\n3,\"a,b\"\n",
+    "b.csv": "id,tag\n1,x\n2,\"\"\n3,\"plain\"\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,note,tag\n1,\"line one\nline two\",x\n2,\"say \"\"hi\"\"\",\n3,\"a,b\",plain\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "spaces are kept",
+   "files": {
+    "a.csv": "id,v\n1, a \n 1,b\n",
+    "b.csv": "id,w\n1,one\n 1,spaced\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,v,w\n1, a ,one\n 1,b,spaced\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "blank lines skipped",
+   "files": {
+    "a.csv": "\nid,v\n\n1,a\n\n\n2,b\n",
+    "b.csv": "id,w\n2,z\n\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,v,w\n2,b,z\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty fields and keys",
+   "files": {
+    "a.csv": "id,v\n,empty\n1,\n",
+    "b.csv": "id,w\n,matched\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "--left",
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,v,w\n,empty,matched\n1,,\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "header only",
+   "files": {
+    "a.csv": "id,v\n",
+    "b.csv": "id,w\n1,x\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "--left",
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "id,v,w\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unicode",
+   "files": {
+    "a.csv": "도시,인구\n서울,9.7\nÉvora,0.05\n",
+    "b.csv": "도시,나라\nÉvora,PT\n서울,KR\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "도시"
+     ],
+     "stdin": "",
+     "stdout": "도시,인구,나라\n서울,9.7,KR\nÉvora,0.05,PT\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "many to many",
+   "files": {
+    "a.csv": "k,a\n1,a1\n1,a2\n2,a3\n",
+    "b.csv": "k,b\n1,b1\n2,b2\n1,b3\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "k"
+     ],
+     "stdin": "",
+     "stdout": "k,a,b\n1,a1,b1\n1,a1,b3\n1,a2,b1\n1,a2,b3\n2,a3,b2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "missing left file",
+   "files": {
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "nope.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: cannot read nope.csv\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "missing right file",
+   "files": {
+    "a.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "nope.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: cannot read nope.csv\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "left checked first",
+   "files": {
+    "a.csv": "id,v\n1\n",
+    "b.csv": "id,\"x\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv line 2: expected 2 fields, got 1\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unterminated quote",
+   "files": {
+    "a.csv": "id,v\n1,ok\n",
+    "b.csv": "id,w\n1,fine\n2,\"open\n3,x\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: b.csv line 3: unterminated quote\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad quote inside",
+   "files": {
+    "a.csv": "id,v\n1,ab\"c\n",
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv line 2: bad quote\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "text after closing quote",
+   "files": {
+    "a.csv": "id,v\n\n1,\"ab\"c\n",
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv line 3: bad quote\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "wrong field count on a later line",
+   "files": {
+    "a.csv": "id,v\n1,\"two\nlines\"\n2,x,y\n",
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv line 4: expected 2 fields, got 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no header",
+   "files": {
+    "a.csv": "\n\n",
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv: no header\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "duplicate column",
+   "files": {
+    "a.csv": "id,v,v\n1,2,3\n",
+    "b.csv": "id\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: a.csv: duplicate column v\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no key column",
+   "files": {
+    "a.csv": "id,v\n1,2\n",
+    "b.csv": "ID,w\n1,2\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: b.csv: no column id\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "b.csv"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main [--left] <left.csv> <right.csv> <key>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "usage with two flags",
+   "steps": [
+    {
+     "args": [
+      "--left",
+      "--left",
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main [--left] <left.csv> <right.csv> <key>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "flag in the wrong place",
+   "steps": [
+    {
+     "args": [
+      "a.csv",
+      "--left",
+      "b.csv",
+      "id"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main [--left] <left.csv> <right.csv> <key>\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

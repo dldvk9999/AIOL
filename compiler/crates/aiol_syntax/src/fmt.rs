@@ -1058,9 +1058,10 @@ impl<'a> Fmt<'a> {
                         if i > 0 {
                             self.w(", ");
                         }
-                        match &p.name {
-                            Some(n) => self.w(&n.name),
-                            None => self.w("_"),
+                        match (&p.name, &p.pat) {
+                            (Some(n), _) => self.w(&n.name),
+                            (None, Some(pat)) => self.let_pat(pat),
+                            (None, None) => self.w("_"),
                         }
                         if let Some(t) = &p.ty {
                             self.w(": ");

@@ -16,3 +16,16 @@ pub extern "aiol" fn decode<T>(text: Str) -> Result<T, DecodeError>
 /// Encode a value as JSON text.
 @reflect
 pub extern "aiol" fn encode<T>(value: T) -> Str
+
+/// Any JSON value, for a document whose shape is not known ahead: `json.decode<json.Value>(text)`.
+/// Objects keep their keys in the order written; an integer literal is `Int`, any other number
+/// `Float`. `json.encode` writes a `Value` back as plain JSON.
+pub enum Value {
+  Null
+  Bool(value: Bool)
+  Int(value: Int)
+  Float(value: Float)
+  Str(value: Str)
+  Array(items: List<Value>)
+  Object(fields: Map<Str, Value>)
+}

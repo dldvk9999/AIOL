@@ -189,6 +189,11 @@ def evaluate(lang, ws, task):
             # One level down, so a program that escapes with `../` still writes inside `tmp`.
             cwd = os.path.join(tmp, "work")
             os.mkdir(cwd)
+            for rel, text in c.get("files", {}).items():
+                path = os.path.join(cwd, *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
             env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
             for st in c["steps"]:
                 try:

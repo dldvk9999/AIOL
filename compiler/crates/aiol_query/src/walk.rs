@@ -292,6 +292,9 @@ pub fn expr(v: &mut dyn Visitor, e: &Expr) {
                 if let Some(n) = &p.name {
                     v.binding(n);
                 }
+                if let Some(pat) = &p.pat {
+                    let_pat(v, pat);
+                }
                 if let Some(t) = &p.ty {
                     ty(v, t);
                 }

@@ -1908,12 +1908,21 @@ impl<'a> L<'a> {
             Ty::Fn(p, _) => p.clone(),
             _ => vec![],
         };
+        let mut parts = Vec::new();
         for (i, p) in params.iter().enumerate() {
+            let pty = ptys.get(i).cloned().unwrap_or(Ty::Unit);
             let v = match &p.name {
                 Some(n) => self.bind_local(n.span, &n.name),
-                None => self.new_var("_", ptys.get(i).cloned().unwrap_or(Ty::Unit)),
+                None => self.new_var("_", pty.clone()),
             };
+            if let Some(pat) = &p.pat {
+                parts.push((pat, v, pty));
+            }
             ps.push(v);
+        }
+        // `|(k, v)| ...`: take the tuple apart first.
+        for (pat, v, pty) in parts {
+            self.bind_letpat(pat, Operand::Var(v), &pty);
         }
         let r = self.expr(body);
         self.emit(Stmt::Return(r));

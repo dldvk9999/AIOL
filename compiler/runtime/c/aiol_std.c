@@ -828,6 +828,12 @@ static void json_enc(SB* b, AV v, int td) {
     sb_putc(b, '}');
     return;
   }
+  if (strcmp(a->qual, "std.json.Value") == 0) {
+    /* json.Value is written as the JSON it stands for. */
+    if (r->n == 0) { sb_puts(b, "null"); return; }
+    json_enc(b, r->f[0], -1);
+    return;
+  }
   const AAdtVar* var = &a->vars[r->tag];
   if (r->n == 0) { json_str_into(b, var->name, (int64_t)strlen(var->name)); return; }
   int off = 0;
@@ -1000,6 +1006,40 @@ static int jfail(const char* path, const char* msg) {
   else snprintf(g_jerr, sizeof g_jerr, "%s", msg);
   return 0;
 }
+/* A generic JSON value as a `json.Value` (adt `adt`): every variant has one field or none. */
+static int jvar(const AAdt* a, const char* name) {
+  for (int i = 0; i < a->nvars; i++) if (strcmp(a->vars[i].name, name) == 0) return i;
+  return 0;
+}
+static AV jany(AV x, int adt) {
+  const AAdt* a = &g_adts[adt];
+  AV f;
+  const char* v;
+  switch (x.k) {
+    case K_BOOL: v = "Bool"; f = x; break;
+    case K_INT: v = "Int"; f = x; break;
+    case K_FLOAT: v = "Float"; f = x; break;
+    case K_STR: v = "Str"; f = aiol_rt(x); break;
+    case K_LIST:
+      v = "Array";
+      f = aiol_list_new(LEN(x));
+      for (int64_t i = 0; i < LEN(x); i++) list_push_owned(f, jany(AT(x, i), adt));
+      break;
+    case K_MAP:
+      v = "Object";
+      f = aiol_map_new(0);
+      for (int64_t i = 0; i < MAP(x)->len; i++) {
+        AV e = jany(MAP(x)->vals[i], adt);
+        map_put(MAP(f), MAP(x)->keys[i], e);
+        aiol_release(e);
+      }
+      break;
+    default: return aiol_rec(adt, jvar(a, "Null"), 0, NULL);
+  }
+  AV r = aiol_rec(adt, jvar(a, v), 1, &f);
+  aiol_release(f);
+  return r;
+}
 /* Convert a generic JSON value to type `td`; returns 0 on failure (message in g_jerr). */
 static int jconv(AV x, int td, const char* path, AV* out) {
   const ATd* d = &g_tds[td];
@@ -1126,6 +1166,7 @@ static int jconv(AV x, int td, const char* path, AV* out) {
     }
     case TD_ENUM: {
       const AAdt* a = &g_adts[d->adt];
+      if (strcmp(a->qual, "std.json.Value") == 0) { *out = jany(x, d->adt); return 1; }
       const char* name = NULL;
       AV body = AV_UNIT;
       char m[300];

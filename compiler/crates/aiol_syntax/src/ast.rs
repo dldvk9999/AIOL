@@ -435,6 +435,8 @@ pub struct Arm {
 #[derive(Clone, Debug)]
 pub struct LParam {
     pub name: Option<Ident>,
+    /// `|(k, v)| ...`: a tuple taken apart (then `name` is `None`).
+    pub pat: Option<LetPat>,
     pub ty: Option<TypeExpr>,
     pub span: Span,
 }

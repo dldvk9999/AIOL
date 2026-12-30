@@ -1,0 +1,588 @@
+{
+ "task": "json-flatten",
+ "cases": [
+  {
+   "name": "example flatten",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"name\": \"Ana\", \"tags\": [\"a\", \"b.c\"], \"x.y\": {\"\": null, \"e\": {}}}",
+     "stdout": "name=\"Ana\"\ntags[0]=\"a\"\ntags[1]=\"b.c\"\nx\\.y.=null\nx\\.y.e={}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "example unflatten",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "name=\"Ana\"\ntags[0]=\"a\"\ntags[1]=\"b.c\"\nx\\.y.=null\nx\\.y.e={}\n",
+     "stdout": "{\"name\":\"Ana\",\"tags\":[\"a\",\"b.c\"],\"x.y\":{\"\":null,\"e\":{}}}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "nested arrays at the top",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "[[5, [6, []]], {\"a\": [true, false]}, -7]",
+     "stdout": "[0][0]=5\n[0][1][0]=6\n[0][1][1]=[]\n[1].a[0]=true\n[1].a[1]=false\n[2]=-7\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "escaped keys",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"a\\\\b\": 1, \"c[0]\": 2, \"d=e\": 3, \"f.g.h\": {\"]\": 4}}",
+     "stdout": "a\\\\b=1\nc\\[0\\]=2\nd\\=e=3\nf\\.g\\.h.\\]=4\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "string escapes out",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"s\": \"q\\\" b\\\\ n\\n r\\r t\\t bell\\u0007 nul\\u0000 del\\u007f e\\u00e9 \\ud55c / \\u001f\"}",
+     "stdout": "s=\"q\\\" b\\\\ n\\n r\\r t\\t bell\\u0007 nul\\u0000 del eé 한 / \\u001f\"\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "key order kept",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"zeta\": 1, \"alpha\": 2, \"mid\": {\"z\": 3, \"a\": 4}}",
+     "stdout": "zeta=1\nalpha=2\nmid.z=3\nmid.a=4\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "number-like keys keep their order",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"b\": 1, \"2\": {\"10\": true, \"x\": false, \"1\": null}, \"a\": 3}",
+     "stdout": "b=1\n2.10=true\n2.x=false\n2.1=null\na=3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty top",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "  {}  ",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty top array",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "[]",
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "scalar top is bad",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "\"text\"",
+     "stdout": "error: bad input\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "invalid json",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"a\": 1,}",
+     "stdout": "error: bad input\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "",
+     "stdout": "error: bad input\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unicode keys",
+   "steps": [
+    {
+     "args": [
+      "flatten"
+     ],
+     "stdin": "{\"도시\": {\"서울\": [1, 2]}, \"\": {\"\": \"\"}}",
+     "stdout": "도시.서울[0]=1\n도시.서울[1]=2\n.=\"\"\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "top level array",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "[0]=1\n[1][0]=\"x\"\n[1][1]={}\n[2].k=null\n",
+     "stdout": "[1,[\"x\",{}],{\"k\":null}]\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "keys in first-seen order",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "b.y=1\na=2\nb.x=3\nb.y2=[]\n",
+     "stdout": "{\"b\":{\"y\":1,\"x\":3,\"y2\":[]},\"a\":2}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "number-like keys in first-seen order",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "b=1\n2.10=true\n2.x=false\n2.1=null\na=3\n",
+     "stdout": "{\"b\":1,\"2\":{\"10\":true,\"x\":false,\"1\":null},\"a\":3}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "string escapes in",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "s=\"a\\/b\\u0041\\b\\f\\n\\u00E9\\t\"\nt=\"\\u001F\\u007f\"\n",
+     "stdout": "{\"s\":\"a/bA\\b\\f\\né\\t\",\"t\":\"\\u001f\"}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "escaped path round trip",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a\\\\b=1\nc\\[0\\]=2\nd\\=e=3\nf\\.g\\.h.\\]=4\n",
+     "stdout": "{\"a\\\\b\":1,\"c[0]\":2,\"d=e\":3,\"f.g.h\":{\"]\":4}}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty keys",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": ".=1\n.a.=2\n",
+     "stdout": "{\"\":{\"\":1,\"a\":{\"\":2}}}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf and blank lines",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1\r\n\r\n\nb=2\r\n",
+     "stdout": "{\"a\":1,\"b\":2}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no lines",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "\n\n",
+     "stdout": "{}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "equals in value",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=\"x=y\"\nb\\==1\n",
+     "stdout": "{\"a\":\"x=y\",\"b=\":1}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "conflict value then object",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1\nb=2\na.c=3\n",
+     "stdout": "error: line 3: conflict\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "conflict twice",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a.b=1\na.b=1\n",
+     "stdout": "error: line 2: conflict\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "conflict object vs array",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a.b=1\na[0]=2\n",
+     "stdout": "error: line 2: conflict\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "conflict with empty container",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a={}\na.b=1\n",
+     "stdout": "error: line 2: conflict\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "conflict at the top",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1\n[0]=2\n",
+     "stdout": "error: line 2: conflict\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "index out of order",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a[0]=1\na[2]=2\n",
+     "stdout": "error: line 2: index out of order\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "index must start at zero",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "[1]=1\n",
+     "stdout": "error: line 1: index out of order\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "indexes revisit",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a[0].x=1\na[1].x=2\na[0].y=3\n",
+     "stdout": "{\"a\":[{\"x\":1,\"y\":3},{\"x\":2}]}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad paths",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "ok=1\na[01]=2\n",
+     "stdout": "error: line 2: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unclosed bracket",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a[0=1\n",
+     "stdout": "error: line 1: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad escape",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a\\b=1\n",
+     "stdout": "error: line 1: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no equals",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1\njust text\n",
+     "stdout": "error: line 2: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "stray bracket",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a]b=1\n",
+     "stdout": "error: line 1: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "key right after index",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a[0]b=1\n",
+     "stdout": "error: line 1: bad path\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad values",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1\nb=01\n",
+     "stdout": "error: line 2: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "value with space",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a= 1\n",
+     "stdout": "error: line 1: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "number out of range",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1000000000\nb=-1000000001\n",
+     "stdout": "error: line 2: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "fraction is bad",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=1.5\n",
+     "stdout": "error: line 1: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unquoted text is bad",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=hello\n",
+     "stdout": "error: line 1: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "non-empty object value is bad",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a={\"b\":1}\n",
+     "stdout": "error: line 1: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "raw tab in string is bad",
+   "steps": [
+    {
+     "args": [
+      "unflatten"
+     ],
+     "stdin": "a=\"x\ty\"\n",
+     "stdout": "error: line 1: bad value\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [
+      "fold"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main flatten|unflatten\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "no command",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "error: usage: main flatten|unflatten\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}
