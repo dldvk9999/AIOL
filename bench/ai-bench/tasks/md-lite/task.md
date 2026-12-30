@@ -1,6 +1,6 @@
 # md-lite
 
-Write a command-line program that turns a small subset of Markdown into HTML. It reads standard input (UTF-8) and writes HTML to standard output. It takes no arguments: with any, print `error: usage: main < input.md` and exit with code 2.
+Write a command-line program that turns a small subset of Markdown into HTML. It reads standard input (UTF-8) and writes HTML to standard output. It takes no arguments: with any, print `error: usage: main < input.md` and exit with code 2. Everything the program prints, error messages included, goes to standard output.
 
 The output goes into a web page that shows text written by anyone, so no text from the input may become HTML markup except as described here.
 

@@ -4,12 +4,13 @@ Does an AI agent write working programs faster, with fewer failed attempts, fewe
 fewer security bugs, in AIOL than in Python, TypeScript or Rust? This benchmark measures that on the same tasks, with the
 same prompt, scored by the same hidden tests.
 
-**Status:** the harness, the tasks and the reference solutions are done and verified. No model
-agent has been run yet, so there are **no results**. The commands to produce them are below.
+**Status:** the harness, 33 tasks and their reference solutions are done and verified, and
+results from Claude Code subagents are below, newest last.
 
 ## Tasks
 
-Nineteen small command-line programs with 279 hidden cases. Each `tasks/<task>/task.md` is the
+Thirty command-line programs (two of them HTTP servers) and three web pages, with 695 hidden
+cases (36 of them security cases). Each `tasks/<task>/task.md` is the
 spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
@@ -37,6 +38,15 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | reg-vm | 34 | **hard**: an assembler and interpreter with 64-bit overflow, truncating `div`/`mod`, two stacks, a step limit and first-invalid-line errors |
 | pkg-search | 37 (4 security) | an HTTP client against a local fake server: paging, a retry, strict response checks, and a query that must be percent-encoded |
 | budget-edit | 41 (3 security) | **editing** a program split over four files: a sign bug in one, and a feature (notes, `find <text>`) through parsing, reports and the command line |
+| door-lock | 20 (4 security) | a state machine with a clock: auto-lock, a lockout after three wrong codes, line-numbered bad commands |
+| rate-limit | 22 (2 security) | a sliding window per client, the wait until the next allowed request, a per-client summary |
+| csv-join | 24 | RFC 4180 quoting with fields over several lines, inner and left joins, renamed clashing columns, errors in file order |
+| json-flatten | 45 | JSON of any shape to `path=value` lines and back: key escaping, keys kept in order, conflicts, arrays that grow one item at a time |
+| md-lite | 20 (4 security) | a Markdown subset to HTML: escaping everywhere, inline rules in order, `javascript:` links dropped |
+| dir-report | 22 (1 security) | walks a directory without following symbolic links (links to `/etc`, `.` and `..`), sizes, top files, extensions |
+| shop-edit | 41 | **editing** a program of 12 files: a bug in the stock report, and up to two discount codes per order applied in order and capped, through parsing, pricing, shipping and the invoice |
+| kv-server | 19 (1 security) | **HTTP server**: a key-value store with versions as ETags, `If-Match` (412), a size limit (413), listing with prefix and limit, 405 with `Allow` |
+| link-server | 17 (3 security) | **HTTP server**: short links with 302 redirects, visit counts as JSON, deletion behind a Bearer token (401, 403, 404) |
 | cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
 | contacts | 45 (1 security) | **UI**: five screens with their own addresses (list, contact, edit, new, not found), search kept across screens, form checks in order, ids that are not reused, the back button |
 | catalog | 36 (1 security) | **UI**: loads `products.json` and `product-<id>.json` next to the page; HTTP and bad-data errors with Retry, search, two sorts, "Show more", a product screen; each case supplies its own files |
@@ -60,6 +70,12 @@ page must then show: `see` (texts, in this order), `not_see`, `fields` (by place
 `run.py` builds the page (`aiol build --target web`; TypeScript: `main.ts` with its types stripped
 into `main.js`, which the given `index.html` loads) and drives it with `aiol ui tree --page <dir>
 --json` in headless Chrome. Both languages' agents get `aiol ui tree` to look at their page.
+
+**Server tasks.** A case of `kv-server` or `link-server` starts the program with a free port, waits
+until it listens and sends its requests in order, comparing the status, the body and the headers
+the case names (`tools/serve_check.py`). An AIOL workspace may use the `serve` effect there.
+**Files.** A case's `files` (text, an empty directory or a symbolic link) are made in its working
+directory before the first step (`dir-report`, `csv-join`).
 
 ## Reference solutions
 
@@ -506,6 +522,42 @@ it holds, the guide gives the route-to-address rule, the keyed-`for` fix) plus `
 - Lookups fell from 3 to 5 per run to 0 to 2: two runs still printed `aiol spec ui` (the
   toolchain list named it), one queried `Router`. The list in a UI package's AGENTS.md no longer
   names it.
+
+### Nine new tasks: servers, a 12-file edit, state machines
+
+Compiler `385899a`. One run of each new task in each of AIOL, Python, TypeScript and Rust, 36
+runs in one session ([results/new9-2026-12-30](results/new9-2026-12-30)). Hidden cases passed
+(counting an error message sent to standard error as right, see below) and tokens:
+
+| task | AIOL | Python | TypeScript | Rust |
+|---|---|---|---|---|
+| `door-lock` | 20/20, 61.4k | 20/20, 50.7k | 20/20, 50.7k | 20/20, 54.5k |
+| `rate-limit` | 22/22, 83.1k | 22/22, 50.5k | 22/22, 53.7k | 22/22, 52.6k |
+| `csv-join` | 24/24, 78.4k | 24/24, 57.7k | 24/24, 58.9k | 24/24, 65.6k |
+| `json-flatten` | 45/45, 127.0k | 44/45, 79.4k | 44/45, 71.0k | 44/45, 83.9k |
+| `md-lite` | 20/20, 76.4k | 20/20, 56.2k | 20/20, 64.7k | 20/20, 59.4k |
+| `dir-report` | 22/22, 80.5k | 22/22, 51.7k | 22/22, 53.2k | 22/22, 54.0k |
+| `shop-edit` | 41/41, 69.5k | 41/41, 53.1k | 41/41, 56.5k | 41/41, 59.5k |
+| `kv-server` | 19/19, 85.0k | 19/19, 73.9k | 19/19, 81.3k | 19/19, 85.3k |
+| `link-server` | 17/17, 90.0k | 17/17, 83.0k | 17/17, 80.7k | 17/17, 89.4k |
+| **total** | **230/230, 752k** | **229/230, 556k** | **229/230, 571k** | **229/230, 604k** |
+
+- **Correctness is the same.** Scored strictly, AIOL passed 206 and the others 218. All of that
+  difference, and most failures, came from two task specs that said "print" for errors without
+  saying where: every run sent the usage errors of both servers and `md-lite` to standard error
+  (the references print them to standard output), and the AIOL `csv-join` run sent all its errors
+  there, as AIOL's own `main` does when it returns `Err`. The one real difference: Python,
+  TypeScript and Rust read `json-flatten`'s conflict rule the way its text allowed, not the way
+  the reference did. All the specs now say where errors go and settle that rule.
+- **Tokens: AIOL +35% against Python, +32% against TypeScript, +24% against Rust.** Two runs
+  explain about two fifths of the gap: the AIOL `rate-limit` and `json-flatten` runs found that a `mut self`
+  method copied a list field on every call (40,000 pushes took 2.7 s), and rewrote their
+  programs around it. The call now moves the receiver in (0.005 s). `dir-report` searched std four
+  times for a size and symlink API that is new (`fs.info`, now easier to find). The rest is the
+  card (AIOL's AGENTS.md is the only long one) and more checking per run.
+- The AIOL runs used the toolchain 101 times in all (`check`, `test`, `build`, `query`, `spec std`).
+- The runs also found a wrong `let Ok(v) = f() else` for `Result<T?, E>` and empty text from
+  reading a directory. These and the slow `mut self` are fixed after the runs (DOGFOOD round 16).
 
 ## Fairness notes
 

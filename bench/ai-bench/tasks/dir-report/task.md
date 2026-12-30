@@ -1,6 +1,6 @@
 # dir-report
 
-Write a command-line program that summarizes the files under a directory. It is started as `main <dir>` or `main <dir> --top <n>`, where `<n>` is a whole number from 1 to 100 in digits (3 when not given). With other arguments, print `error: usage: main <dir> [--top <n>]` and exit with code 2.
+Write a command-line program that summarizes the files under a directory. It is started as `main <dir>` or `main <dir> --top <n>`, where `<n>` is a whole number from 1 to 100 in digits (3 when not given). With other arguments, print `error: usage: main <dir> [--top <n>]` and exit with code 2. Everything the program prints, error messages included, goes to standard output.
 
 If nothing exists at `<dir>`, print `error: not found: <dir>`; if it is not a directory, print `error: not a directory: <dir>`. Both exit with code 1.
 

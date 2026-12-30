@@ -283,6 +283,34 @@ and the token gap went from 47% to 15%.
 | 100 | `aiol ui tree` runs time ahead, so the loading screen, a failed request and `Retry` could not be seen (both languages, round 14) | steps `offline` (fetches fail), `hold` (fetches wait) and `online`; as the first steps, `offline` and `hold` cover the page's first fetches. Held requests are reported |
 | 101 | Two runs still printed `aiol spec ui`: the toolchain list in AGENTS.md named it | a UI package's AGENTS.md leaves that line out (the guide follows in the same file) |
 
+## Round 16: nine more tasks (30 command-line tasks)
+
+Writing the AIOL references for nine new tasks (two HTTP servers, a 12-file edit, state machines,
+a directory walk), then one AIOL, Python, TypeScript and Rust run of each (`results/new9-2026-12-30`,
+see the README). Rows 102–110 came from writing the references, rows 111–114 from the runs.
+
+| # | friction | fix |
+|---|---|---|
+| 102 | `{ ...x, f: 1 }` without the type name was a parse bail that cascaded into unrelated errors | a checker error with an auto-fix that inserts the name (`Lock { ...x, f: 1 }`) |
+| 103 | A closure could not take a tuple apart (`\|(i, x)\|`, `\|acc, (k, v)\|`) | tuple patterns in closure parameters |
+| 104 | No way to make a list of n copies | `List.repeat(item:, count:)`, written in AIOL |
+| 105 | No JSON value of any shape (`json-flatten`); the JS runtime also put integer-like object keys first | `json.Value` (`Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, `Object`) on both backends, keys kept in order |
+| 106 | No "index of the first match" | `List.position(pred) -> Int?` |
+| 107 | No HTTP server API | `http.listen(port)`, `server.next()`, `server.reply(Reply { ... })` under the `serve` effect (native only; the web target says why) |
+| 108 | `"a" or "b" =>` between patterns parsed as nonsense | one error with the fix "Replace `or` with `\|`" |
+| 109 | `aiol spec std <module>` printed signatures without their doc comments | it prints the module's behavior from the doc comments |
+| 110 | No file size and no way to see a symbolic link without following it (`dir-report`) | `fs.info(path) -> Result<Info, Error>` with `Kind` `File`/`Dir`/`Link`/`Other` and `size` |
+| 111 | A `mut self` method copied every list or map field it changed, on every call: 40,000 pushes took 2.7 s. Two runs (`rate-limit`, `json-flatten`) found it with large inputs and rewrote their programs around it (83k and 127k tokens against 51–84k for the other languages) | the call moves the receiver (and `mut` arguments) in instead of sharing it: 0.005 s |
+| 112 | `let Ok(v) = f() else { ... }` took the else branch for `Ok(none)` when `f` returns `Result<T?, E>` (it was rewritten to `f().ok()`). Found by the `kv-server` run | `let Ok(..) =` is a refutable pattern like any other |
+| 113 | Two functions of the same name with different parameter counts crashed the checker (found while adding a conformance test) | E1007 as for any other duplicate |
+| 114 | `fs.read_text` of a directory gave empty text on Linux (`csv-join` run) | an error (`Is a directory`) |
+
+Two task specs were at fault, not the languages: they said "print" for error messages without saying
+where. Every run sent the usage errors of the two servers and `md-lite` to standard error, and the
+AIOL `csv-join` run sent all its errors there (AIOL's `main` returning `Err` prints to standard
+error). Python, TypeScript and Rust also read `json-flatten`'s conflict rule the other way. The
+specs now say both.
+
 ## What the compiler caught in the references
 
 - `csv-totals`: `amount[item]` was used as a `Float`, but map indexing is `Float?`. The type

@@ -121,7 +121,7 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 | LSP | 완료: `aiol lsp`. 진단(편집 중 오버레이), hover, 정의 이동, 참조(지역 변수 포함), 문서 심볼, 포맷, 코드 액션(자동 수정안 → WorkspaceEdit) |
 | LLM 카드 | 완료: 표준 라이브러리 절은 `std/*.aiol`에서 자동 생성(`aiol spec std`). `cargo test`가 카드의 모든 코드 블록 파싱, 완전한 프로그램 블록의 타입 검사, 나열된 명령의 존재, 8K 토큰 이하를 검사 |
 | 진단 | 진단마다 안정된 id(`CODE@파일:줄:열`). MCP·LSP가 id로 수정안 적용 |
-| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). 과제 21개(편집 과제 2개, 어려운 과제 3개, HTTP 클라이언트 1개 포함), 숨은 케이스 357개(보안 케이스 18개). `pkg-search`는 `run.py`가 케이스마다 띄우는 로컬 가짜 HTTP 서버(`tools/fake_http.py`)와 통신. Python·AIOL 레퍼런스가 전부 통과. 비교 언어: Python, TypeScript, **Rust**(`rustc`, 크레이트 없음). 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, **보안 케이스 통과율**, 리포트 생성. 에이전트 작업 공간은 저장소 밖(`--work-dir`), 중첩 세션용 `--clean-env` |
+| AI-bench v0 | 하네스·과제·레퍼런스 완료([bench/ai-bench](../bench/ai-bench)). CLI 과제 30개(편집 과제 3개, 어려운 과제 3개, HTTP 클라이언트 1개, HTTP 서버 2개 포함)와 UI 과제 3개, 숨은 케이스 695개(보안 케이스 36개). `pkg-search`는 `run.py`가 케이스마다 띄우는 로컬 가짜 HTTP 서버(`tools/fake_http.py`)와 통신. Python·AIOL 레퍼런스가 전부 통과. 비교 언어: Python, TypeScript, **Rust**(`rustc`, 크레이트 없음). 툴체인 호출 로깅, "첫 시도" 스냅숏 채점, 토큰 집계, **보안 케이스 통과율**, 리포트 생성. 에이전트 작업 공간은 저장소 밖(`--work-dir`), 중첩 세션용 `--clean-env` |
 | 도그푸딩 수정 | AIOL 레퍼런스를 직접 짜며 걸린 마찰 26건을 언어·표준 라이브러리·진단·카드에서 수정([DOGFOOD.md](../bench/ai-bench/DOGFOOD.md)). 1차: `while let`, `env.exit`, `io.read_all`, `Float.to_fixed`, `Str.is_ascii_digit/letter`, 미-import 모듈 자동 수정, `{` 오류 폭포 제거 등. 2차: 아래 |
 | `Decimal` | 완료: 임의 정밀도 정확 연산(C는 10⁹진 limb, JS는 BigInt). `+ - * / %`, 비교, `round`/`to_fixed`/`parse`, JSON, `List.sum`. `/`는 소수 20자리 반올림. Int 리터럴은 Decimal 자리에 그대로, Float 리터럴은 `1.5d` 자동 수정, Int 섞기는 `.to_decimal()` 자동 수정. Python `decimal`과 무작위 3000건 대조, C/JS 동일. W2002(돈에 Float) 재활성화 |
 | 진단 추가 | W2003(옵셔널 보간 → `?? 기본값` 수정안), `let ... else`에 `Result` → `.ok()` 수정안, Rust식 `f()?.g()` → `(f()?).g()` 수정안, 본문에 에러가 있으면 W3001 생략 |
@@ -215,6 +215,6 @@ Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal`
 (2026-12-26 기준)
 
 1. ~~새 과제로 측정~~ (12-26 완료: 10런 전부 100%, AIOL 토큰 +25%·+16%, 마찰 2건 수정. DOGFOOD 11차). 남은 것: `http`에 리다이렉트 안 따라가는 옵션, 그리고 HTTP 과제에서 AIOL이 std 문서를 9~16번 찾아보는 비용 줄이기.
-2. **과제 확장**: 21개 → 30개. 남은 종류: 간단한 서버(가짜 클라이언트), 더 큰 편집 과제(10파일 이상), 상태 기계·데이터 변환.
-3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·크기·수정 시각 없음, 웹 타깃 깊은 재귀(Node 스택 그대로).
+2. ~~과제 확장~~ (12-30 완료: CLI 과제 21개 → 30개. HTTP 서버 2개(`kv-server`·`link-server`, `http.listen`·`serve` 효과 새로 넣음), 12파일 편집 `shop-edit`, 상태 기계·데이터 변환 6개. 케이스 695개(보안 36). 4언어 × 9과제 × 1런: 정답률 같음(에러 출력 위치를 안 쓴 과제 문구 탓 실패 빼면 AIOL 230/230, 나머지 229/230), AIOL 토큰 Python 대비 +35%·TS +32%·Rust +24%. 격차 약 2/5는 `mut self`가 리스트를 매번 복사하던 성능 버그(고침). 마찰 13개 수정, DOGFOOD 16차). 다음: 고친 버전으로 AIOL 9과제 다시 측정.
+3. 알려진 빈틈: `sql"..."`·`Secret<T>` 미구현, `std.fs`에 이름 바꾸기·수정 시각 없음(크기·링크는 `fs.info`), 웹 타깃에 HTTP 서버 없음(의도), 서버 Windows 실행 미확인, 웹 타깃 깊은 재귀(Node 스택 그대로).
 4. Phase 3(UI): 3a~3e 완료, `cart` 측정 완료(12-29: AIOL·TypeScript 6런 전부 27/27, 첫 시도도 100%. AIOL 토큰 +8%, 차이는 거의 카드+UI 안내 크기. 코드 줄은 AIOL이 적음. 마찰 4건 수정, DOGFOOD 12차). 모바일로 넓히기 전에(개발 지침 7) UI 과제 2개 추가 측정(12-29: `contacts` 여러 화면·폼, `catalog` 비동기 로딩. 둘 다 정답률 같음, AIOL 토큰 +47%·+28%. 정답 쓰면서 빈틈 5개, 런에서 마찰 6개 수정. DOGFOOD 13차). 고친 버전으로 다시 측정(12-29: 12런 전부 100%, `catalog` 격차 +28%→+15%, `contacts`는 +47% 그대로. 남은 격차는 우회가 아니라 문서 다시 읽기·단위 테스트·check 반복. 마찰 5개 수정, DOGFOOD 14차). 그다음 `Router(on_change:)`·`ui tree` 네트워크 단계(`offline`·`hold`·`online`) 넣고 `contacts`만 다시 측정(12-30: 6런 전부 첫 시도 100%, 격차 +47%→+15%. DOGFOOD 15차). 데스크톱 쪽 남은 것: 앱 아이콘(`[app] icon`), Windows 실기 확인, 설치 파일, 창 앱에 `public/` 넣기.

@@ -1,0 +1,311 @@
+{
+ "name": "new9-rust",
+ "lang": "rust",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "csv-join",
+   "run": 0,
+   "secs": 642.0,
+   "timed_out": false,
+   "passed": 24,
+   "cases": 24,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 24,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 65635
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "dir-report",
+   "run": 0,
+   "secs": 1849.6,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 54002
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "door-lock",
+   "run": 0,
+   "secs": 104.0,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 20,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 54523
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "json-flatten",
+   "run": 0,
+   "secs": 762.1,
+   "timed_out": false,
+   "passed": 44,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 44,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 83879
+   },
+   "failures": [
+    {
+     "case": "conflict with empty container",
+     "args": [
+      "unflatten"
+     ],
+     "expected": "error: line 2: conflict\n",
+     "expected_exit": 1,
+     "got": "{\"a\":{\"b\":1}}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "rust",
+   "task": "kv-server",
+   "run": 0,
+   "secs": 2528.9,
+   "timed_out": false,
+   "passed": 14,
+   "cases": 19,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 14,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 85266
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port zero",
+     "args": [
+      "0"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port too big",
+     "args": [
+      "65536"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port with a letter",
+     "args": [
+      "80a"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "two arguments",
+     "args": [
+      "8080",
+      "x"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "rust",
+   "task": "link-server",
+   "run": 0,
+   "secs": 2501.2,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 17,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 89392
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "short token",
+     "args": [
+      "8080",
+      "short"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "token with a symbol",
+     "args": [
+      "8080",
+      "abcdefgh!"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "bad port",
+     "args": [
+      "99999",
+      "Tok3nTok3n"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "one argument",
+     "args": [
+      "8080"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "rust",
+   "task": "md-lite",
+   "run": 0,
+   "secs": 1892.8,
+   "timed_out": false,
+   "passed": 19,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 19,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59359
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [
+      "x.md"
+     ],
+     "expected": "error: usage: main < input.md\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "rust",
+   "task": "rate-limit",
+   "run": 0,
+   "secs": 91.3,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 52608
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "shop-edit",
+   "run": 0,
+   "secs": 2724.1,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 59465
+   },
+   "failures": []
+  }
+ ]
+}

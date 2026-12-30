@@ -1,6 +1,6 @@
 # csv-join
 
-Write a command-line program that joins two CSV files on a column, like a database join. It is started as `main [--left] <left.csv> <right.csv> <key>` and writes CSV to standard output.
+Write a command-line program that joins two CSV files on a column, like a database join. It is started as `main [--left] <left.csv> <right.csv> <key>` and writes CSV to standard output. Everything the program prints, error messages included, goes to standard output.
 
 With a different number of arguments (only `--left` may come first, and only once), print `error: usage: main [--left] <left.csv> <right.csv> <key>` and exit with code 2.
 

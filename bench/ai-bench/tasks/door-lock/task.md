@@ -1,6 +1,6 @@
 # door-lock
 
-Write a command-line program for a keypad door lock. It is started as `main <code>`, reads commands from standard input, one per line, and prints one line for each.
+Write a command-line program for a keypad door lock. It is started as `main <code>`, reads commands from standard input, one per line, and prints one line for each. Everything the program prints, error messages included, goes to standard output.
 
 `<code>` is the secret code: 4 to 8 ASCII digits (`0`–`9`, nothing else). With no argument, more than one, or a code that breaks this rule, print `error: the code must be 4 to 8 digits` and exit with code 2 without reading the input.
 

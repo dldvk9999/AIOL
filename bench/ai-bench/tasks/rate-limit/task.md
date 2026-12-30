@@ -1,6 +1,6 @@
 # rate-limit
 
-Write a command-line program that decides which requests a rate limiter lets through. It is started as `main <limit> <window>` and reads a request log from standard input.
+Write a command-line program that decides which requests a rate limiter lets through. It is started as `main <limit> <window>` and reads a request log from standard input. Everything the program prints, error messages included, goes to standard output.
 
 `<limit>` and `<window>` are whole numbers from 1 to 1000000, written in ASCII digits with no sign. Otherwise (or with a different number of arguments) print `error: usage: main <limit> <window>` and exit with code 2 without reading the input.
 

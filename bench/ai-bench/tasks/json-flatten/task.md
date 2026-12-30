@@ -1,6 +1,6 @@
 # json-flatten
 
-Write a command-line program that turns a JSON document into one line per value and back. It is started as `main flatten` or `main unflatten` and reads standard input (UTF-8). With any other arguments, print `error: usage: main flatten|unflatten` and exit with code 2.
+Write a command-line program that turns a JSON document into one line per value and back. It is started as `main flatten` or `main unflatten` and reads standard input (UTF-8). With any other arguments, print `error: usage: main flatten|unflatten` and exit with code 2. Everything the program prints, error messages included, goes to standard output.
 
 ## Paths
 
@@ -25,7 +25,7 @@ Each line is `<path>=<value>`, split at the first `=` that is not escaped. Blank
 - A path is a sequence of keys and indexes as above, starting with either. An index is `0` or digits with no leading zero, in `[` `]`. A key may be empty and may contain any character except unescaped `\`, `.`, `[`, `]` and `=`; a `\` must be followed by one of those five. A key at the start has no `.` before it; any other key has one. So an empty path is one empty key, and `a.[0]` is the key `a`, the key `` (empty), then index 0.
 - A value is JSON as above, but the input may also use the other JSON string escapes (`\/`, `\b`, `\f`, `\uXXXX`). A number has no sign other than `-`, no leading zeros, no fraction or exponent, and is within the range. No spaces around the value.
 
-Build the document by placing each value at its path. The top level is an object if the first line's path starts with a key, an array if it starts with an index. A line conflicts if its path goes through or ends at a place that already holds a value of another kind (an object where an array is needed, a value where an object is needed, any value twice). An array grows one item at a time: an index must be an item that already exists or the next one (its length).
+Build the document by placing each value at its path. The top level is an object if the first line's path starts with a key, an array if it starts with an index. A line conflicts if its path goes through or ends at a place that already holds a value of another kind (an object where an array is needed, a value where an object is needed, any value twice). A `{}` or `[]` given on a line is a value like any other: a later line whose path goes inside it conflicts. An array grows one item at a time: an index must be an item that already exists or the next one (its length).
 
 Print the document as compact JSON (written as above, keys in the order they first appear) followed by a line feed. With no lines, print `{}`.
 

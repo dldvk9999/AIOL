@@ -1,6 +1,6 @@
 # link-server
 
-Write an HTTP server for short links, kept in memory. It is started as `main <port> <token>`, listens on `127.0.0.1` at that port, and answers requests until it is stopped. `<port>` is a port number from 1 to 65535 (digits only) and `<token>`, the administrator's secret, is 8 to 64 letters `A-Z` `a-z` and digits. With anything else (or another number of arguments), print `error: usage: main <port> <token>` and exit with code 2.
+Write an HTTP server for short links, kept in memory. It is started as `main <port> <token>`, listens on `127.0.0.1` at that port, and answers requests until it is stopped. `<port>` is a port number from 1 to 65535 (digits only) and `<token>`, the administrator's secret, is 8 to 64 letters `A-Z` `a-z` and digits. With anything else (or another number of arguments), print `error: usage: main <port> <token>` and exit with code 2. Everything the program prints, error messages included, goes to standard output.
 
 ## Requests
 

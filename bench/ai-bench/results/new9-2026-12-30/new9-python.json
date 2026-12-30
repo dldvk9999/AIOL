@@ -1,0 +1,311 @@
+{
+ "name": "new9-python",
+ "lang": "python",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "python",
+   "task": "csv-join",
+   "run": 0,
+   "secs": 590.8,
+   "timed_out": false,
+   "passed": 24,
+   "cases": 24,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 24,
+   "first_builds": true,
+   "tool_calls": 29,
+   "tool_failures": 22,
+   "usage": {
+    "total_tokens": 57673
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "dir-report",
+   "run": 0,
+   "secs": 1833.7,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 51734
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "door-lock",
+   "run": 0,
+   "secs": 96.1,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 20,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 11,
+   "usage": {
+    "total_tokens": 50749
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "json-flatten",
+   "run": 0,
+   "secs": 807.9,
+   "timed_out": false,
+   "passed": 44,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 44,
+   "first_builds": true,
+   "tool_calls": 161,
+   "tool_failures": 91,
+   "usage": {
+    "total_tokens": 79405
+   },
+   "failures": [
+    {
+     "case": "conflict with empty container",
+     "args": [
+      "unflatten"
+     ],
+     "expected": "error: line 2: conflict\n",
+     "expected_exit": 1,
+     "got": "{\"a\":{\"b\":1}}\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "lang": "python",
+   "task": "kv-server",
+   "run": 0,
+   "secs": 2554.0,
+   "timed_out": false,
+   "passed": 14,
+   "cases": 19,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 14,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 11,
+   "usage": {
+    "total_tokens": 73941
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port zero",
+     "args": [
+      "0"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port too big",
+     "args": [
+      "65536"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port with a letter",
+     "args": [
+      "80a"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "two arguments",
+     "args": [
+      "8080",
+      "x"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "python",
+   "task": "link-server",
+   "run": 0,
+   "secs": 2495.5,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 17,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 15,
+   "usage": {
+    "total_tokens": 82966
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "short token",
+     "args": [
+      "8080",
+      "short"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "token with a symbol",
+     "args": [
+      "8080",
+      "abcdefgh!"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "bad port",
+     "args": [
+      "99999",
+      "Tok3nTok3n"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "one argument",
+     "args": [
+      "8080"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "python",
+   "task": "md-lite",
+   "run": 0,
+   "secs": 1879.3,
+   "timed_out": false,
+   "passed": 19,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 19,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 56181
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [
+      "x.md"
+     ],
+     "expected": "error: usage: main < input.md\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "python",
+   "task": "rate-limit",
+   "run": 0,
+   "secs": 109.1,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 22,
+   "tool_failures": 15,
+   "usage": {
+    "total_tokens": 50541
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "shop-edit",
+   "run": 0,
+   "secs": 2723.0,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 53150
+   },
+   "failures": []
+  }
+ ]
+}

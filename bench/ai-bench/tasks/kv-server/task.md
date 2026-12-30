@@ -1,6 +1,6 @@
 # kv-server
 
-Write an HTTP server that keeps text values under keys, in memory. It is started as `main <port>`, listens on `127.0.0.1` at that port, and answers requests until it is stopped. If there is not exactly one argument, or it is not a port number from 1 to 65535 (digits only), print `error: usage: main <port>` and exit with code 2.
+Write an HTTP server that keeps text values under keys, in memory. It is started as `main <port>`, listens on `127.0.0.1` at that port, and answers requests until it is stopped. If there is not exactly one argument, or it is not a port number from 1 to 65535 (digits only), print `error: usage: main <port>` and exit with code 2. Everything the program prints, error messages included, goes to standard output.
 
 Each key has a value and a version: 1 when the key is created, plus 1 at each change.
 

@@ -1,0 +1,361 @@
+{
+ "name": "new9-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "csv-join",
+   "run": 0,
+   "secs": 692.7,
+   "timed_out": false,
+   "passed": 11,
+   "cases": 24,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 11,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 78420
+   },
+   "failures": [
+    {
+     "case": "missing left file",
+     "args": [
+      "nope.csv",
+      "b.csv",
+      "id"
+     ],
+     "expected": "error: cannot read nope.csv\n",
+     "expected_exit": 1,
+     "got": "",
+     "exit": 1
+    },
+    {
+     "case": "missing right file",
+     "args": [
+      "a.csv",
+      "nope.csv",
+      "id"
+     ],
+     "expected": "error: cannot read nope.csv\n",
+     "expected_exit": 1,
+     "got": "",
+     "exit": 1
+    },
+    {
+     "case": "left checked first",
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "expected": "error: a.csv line 2: expected 2 fields, got 1\n",
+     "expected_exit": 1,
+     "got": "",
+     "exit": 1
+    },
+    {
+     "case": "unterminated quote",
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "expected": "error: b.csv line 3: unterminated quote\n",
+     "expected_exit": 1,
+     "got": "",
+     "exit": 1
+    },
+    {
+     "case": "bad quote inside",
+     "args": [
+      "a.csv",
+      "b.csv",
+      "id"
+     ],
+     "expected": "error: a.csv line 2: bad quote\n",
+     "expected_exit": 1,
+     "got": "",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "lang": "aiol",
+   "task": "dir-report",
+   "run": 0,
+   "secs": 1933.4,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 19,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 80490
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "door-lock",
+   "run": 0,
+   "secs": 122.0,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 20,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 61426
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "json-flatten",
+   "run": 0,
+   "secs": 1123.9,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 127022
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "kv-server",
+   "run": 0,
+   "secs": 2458.9,
+   "timed_out": false,
+   "passed": 14,
+   "cases": 19,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 6,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 85039
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port zero",
+     "args": [
+      "0"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port too big",
+     "args": [
+      "65536"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "port with a letter",
+     "args": [
+      "80a"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "two arguments",
+     "args": [
+      "8080",
+      "x"
+     ],
+     "expected": "error: usage: main <port>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "aiol",
+   "task": "link-server",
+   "run": 0,
+   "secs": 2458.3,
+   "timed_out": false,
+   "passed": 12,
+   "cases": 17,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 12,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 90047
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "short token",
+     "args": [
+      "8080",
+      "short"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "token with a symbol",
+     "args": [
+      "8080",
+      "abcdefgh!"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "bad port",
+     "args": [
+      "99999",
+      "Tok3nTok3n"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    },
+    {
+     "case": "one argument",
+     "args": [
+      "8080"
+     ],
+     "expected": "error: usage: main <port> <token>\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "aiol",
+   "task": "md-lite",
+   "run": 0,
+   "secs": 2258.3,
+   "timed_out": false,
+   "passed": 19,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 19,
+   "first_builds": true,
+   "tool_calls": 10,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 76448
+   },
+   "failures": [
+    {
+     "case": "usage",
+     "args": [
+      "x.md"
+     ],
+     "expected": "error: usage: main < input.md\n",
+     "expected_exit": 2,
+     "got": "",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "lang": "aiol",
+   "task": "rate-limit",
+   "run": 0,
+   "secs": 442.0,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 13,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 83127
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "shop-edit",
+   "run": 0,
+   "secs": 2765.3,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 69534
+   },
+   "failures": []
+  }
+ ]
+}
