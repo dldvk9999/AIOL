@@ -1,0 +1,57 @@
+// What an order costs: its lines, discount, tax and shipping.
+use app.catalog.{Product}
+use app.discounts
+use app.orders.{Order}
+use app.shipping
+use app.tax
+
+pub type Line = {
+  sku: Str
+  name: Str
+  category: Str
+  qty: Int
+  unit: Int
+  total: Int
+  discount: Int
+  /// What each code took off this line, in the order of the codes.
+  by_code: List<Int>
+  tax: Int
+}
+
+pub type Priced = {
+  id: Str
+  /// Each code and what it took off the whole order.
+  code_totals: List<(Str, Int)>
+  lines: List<Line>
+  goods: Int
+  discount: Int
+  tax: Int
+  shipping: Int
+  total: Int
+}
+
+pub fn price(order: Order, catalog: Map<Str, Product>) -> Priced {
+  var lines: List<Line> = []
+  for item in order.items {
+    let p = catalog[item.sku] ?? panic("orders only name known products")
+    let total = p.price * item.qty
+    // Codes apply in order, each limited to what is left of the line.
+    var left = total
+    var by_code: List<Int> = []
+    for code in order.codes {
+      let d = discounts.line_discount(code, p.category, item.qty, total).min(left)
+      by_code.push(d)
+      left -= d
+    }
+    let discount = total - left
+    // Tax is charged on what is left of the line after its discount.
+    let line_tax = tax.tax(total - discount, p.category)
+    lines.push(Line { sku: item.sku, name: p.name, category: p.category, qty: item.qty, unit: p.price, total, discount, by_code, tax: line_tax })
+  }
+  let goods = lines.map(|l| l.total).sum()
+  let discount = lines.map(|l| l.discount).sum()
+  let taxes = lines.map(|l| l.tax).sum()
+  let ship = if discounts.free_shipping(order.codes) { 0 } else { shipping.fee(lines.map(|l| l.category), goods - discount) }
+  let code_totals = order.codes.enumerate().map(|(i, code)| (code, lines.map(|l| l.by_code[i]).sum()))
+  Priced { id: order.id, code_totals, lines, goods, discount, tax: taxes, shipping: ship, total: goods - discount + taxes + ship }
+}

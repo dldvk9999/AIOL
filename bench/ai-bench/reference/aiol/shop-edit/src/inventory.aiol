@@ -1,0 +1,30 @@
+// Stock: orders are taken in file order while there is enough of every item.
+use app.catalog.{Product}
+use app.orders.{Order}
+
+/// An order and, when it was rejected, the first item there was not enough of.
+pub type Checked = {
+  order: Order
+  short: Str?
+}
+
+/// The results, and the stock left after the accepted orders.
+/// An order is rejected, as a whole, when an item needs more than is left. A rejected order takes
+/// nothing from the stock.
+pub fn check(orders: List<Order>, catalog: Map<Str, Product>) -> (List<Checked>, Map<Str, Int>) {
+  var left: Map<Str, Int> = [:]
+  for p in catalog.values() {
+    left[p.sku] = p.stock
+  }
+  var results: List<Checked> = []
+  for order in orders {
+    let short = order.items.find(|it| it.qty > (left[it.sku] ?? 0)).map(|it| it.sku)
+    if short == none {
+      for it in order.items {
+        left[it.sku] = (left[it.sku] ?? 0) - it.qty
+      }
+    }
+    results.push(Checked { order, short })
+  }
+  (results, left)
+}

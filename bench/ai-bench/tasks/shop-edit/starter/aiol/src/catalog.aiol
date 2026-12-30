@@ -1,0 +1,35 @@
+// The catalog file: one product per line, `<sku> <category> <price> <stock> <name>`.
+use app.errors
+use app.errors.{ShopError}
+use app.money
+use app.text
+
+pub type Product = {
+  sku: Str
+  category: Str
+  /// Cents.
+  price: Int
+  stock: Int
+  name: Str
+}
+
+/// Products by SKU, in file order. The name is the rest of the line, joined by single spaces.
+pub fn parse_catalog(source: Str) -> Result<Map<Str, Product>, ShopError> {
+  var products: Map<Str, Product> = [:]
+  for (n, f) in text.content_lines(source) {
+    if f.len() < 5 {
+      return Err(errors.at(n, "expected <sku> <category> <price> <stock> <name>"))
+    }
+    let price = money.parse(f[2]) else {
+      return Err(errors.at(n, "bad price ${f[2]}"))
+    }
+    let stock = text.whole(f[3], 6) else {
+      return Err(errors.at(n, "bad stock ${f[3]}"))
+    }
+    if products.contains_key(f[0]) {
+      return Err(errors.at(n, "duplicate sku ${f[0]}"))
+    }
+    products[f[0]] = Product { sku: f[0], category: f[1], price, stock, name: f.skip(4).join(" ") }
+  }
+  Ok(products)
+}

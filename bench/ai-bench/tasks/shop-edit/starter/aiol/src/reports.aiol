@@ -1,0 +1,74 @@
+// The three reports: invoice, stock and sales. Each returns its output lines.
+use app.catalog.{Product}
+use app.inventory.{Checked}
+use app.money
+use app.orders.{Order}
+use app.pricing
+
+pub fn invoice(results: List<Checked>, catalog: Map<Str, Product>) -> List<Str> {
+  var out: List<Str> = []
+  for r in results {
+    if let Some(sku) = r.short {
+      out.push("order ${r.order.id} rejected: not enough ${sku}")
+      continue
+    }
+    let p = pricing.price(r.order, catalog)
+    out.push("order ${p.id}")
+    for line in p.lines {
+      out.push("  ${line.qty} x ${line.name} (${line.sku}) ${money.fmt(line.unit)} = ${money.fmt(line.total)}")
+    }
+    out.push("  goods ${money.fmt(p.goods)}")
+    if let Some(code) = p.code {
+      out.push("  discount ${code} ${money.fmt(-p.discount)}")
+    }
+    out.push("  tax ${money.fmt(p.tax)}")
+    out.push("  shipping ${money.fmt(p.shipping)}")
+    out.push("  total ${money.fmt(p.total)}")
+  }
+  out
+}
+
+/// What is left of each product after the accepted orders, in catalog order.
+pub fn stock(orders: List<Order>, catalog: Map<Str, Product>) -> List<Str> {
+  var left: Map<Str, Int> = [:]
+  for p in catalog.values() {
+    left[p.sku] = p.stock
+  }
+  for order in orders {
+    for it in order.items {
+      left[it.sku] = (left[it.sku] ?? 0) - it.qty
+    }
+  }
+  left.entries().map(|(sku, n)| "${sku} ${n}" + if n == 0 { " (sold out)" } else { "" })
+}
+
+/// Units and amount (after discounts, before tax) per category, then the accepted orders' total.
+pub fn sales(results: List<Checked>, catalog: Map<Str, Product>) -> List<Str> {
+  var units: Map<Str, Int> = [:]
+  var amounts: Map<Str, Int> = [:]
+  var count = 0
+  var grand = 0
+  for r in results {
+    if r.short != none {
+      continue
+    }
+    let p = pricing.price(r.order, catalog)
+    count += 1
+    grand += p.total
+    for line in p.lines {
+      units[line.category] = (units[line.category] ?? 0) + line.qty
+      amounts[line.category] = (amounts[line.category] ?? 0) + line.total - line.discount
+    }
+  }
+  var out: List<Str> = []
+  var seen: List<Str> = []
+  for product in catalog.values() {
+    let cat = product.category
+    if units.contains_key(cat) and not seen.contains(cat) {
+      seen.push(cat)
+      out.push("${cat} ${units[cat] ?? 0} units ${money.fmt(amounts[cat] ?? 0)}")
+    }
+  }
+  out.push("total ${count} orders ${money.fmt(grand)}")
+  out
+}

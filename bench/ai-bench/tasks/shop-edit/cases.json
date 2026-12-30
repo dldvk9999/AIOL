@@ -1,0 +1,771 @@
+{
+ "task": "shop-edit",
+ "cases": [
+  {
+   "name": "example",
+   "files": {
+    "catalog.txt": "B1 books 2.10 5 Short Poems\nT1 food 2.00 50 Tea\n",
+    "orders.txt": "A1 B1 2\nA1 T1 10\nA1 code SAVE10\nA1 code BOOKS2\nA2 T1 1\nA2 code SHIPFREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x Short Poems (B1) 2.10 = 4.20\n  10 x Tea (T1) 2.00 = 20.00\n  goods 24.20\n  discount SAVE10 -2.42\n  discount BOOKS2 -3.78\n  tax 0.90\n  shipping 4.99\n  total 23.89\norder A2\n  1 x Tea (T1) 2.00 = 2.00\n  goods 2.00\n  discount SHIPFREE 0.00\n  tax 0.10\n  shipping 0.00\n  total 2.10\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invoice with one code each",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA2 H400 3\nA3 E300 2\nA4 B201 12\nA4 code BOOKS2\nA5 H400 2\nA5 T100 6\nA5 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  4 x Green tea (T100) 2.50 = 10.00\n  1 x The Long Road (B200) 12.00 = 12.00\n  goods 22.00\n  discount SAVE10 -2.20\n  tax 0.45\n  shipping 4.99\n  total 25.24\norder A2 rejected: not enough H400\norder A3\n  2 x Photo Pack (E300) 9.99 = 19.98\n  goods 19.98\n  tax 0.00\n  shipping 0.00\n  total 19.98\norder A4\n  12 x Pocket Atlas (B201) 1.50 = 18.00\n  goods 18.00\n  discount BOOKS2 -18.00\n  tax 0.00\n  shipping 4.99\n  total 4.99\norder A5\n  2 x Desk Lamp (H400) 24.90 = 49.80\n  6 x Green tea (T100) 2.50 = 15.00\n  goods 64.80\n  discount BULK5 0.00\n  tax 5.73\n  shipping 0.00\n  total 70.53\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invoice with two codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA1 code BOOKS2\nA2 H400 3\nA3 E300 2\nA3 code SHIPFREE\nA4 B201 12\nA4 code BOOKS2\nA4 code SAVE10\nA5 H400 2\nA5 T100 6\nA5 code SHIPFREE\nA5 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  4 x Green tea (T100) 2.50 = 10.00\n  1 x The Long Road (B200) 12.00 = 12.00\n  goods 22.00\n  discount SAVE10 -2.20\n  discount BOOKS2 -2.00\n  tax 0.45\n  shipping 4.99\n  total 23.24\norder A2 rejected: not enough H400\norder A3\n  2 x Photo Pack (E300) 9.99 = 19.98\n  goods 19.98\n  discount SHIPFREE 0.00\n  tax 0.00\n  shipping 0.00\n  total 19.98\norder A4\n  12 x Pocket Atlas (B201) 1.50 = 18.00\n  goods 18.00\n  discount BOOKS2 -18.00\n  discount SAVE10 0.00\n  tax 0.00\n  shipping 4.99\n  total 4.99\norder A5\n  2 x Desk Lamp (H400) 24.90 = 49.80\n  6 x Green tea (T100) 2.50 = 15.00\n  goods 64.80\n  discount SHIPFREE 0.00\n  discount BULK5 0.00\n  tax 5.73\n  shipping 0.00\n  total 70.53\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "sales with one code each",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA2 H400 3\nA3 E300 2\nA4 B201 12\nA4 code BOOKS2\nA5 H400 2\nA5 T100 6\nA5 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "food 10 units 24.00\nbooks 13 units 10.80\ndigital 2 units 19.98\nhome 2 units 49.80\ntotal 4 orders 120.74\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "sales with two codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA1 code BOOKS2\nA2 H400 3\nA3 E300 2\nA3 code SHIPFREE\nA4 B201 12\nA4 code BOOKS2\nA4 code SAVE10\nA5 H400 2\nA5 T100 6\nA5 code SHIPFREE\nA5 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "food 10 units 24.00\nbooks 13 units 8.80\ndigital 2 units 19.98\nhome 2 units 49.80\ntotal 4 orders 118.74\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "stock skips a rejected order",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA2 H400 3\nA3 E300 2\nA4 B201 12\nA4 code BOOKS2\nA5 H400 2\nA5 T100 6\nA5 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "T100 0 (sold out)\nB200 2\nB201 8\nE300 998\nH400 0 (sold out)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "stock skips a partly short order",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "X1 T100 3\nX1 H400 5\nX2 H400 2\nX3 T100 8\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "T100 2\nB200 3\nB201 20\nE300 1000\nH400 0 (sold out)\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "stock after a rejected then smaller order",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "X1 B200 4\nX2 B200 3\nX3 B200 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "T100 10\nB200 0 (sold out)\nB201 20\nE300 1000\nH400 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "invoice rejected orders",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "X1 T100 3\nX1 H400 5\nX2 H400 2\nX3 T100 8\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order X1 rejected: not enough H400\norder X2\n  2 x Desk Lamp (H400) 24.90 = 49.80\n  goods 49.80\n  tax 4.98\n  shipping 4.99\n  total 59.77\norder X3\n  8 x Green tea (T100) 2.50 = 20.00\n  goods 20.00\n  tax 1.00\n  shipping 4.99\n  total 25.99\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "second code gets what is left",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 B201 2\nA1 code BOOKS2\nA1 code SAVE10\nA2 B201 2\nA2 code SAVE10\nA2 code BOOKS2\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x Pocket Atlas (B201) 1.50 = 3.00\n  goods 3.00\n  discount BOOKS2 -3.00\n  discount SAVE10 0.00\n  tax 0.00\n  shipping 4.99\n  total 4.99\norder A2\n  2 x Pocket Atlas (B201) 1.50 = 3.00\n  goods 3.00\n  discount SAVE10 -0.30\n  discount BOOKS2 -2.70\n  tax 0.00\n  shipping 4.99\n  total 4.99\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "two percent codes on a big line",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 10\nA1 code SAVE10\nA1 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  10 x Green tea (T100) 2.50 = 25.00\n  goods 25.00\n  discount SAVE10 -2.50\n  discount BULK5 -1.25\n  tax 1.06\n  shipping 4.99\n  total 27.30\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "shipfree below the threshold",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 code SHIPFREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  1 x Green tea (T100) 2.50 = 2.50\n  goods 2.50\n  discount SHIPFREE 0.00\n  tax 0.13\n  shipping 0.00\n  total 2.63\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "shipfree with a book code",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 B200 2\nA1 code SHIPFREE\nA1 code BOOKS2\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x The Long Road (B200) 12.00 = 24.00\n  goods 24.00\n  discount SHIPFREE 0.00\n  discount BOOKS2 -4.00\n  tax 0.00\n  shipping 0.00\n  total 20.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "codes before items",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 code BOOKS2\nA1 code BULK5\nA1 B201 10\nA1 T100 2\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  10 x Pocket Atlas (B201) 1.50 = 15.00\n  2 x Green tea (T100) 2.50 = 5.00\n  goods 20.00\n  discount BOOKS2 -15.00\n  discount BULK5 0.00\n  tax 0.25\n  shipping 4.99\n  total 10.24\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "shipping counted after both codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 H400 2\nA1 code SAVE10\nA1 code BULK5\nA2 B200 3\nA2 T100 6\nA2 code SAVE10\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x Desk Lamp (H400) 24.90 = 49.80\n  goods 49.80\n  discount SAVE10 -4.98\n  discount BULK5 0.00\n  tax 4.48\n  shipping 4.99\n  total 54.29\norder A2\n  3 x The Long Road (B200) 12.00 = 36.00\n  6 x Green tea (T100) 2.50 = 15.00\n  goods 51.00\n  discount SAVE10 -5.10\n  tax 0.68\n  shipping 4.99\n  total 51.57\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "digital only with codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 E300 3\nA1 code SAVE10\nA1 code SHIPFREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  3 x Photo Pack (E300) 9.99 = 29.97\n  goods 29.97\n  discount SAVE10 -2.99\n  discount SHIPFREE 0.00\n  tax 0.00\n  shipping 0.00\n  total 26.98\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "same product twice with codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 B201 6\nA1 code SAVE10\nA1 B201 4\nA1 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  10 x Pocket Atlas (B201) 1.50 = 15.00\n  goods 15.00\n  discount SAVE10 -1.50\n  discount BULK5 -0.75\n  tax 0.00\n  shipping 4.99\n  total 17.74\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "order with only codes is left out",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 code SAVE10\nA1 code SHIPFREE\nA2 T100 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A2\n  1 x Green tea (T100) 2.50 = 2.50\n  goods 2.50\n  tax 0.13\n  shipping 4.99\n  total 7.62\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "sales with shipfree",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 2\nA1 code SHIPFREE\nA2 B201 3\nA2 code BOOKS2\nA2 code SHIPFREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "food 2 units 5.00\nbooks 3 units 0.00\ntotal 2 orders 5.25\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "same code twice",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 code SAVE10\nA2 T100 1\nA1 code SAVE10\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:4: order A1 already has code SAVE10\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "three codes",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 code SAVE10\nA1 code BULK5\n# third\nA1 code SHIPFREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:5: order A1 has too many codes\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "third code that is a repeat",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 code SAVE10\nA1 code BULK5\nA1 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:3: order A1 already has code BULK5\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown third code",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 code SAVE10\nA1 code BULK5\nA1 code FREE\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:3: unknown code FREE\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown code",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 code save10\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:2: unknown code save10\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "codes per order are separate",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 code SAVE10\nA1 code BULK5\nA2 T100 1\nA2 code SAVE10\nA2 code BULK5\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  1 x Green tea (T100) 2.50 = 2.50\n  goods 2.50\n  discount SAVE10 -0.25\n  discount BULK5 0.00\n  tax 0.11\n  shipping 4.99\n  total 7.35\norder A2\n  1 x Green tea (T100) 2.50 = 2.50\n  goods 2.50\n  discount SAVE10 -0.25\n  discount BULK5 0.00\n  tax 0.11\n  shipping 4.99\n  total 7.35\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "tax rounds half a cent up",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\nZ9 toys 0.05 9 Marble\n",
+    "orders.txt": "A1 T100 1\nA2 Z9 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  1 x Green tea (T100) 2.50 = 2.50\n  goods 2.50\n  tax 0.13\n  shipping 4.99\n  total 7.62\norder A2\n  1 x Marble (Z9) 0.05 = 0.05\n  goods 0.05\n  tax 0.01\n  shipping 4.99\n  total 5.05\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "crlf comments and tabs",
+   "files": {
+    "catalog.txt": "# sku category price stock name\r\nT100 food 2.50 10 Green tea\r\nB200 books 12.00 3 The Long Road\r\nB201 books 1.50 20 Pocket Atlas\r\nE300 digital 9.99 1000 Photo Pack\r\nH400 home 24.90 2 Desk Lamp\r\n",
+    "orders.txt": "# orders\r\nA1\tT100  2\r\n\r\n  A1 code\tSAVE10\r\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x Green tea (T100) 2.50 = 5.00\n  goods 5.00\n  discount SAVE10 -0.50\n  tax 0.23\n  shipping 4.99\n  total 9.72\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "names with spaces and hangul",
+   "files": {
+    "catalog.txt": "K1 food 3.00 5 녹차  잎\nK2 books 15 1 작은   책 한 권\n",
+    "orders.txt": "A1 K1 2\nA1 K2 1\nA1 code SAVE10\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "order A1\n  2 x 녹차 잎 (K1) 3.00 = 6.00\n  1 x 작은 책 한 권 (K2) 15.00 = 15.00\n  goods 21.00\n  discount SAVE10 -2.10\n  tax 0.27\n  shipping 4.99\n  total 24.16\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bad quantity",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 2\nA1 B200 0\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:2: bad quantity 0\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "quantity too long",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1000\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:1: bad quantity 1000\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown sku",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 T101 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:2: unknown sku T101\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "orders line with two fields",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "A1 T100 1\nA1 T100\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: orders.txt:2: expected <order> <sku> <qty> or <order> code <code>\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad price",
+   "files": {
+    "catalog.txt": "T100 food 2.5 10 Tea\n",
+    "orders.txt": "A1 T100 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: catalog.txt:1: bad price 2.5\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad stock",
+   "files": {
+    "catalog.txt": "T100 food 2.50 -1 Tea\n",
+    "orders.txt": "A1 T100 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: catalog.txt:1: bad stock -1\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "duplicate sku",
+   "files": {
+    "catalog.txt": "T100 food 2.50 1 Tea\nT100 food 3.00 1 Tea again\n",
+    "orders.txt": "A1 T100 1\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: catalog.txt:2: duplicate sku T100\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "too few catalog fields",
+   "files": {
+    "catalog.txt": "T100 food 2.50 10\n",
+    "orders.txt": ""
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: catalog.txt:1: expected <sku> <category> <price> <stock> <name>\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty orders",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": ""
+   },
+   "steps": [
+    {
+     "args": [
+      "sales",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "total 0 orders 0.00\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty orders stock",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n",
+    "orders.txt": "# nothing yet\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "stock",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "T100 10\nB200 3\nB201 20\nE300 1000\nH400 2\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "missing file",
+   "files": {
+    "catalog.txt": "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "invoice",
+      "catalog.txt",
+      "nope.txt"
+     ],
+     "stdin": "",
+     "stdout": "error: cannot read nope.txt\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "usage: main invoice|stock|sales <catalog> <orders>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "bad command",
+   "steps": [
+    {
+     "args": [
+      "refund",
+      "catalog.txt",
+      "orders.txt"
+     ],
+     "stdin": "",
+     "stdout": "usage: main invoice|stock|sales <catalog> <orders>\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

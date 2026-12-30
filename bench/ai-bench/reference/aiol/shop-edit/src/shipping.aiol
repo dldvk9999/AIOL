@@ -1,0 +1,15 @@
+// Shipping: free for orders of only digital products and for goods of 50.00 or more.
+
+const FEE: Int = 499
+const FREE_FROM: Int = 5000
+
+/// The fee for an order whose lines have these `categories`.
+pub fn fee(categories: List<Str>, goods_after_discount: Int) -> Int {
+  if categories.all(|c| c == "digital") {
+    return 0
+  }
+  if goods_after_discount >= FREE_FROM {
+    return 0
+  }
+  FEE
+}

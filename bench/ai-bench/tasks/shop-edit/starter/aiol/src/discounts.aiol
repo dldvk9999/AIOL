@@ -1,0 +1,26 @@
+// Discount codes. A code takes an amount off some lines of an order.
+use app.money
+
+pub const CODES: List<Str> = ["SAVE10", "BULK5", "BOOKS2"]
+
+pub fn is_known(code: Str) -> Bool {
+  CODES.contains(code)
+}
+
+/// What `code` takes off one line of `qty` products of `category` that cost `total` together
+/// (never more than `total`).
+pub fn line_discount(code: Str, category: Str, qty: Int, total: Int) -> Int {
+  if code == "SAVE10" {
+    // 10% off every line.
+    return money.percent_down(total, 10)
+  }
+  if code == "BULK5" and qty >= 10 {
+    // 5% off lines of 10 or more.
+    return money.percent_down(total, 5)
+  }
+  if code == "BOOKS2" and category == "books" {
+    // 2.00 off each book.
+    return (200 * qty).min(total)
+  }
+  0
+}

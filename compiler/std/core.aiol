@@ -203,6 +203,15 @@ impl<T> List<T> {
   pub extern "aiol" fn contains(self, item: T) -> Bool
   /// Index of the first element equal to `item`.
   pub extern "aiol" fn index_of(self, item: T) -> Int?
+  /// Index of the first element matching `pred`: `items.position(|it| it.sku == sku)`.
+  pub fn position(self, pred: fn(T) -> Bool) -> Int? {
+    for (i, x) in self.enumerate() {
+      if pred(x) {
+        return i
+      }
+    }
+    none
+  }
   /// Append to the end.
   pub extern "aiol" fn push(mut self, item: T)
   /// Remove and return the last element (`none` when empty).

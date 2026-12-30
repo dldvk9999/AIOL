@@ -1,0 +1,13 @@
+// Sales tax, in percent of what the customer pays for a line, by product category.
+use app.money
+
+const RATES: Map<Str, Int> = ["food": 5, "books": 0, "digital": 0]
+const DEFAULT_RATE: Int = 10
+
+pub fn rate(category: Str) -> Int {
+  RATES[category] ?? DEFAULT_RATE
+}
+
+pub fn tax(amount: Int, category: Str) -> Int {
+  money.percent_round(amount, rate(category))
+}

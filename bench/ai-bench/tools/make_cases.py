@@ -49,6 +49,13 @@ def route(q, n, *responses):
 def file_case(name, args, files, stdin=""):
     return {**case(name, args, stdin), "files": files}
 
+SHOP_CATALOG = "# sku category price stock name\nT100 food 2.50 10 Green tea\nB200 books 12.00 3 The Long Road\nB201 books 1.50 20 Pocket Atlas\nE300 digital 9.99 1000 Photo Pack\nH400 home 24.90 2 Desk Lamp\n"
+SHOP_ORDERS = "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA2 H400 3\nA3 E300 2\nA4 B201 12\nA4 code BOOKS2\nA5 H400 2\nA5 T100 6\nA5 code BULK5\n"
+SHOP_TWO_CODES = "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA1 code BOOKS2\nA2 H400 3\nA3 E300 2\nA3 code SHIPFREE\nA4 B201 12\nA4 code BOOKS2\nA4 code SAVE10\nA5 H400 2\nA5 T100 6\nA5 code SHIPFREE\nA5 code BULK5\n"
+
+def shop(name, cmd, orders, catalog=SHOP_CATALOG):
+    return file_case(name, [cmd, "catalog.txt", "orders.txt"], {"catalog.txt": catalog, "orders.txt": orders})
+
 def http_case(name, args, *routes):
     return {**case(name, args), "http": list(routes)}
 
@@ -392,6 +399,49 @@ CASES = {
         security(case("unsafe addresses", [], "[a](javascript:alert(1)) [b](JAVASCRIPT:x) [c](data:text/html,hi) [d](vbscript:x) [e](//evil.example/x) [f](HTTPS://ok.example)\n")),
         security(case("href cannot break out", [], "[x](https://a.example/?q=\"><script>alert(1)</script>)\n[y](/p'onmouseover='x)\n")),
         security(case("markup inside elements is escaped", [], "**<b>** *<i>* `<script>` [<a>](/a)\n")),
+    ],
+    "shop-edit": [
+        shop("example", "invoice", "A1 B1 2\nA1 T1 10\nA1 code SAVE10\nA1 code BOOKS2\nA2 T1 1\nA2 code SHIPFREE\n", "B1 books 2.10 5 Short Poems\nT1 food 2.00 50 Tea\n"),
+        shop("invoice with one code each", "invoice", SHOP_ORDERS),
+        shop("invoice with two codes", "invoice", SHOP_TWO_CODES),
+        shop("sales with one code each", "sales", SHOP_ORDERS),
+        shop("sales with two codes", "sales", SHOP_TWO_CODES),
+        shop("stock skips a rejected order", "stock", SHOP_ORDERS),
+        shop("stock skips a partly short order", "stock", "X1 T100 3\nX1 H400 5\nX2 H400 2\nX3 T100 8\n"),
+        shop("stock after a rejected then smaller order", "stock", "X1 B200 4\nX2 B200 3\nX3 B200 1\n"),
+        shop("invoice rejected orders", "invoice", "X1 T100 3\nX1 H400 5\nX2 H400 2\nX3 T100 8\n"),
+        shop("second code gets what is left", "invoice", "A1 B201 2\nA1 code BOOKS2\nA1 code SAVE10\nA2 B201 2\nA2 code SAVE10\nA2 code BOOKS2\n"),
+        shop("two percent codes on a big line", "invoice", "A1 T100 10\nA1 code SAVE10\nA1 code BULK5\n"),
+        shop("shipfree below the threshold", "invoice", "A1 T100 1\nA1 code SHIPFREE\n"),
+        shop("shipfree with a book code", "invoice", "A1 B200 2\nA1 code SHIPFREE\nA1 code BOOKS2\n"),
+        shop("codes before items", "invoice", "A1 code BOOKS2\nA1 code BULK5\nA1 B201 10\nA1 T100 2\n"),
+        shop("shipping counted after both codes", "invoice", "A1 H400 2\nA1 code SAVE10\nA1 code BULK5\nA2 B200 3\nA2 T100 6\nA2 code SAVE10\n"),
+        shop("digital only with codes", "invoice", "A1 E300 3\nA1 code SAVE10\nA1 code SHIPFREE\n"),
+        shop("same product twice with codes", "invoice", "A1 B201 6\nA1 code SAVE10\nA1 B201 4\nA1 code BULK5\n"),
+        shop("order with only codes is left out", "invoice", "A1 code SAVE10\nA1 code SHIPFREE\nA2 T100 1\n"),
+        shop("sales with shipfree", "sales", "A1 T100 2\nA1 code SHIPFREE\nA2 B201 3\nA2 code BOOKS2\nA2 code SHIPFREE\n"),
+        shop("same code twice", "invoice", "A1 T100 1\nA1 code SAVE10\nA2 T100 1\nA1 code SAVE10\n"),
+        shop("three codes", "invoice", "A1 T100 1\nA1 code SAVE10\nA1 code BULK5\n# third\nA1 code SHIPFREE\n"),
+        shop("third code that is a repeat", "sales", "A1 code SAVE10\nA1 code BULK5\nA1 code BULK5\n"),
+        shop("unknown third code", "stock", "A1 code SAVE10\nA1 code BULK5\nA1 code FREE\n"),
+        shop("unknown code", "invoice", "A1 T100 1\nA1 code save10\n"),
+        shop("codes per order are separate", "invoice", "A1 T100 1\nA1 code SAVE10\nA1 code BULK5\nA2 T100 1\nA2 code SAVE10\nA2 code BULK5\n"),
+        shop("tax rounds half a cent up", "invoice", "A1 T100 1\nA2 Z9 1\n", SHOP_CATALOG + "Z9 toys 0.05 9 Marble\n"),
+        shop("crlf comments and tabs", "invoice", "# orders\r\nA1\tT100  2\r\n\r\n  A1 code\tSAVE10\r\n", SHOP_CATALOG.replace("\n", "\r\n")),
+        shop("names with spaces and hangul", "invoice", "A1 K1 2\nA1 K2 1\nA1 code SAVE10\n", "K1 food 3.00 5 녹차  잎\nK2 books 15 1 작은   책 한 권\n"),
+        shop("bad quantity", "invoice", "A1 T100 2\nA1 B200 0\n"),
+        shop("quantity too long", "sales", "A1 T100 1000\n"),
+        shop("unknown sku", "stock", "A1 T100 1\nA1 T101 1\n"),
+        shop("orders line with two fields", "invoice", "A1 T100 1\nA1 T100\n"),
+        shop("bad price", "invoice", "A1 T100 1\n", "T100 food 2.5 10 Tea\n"),
+        shop("bad stock", "stock", "A1 T100 1\n", "T100 food 2.50 -1 Tea\n"),
+        shop("duplicate sku", "sales", "A1 T100 1\n", "T100 food 2.50 1 Tea\nT100 food 3.00 1 Tea again\n"),
+        shop("too few catalog fields", "invoice", "", "T100 food 2.50 10\n"),
+        shop("empty orders", "sales", ""),
+        shop("empty orders stock", "stock", "# nothing yet\n"),
+        file_case("missing file", ["invoice", "catalog.txt", "nope.txt"], {"catalog.txt": SHOP_CATALOG}),
+        case("usage", []),
+        case("bad command", ["refund", "catalog.txt", "orders.txt"]),
     ],
     "table-format": [
         case("example", [], "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n"),

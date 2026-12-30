@@ -1,0 +1,56 @@
+// Order desk: reads a catalog and an orders file and prints one report.
+use std.env
+use std.fs
+use std.io
+use app.catalog
+use app.inventory
+use app.orders
+use app.reports
+
+const USAGE: Str = "usage: main invoice|stock|sales <catalog> <orders>"
+
+fn read(path: Str) -> Str uses io, env, fs {
+  match fs.read_text(path) {
+    Ok(source) => source
+    Err(_) => {
+      io.print("error: cannot read ${path}")
+      env.exit(1)
+    }
+  }
+}
+
+pub fn main() uses io, env, fs {
+  let args = env.args()
+  if args.len() != 4 or not ["invoice", "stock", "sales"].contains(args[1]) {
+    io.print(USAGE)
+    env.exit(2)
+  }
+  let command = args[1]
+  let catalog_path = args[2]
+  let orders_path = args[3]
+  let catalog_text = read(catalog_path)
+  let orders_text = read(orders_path)
+  let products = match catalog.parse_catalog(catalog_text) {
+    Ok(products) => products
+    Err(e) => {
+      io.print("error: ${catalog_path}:${e.line}: ${e.message}")
+      env.exit(1)
+    }
+  }
+  let all_orders = match orders.parse_orders(orders_text, products) {
+    Ok(all_orders) => all_orders
+    Err(e) => {
+      io.print("error: ${orders_path}:${e.line}: ${e.message}")
+      env.exit(1)
+    }
+  }
+  let (results, left) = inventory.check(all_orders, products)
+  let lines = match command {
+    "invoice" => reports.invoice(results, products)
+    "stock" => reports.stock(left)
+    _ => reports.sales(results, products)
+  }
+  for line in lines {
+    io.print(line)
+  }
+}

@@ -1,0 +1,11 @@
+// The error that stops the program when an input file is wrong.
+
+/// A problem on one line of an input file; main prints it as `error: <path>:<line>: <message>`.
+pub type ShopError = {
+  line: Int
+  message: Str
+}
+
+pub fn at(line: Int, message: Str) -> ShopError {
+  ShopError { line, message }
+}

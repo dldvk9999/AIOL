@@ -1,0 +1,54 @@
+// The orders file: lines `<order> <sku> <qty>` and `<order> code <code>`, grouped by order id.
+use app.catalog.{Product}
+use app.discounts
+use app.errors
+use app.errors.{ShopError}
+use app.text
+
+pub type Item = {
+  sku: Str
+  qty: Int
+}
+
+pub type Order = {
+  id: Str
+  /// In the order they first appear.
+  items: List<Item>
+  code: Str?
+}
+
+/// Orders in the order their ids first appear. Orders with no items are left out.
+pub fn parse_orders(source: Str, catalog: Map<Str, Product>) -> Result<List<Order>, ShopError> {
+  var orders: Map<Str, Order> = [:]
+  for (n, f) in text.content_lines(source) {
+    if f.len() != 3 {
+      return Err(errors.at(n, "expected <order> <sku> <qty> or <order> code <code>"))
+    }
+    let id = f[0]
+    var order = orders[id] ?? Order { id, items: [], code: none }
+    if f[1] == "code" {
+      if not discounts.is_known(f[2]) {
+        return Err(errors.at(n, "unknown code ${f[2]}"))
+      }
+      if order.code != none {
+        return Err(errors.at(n, "order ${id} already has a code"))
+      }
+      order.code = f[2]
+    } else {
+      if not catalog.contains_key(f[1]) {
+        return Err(errors.at(n, "unknown sku ${f[1]}"))
+      }
+      let qty = text.whole(f[2], 3) ?? 0
+      if qty == 0 {
+        return Err(errors.at(n, "bad quantity ${f[2]}"))
+      }
+      match order.items.position(|it| it.sku == f[1]) {
+        // The same product again: one line with the quantities added.
+        Some(at) => order.items[at].qty += qty
+        none => order.items.push(Item { sku: f[1], qty })
+      }
+    }
+    orders[id] = order
+  }
+  Ok(orders.values().filter(|o| not o.items.is_empty()))
+}

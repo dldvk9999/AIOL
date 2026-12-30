@@ -1,0 +1,48 @@
+// Amounts of money, kept as whole cents.
+use app.text
+
+/// Cents for `12.34` or `12` (1 to 6 digits, then optionally `.` and two digits).
+pub fn parse(amount: Str) -> Int? {
+  let parts = amount.split(".")
+  if parts.len() > 2 {
+    return none
+  }
+  let units = text.whole(parts[0], 6) else {
+    return none
+  }
+  if parts.len() == 1 {
+    return units * 100
+  }
+  if parts[1].byte_len() != 2 {
+    return none
+  }
+  let cents = text.whole(parts[1], 2) else {
+    return none
+  }
+  units * 100 + cents
+}
+
+/// `12.34`, `-0.50`, `0.00`.
+pub fn fmt(cents: Int) -> Str {
+  let sign = if cents < 0 { "-" } else { "" }
+  let c = cents.abs()
+  "${sign}${c / 100}.${(c % 100).to_str().pad_start(2, "0")}"
+}
+
+/// `pct` percent of a non-negative amount, rounded down to the cent.
+pub fn percent_down(cents: Int, pct: Int) -> Int {
+  cents * pct / 100
+}
+
+/// `pct` percent of a non-negative amount, to the nearest cent (half a cent rounds up).
+pub fn percent_round(cents: Int, pct: Int) -> Int {
+  (cents * pct + 50) / 100
+}
+
+test "amounts" {
+  expect parse("12.34") == 1234
+  expect parse("7") == 700
+  expect parse("1.5") == none
+  expect fmt(-50) == "-0.50"
+  expect percent_round(250, 5) == 13
+}

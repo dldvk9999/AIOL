@@ -79,12 +79,13 @@ Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_lette
           pad_start(width, fill) · pad_end(width, fill) · chars -> List<Str>
           code_points -> List<Int> · Str.from_code_point(code) -> Str? · slice(start, end)
 List:     List.repeat(item, count) · len · is_empty · get(index) -> T? · first -> T?
-          last -> T? · contains(item) · index_of(item) -> Int? · mut push(item) · mut pop -> T?
-          mut insert(index, item) · mut remove_at(index) -> T · mut clear · mut sort
-          map(f) -> List<U> · filter(keep) · find(pred) -> T? · any(pred) · all(pred)
-          count(pred) · fold(init, f) -> A · flat_map(f) -> List<U> · sorted · sorted_by(key)
-          reversed · slice(start, end) · take(count) · skip(count) · enumerate -> List<(Int, T)>
-          zip(other) -> List<(T, U)> · join(sep) -> Str · max -> T? · min -> T? · sum -> T
+          last -> T? · contains(item) · index_of(item) -> Int? · position(pred) -> Int?
+          mut push(item) · mut pop -> T? · mut insert(index, item) · mut remove_at(index) -> T
+          mut clear · mut sort · map(f) -> List<U> · filter(keep) · find(pred) -> T? · any(pred)
+          all(pred) · count(pred) · fold(init, f) -> A · flat_map(f) -> List<U> · sorted
+          sorted_by(key) · reversed · slice(start, end) · take(count) · skip(count)
+          enumerate -> List<(Int, T)> · zip(other) -> List<(T, U)> · join(sep) -> Str · max -> T?
+          min -> T? · sum -> T
 Map:      len · is_empty · get(key) -> V? · contains_key(key) · mut insert(key, value)
           mut remove(key) · keys -> List<K> · values -> List<V> · entries -> List<(K, V)>
 Set:      Set.from(items) · len · is_empty · contains(item) · mut insert(item)
