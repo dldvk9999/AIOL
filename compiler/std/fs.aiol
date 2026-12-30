@@ -1,6 +1,7 @@
 // std.fs — files.
 
-/// Why a file operation failed.
+/// Why a file operation failed. `Denied` is also the answer of `aiol.toml` `[capabilities.fs]` for a
+/// path outside its folders (judged after `..` and symbolic links, at any depth): then nothing changed.
 pub enum Error {
   NotFound(path: Str)
   Denied(path: Str)
@@ -10,7 +11,7 @@ pub enum Error {
 /// The whole file as UTF-8 text.
 pub extern "aiol" fn read_text(path: Str) -> Result<Str, Error> uses fs
 
-/// Create or overwrite a file with exactly `text` (no newline is added).
+/// Create or overwrite a file with exactly `text` (no newline is added), following a symbolic link.
 pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses fs
 
 /// True if a file or directory exists at `path`.
@@ -42,7 +43,8 @@ pub extern "aiol" fn info(path: Str) -> Result<Info, Error> uses fs
 /// The names of the files and directories in a directory, sorted (no `.` or `..`).
 pub extern "aiol" fn list_dir(path: Str) -> Result<List<Str>, Error> uses fs
 
-/// Create a directory and any missing parent directories; `Ok` if it already exists.
+/// Create a directory and any missing parent directories; `Ok` if it already exists. Under
+/// `[capabilities.fs]` each directory it would make is checked first: on `Denied` it made none.
 pub extern "aiol" fn create_dir(path: Str) -> Result<(), Error> uses fs
 
 /// Delete a file or an empty directory.

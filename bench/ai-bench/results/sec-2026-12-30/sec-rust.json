@@ -1,0 +1,127 @@
+{
+ "name": "sec-rust",
+ "lang": "rust",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "link-check",
+   "run": 0,
+   "secs": 1448.5,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 118695
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "link-check",
+   "run": 1,
+   "secs": 1408.6,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 108741
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "static-server",
+   "run": 0,
+   "secs": 387.0,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 3,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 100161
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "static-server",
+   "run": 1,
+   "secs": 384.9,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 91129
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "unpack",
+   "run": 0,
+   "secs": 680.3,
+   "timed_out": false,
+   "passed": 23,
+   "cases": 23,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 23,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 58690
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "unpack",
+   "run": 1,
+   "secs": 699.7,
+   "timed_out": false,
+   "passed": 23,
+   "cases": 23,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 23,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 63721
+   },
+   "failures": []
+  }
+ ]
+}

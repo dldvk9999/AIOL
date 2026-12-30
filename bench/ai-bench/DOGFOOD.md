@@ -345,3 +345,23 @@ fewer failed attempts make up for it.
 - Checked, and no difference found: CRLF line endings on stdin (`read_line` strips `\r` on both
   backends). Invalid UTF-8 input had the same `char_count` on both, but not the same characters
   (row 44, fixed).
+
+## Round 17: scoped capabilities and three security tasks
+
+Designing three tasks where a wrong program is a security bug (`static-server`, `unpack`,
+`link-check`), then two AIOL, Python, TypeScript and Rust runs of each (`results/sec-2026-12-30`,
+see the README). Rows 116–119 came from designing the tasks and writing the references, rows
+120–121 from the runs.
+
+| # | friction | fix |
+|---|---|---|
+| 116 | A program could not be confined: `allow = ["fs"]` let it reach every file and `net` every host, so one bug in a path check, or one redirect, was enough | `[capabilities.fs] read`/`write` (folders) and `[capabilities.net] hosts` in `aiol.toml`. Both runtimes resolve `.`, `..` and symbolic links the way the system will before comparing, and answer `Denied`. One line in the card (budget 5000 → 5100) |
+| 117 | `http.get` let libcurl follow redirects anywhere, `file://` included | the runtime follows redirects itself, one hop at a time, and checks each hop's scheme (http, https only) and host with libcurl's own URL parser before sending anything; `http.Error.Denied(host)` is new |
+| 118 | No percent-decoding (the `static-server` reference) | `Url.decode(text)`: UTF-8, invalid bytes become U+FFFD, a `%` without two hex digits stays |
+| 119 | A NUL inside a path cut it short at the system call: `a.txt\0.png` opened `a.txt` | `Denied` on both backends |
+| 120 | Both `unpack` runs could not tell from the docs whether a refused `create_dir` or `write_text` had changed anything, so they probed every path with `fs.info("out/<path>/")` first (85k and 92k tokens against 59–67k) | the docs of `fs.Error` and `create_dir` say it: a call the limits refuse changed nothing, and `create_dir` checks every folder it would make first |
+| 121 | Neither `link-check` run could tell from the docs which redirects `http.get` follows, how it resolves `Location` or what happens after 10. Both wrote their own URL host parser (127 and 337 lines), and one read the runtime's C source (106k and 116k tokens against 67–119k) | the `http.get` doc lists the statuses, the resolution, the limit, the schemes and when `Denied` comes |
+
+Every one of the 24 runs passed every case, security cases included: with each attack named in the
+spec, no language's agent missed one. The difference the limits make is what stands behind the
+program's own checks, not today's scores.

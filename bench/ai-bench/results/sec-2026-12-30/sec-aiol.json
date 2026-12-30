@@ -1,0 +1,127 @@
+{
+ "name": "sec-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "link-check",
+   "run": 0,
+   "secs": 1209.8,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 105509
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "link-check",
+   "run": 1,
+   "secs": 1289.6,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 27,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 116081
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "static-server",
+   "run": 0,
+   "secs": 411.9,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 17,
+   "first_builds": true,
+   "tool_calls": 30,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 99800
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "static-server",
+   "run": 1,
+   "secs": 389.9,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 34,
+   "tool_failures": 4,
+   "usage": {
+    "total_tokens": 88427
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "unpack",
+   "run": 0,
+   "secs": 811.2,
+   "timed_out": false,
+   "passed": 23,
+   "cases": 23,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 23,
+   "first_builds": true,
+   "tool_calls": 23,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 84628
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "unpack",
+   "run": 1,
+   "secs": 857.5,
+   "timed_out": false,
+   "passed": 23,
+   "cases": 23,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 31,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 91852
+   },
+   "failures": []
+  }
+ ]
+}

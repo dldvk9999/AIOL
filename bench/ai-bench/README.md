@@ -9,8 +9,8 @@ results from Claude Code subagents are below, newest last.
 
 ## Tasks
 
-Thirty command-line programs (two of them HTTP servers) and three web pages, with 695 hidden
-cases (36 of them security cases). Each `tasks/<task>/task.md` is the
+Thirty-three command-line programs (three of them HTTP servers) and three web pages, with 760 hidden
+cases (65 of them security cases). Each `tasks/<task>/task.md` is the
 spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
@@ -47,6 +47,9 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | shop-edit | 41 | **editing** a program of 12 files: a bug in the stock report, and up to two discount codes per order applied in order and capped, through parsing, pricing, shipping and the invoice |
 | kv-server | 19 (1 security) | **HTTP server**: a key-value store with versions as ETags, `If-Match` (412), a size limit (413), listing with prefix and limit, 405 with `Allow` |
 | link-server | 17 (3 security) | **HTTP server**: short links with 302 redirects, visit counts as JSON, deletion behind a Bearer token (401, 403, 404) |
+| static-server | 21 (10 security) | **HTTP server** for `public/`: percent-decoding once, `index.html`, 405 with `Allow`; `..` (also encoded), symbolic links out of `public` (direct, chained, to a folder, absolute), `//etc/passwd` and NUL must all give 404 |
+| unpack | 23 (8 security) | a text archive from stdin into `out/`: line-numbered bad entries; `..`, absolute paths and symbolic links already in `out` that lead outside (chains, a link to nothing yet) must write nothing, not even a parent folder |
+| link-check | 21 (11 security) | an HTTP client that follows redirects by hand (10 at most) and may only reach `localhost`: user info, `[::1]`, a scheme-relative or late redirect to an internal service, a redirect to `file://`; the internal service must get no request |
 | cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
 | contacts | 45 (1 security) | **UI**: five screens with their own addresses (list, contact, edit, new, not found), search kept across screens, form checks in order, ids that are not reused, the back button |
 | catalog | 36 (1 security) | **UI**: loads `products.json` and `product-<id>.json` next to the page; HTTP and bad-data errors with Retry, search, two sorts, "Show more", a product screen; each case supplies its own files |
@@ -71,11 +74,17 @@ page must then show: `see` (texts, in this order), `not_see`, `fields` (by place
 into `main.js`, which the given `index.html` loads) and drives it with `aiol ui tree --page <dir>
 --json` in headless Chrome. Both languages' agents get `aiol ui tree` to look at their page.
 
-**Server tasks.** A case of `kv-server` or `link-server` starts the program with a free port, waits
+**Server tasks.** A case of `kv-server`, `link-server` or `static-server` starts the program with a free port, waits
 until it listens and sends its requests in order, comparing the status, the body and the headers
 the case names (`tools/serve_check.py`). An AIOL workspace may use the `serve` effect there.
 **Files.** A case's `files` (text, an empty directory or a symbolic link) are made in its working
-directory before the first step (`dir-report`, `csv-join`).
+directory before the first step (`dir-report`, `csv-join`, `static-server`, `unpack`).
+**After-checks.** A case may also check what the program left behind: `after` (a file's exact text,
+or that nothing is at a path, `../x` included), `write_only` (nothing outside these folders was
+created, changed or removed: `unpack`) and `internal` (a second local server, `{internal}`, that
+answers anything and must get no request: `link-check`). `host` names the case's server in `{base}`
+(`localhost` instead of `127.0.0.1`); `{port}`, `{iport}` and `{cwd}` stand for its port, the internal
+service's port and the working directory.
 
 ## Reference solutions
 
@@ -586,6 +595,43 @@ card) and the clarified specs. One AIOL run of each task, later in the same sess
   which only AIOL's agent reads.
 - The `csv-join` run found one more slow spot: `Map.remove` rebuilt the map's index on every
   call (20,000 removals took 1.9 s). Removed slots are now marked and compacted later (0.009 s).
+
+### Three security tasks: path traversal, zip-slip, SSRF
+
+Compiler `cc597af`, the first with scoped capabilities: `aiol.toml` `[capabilities.fs] read`/`write`
+(folders) and `[capabilities.net] hosts`, enforced by the runtime after `..` and symbolic links are
+resolved and on every redirect hop. Two runs of each task in each of AIOL, Python, TypeScript and
+Rust, 24 runs in one session ([results/sec-2026-12-30](results/sec-2026-12-30)). Hidden cases passed
+over both runs, mean tokens per run and mean lines of code:
+
+| task | AIOL | Python | TypeScript | Rust |
+|---|---|---|---|---|
+| `static-server` | 42/42, 94.1k, 183 lines | 42/42, 93.4k, 498 lines | 42/42, 84.9k, 266 lines | 42/42, 95.6k, 683 lines |
+| `unpack` | 46/46, 88.2k, 199 lines | 46/46, 64.7k, 200 lines | 46/46, 64.3k, 232 lines | 46/46, 61.2k, 206 lines |
+| `link-check` | 42/42, 110.8k, 232 lines | 42/42, 89.6k, 434 lines | 42/42, 71.4k, 218 lines | 42/42, 113.7k, 654 lines |
+| **total** | **130/130, 586k** | **130/130, 495k** | **130/130, 441k** | **130/130, 541k** |
+
+- **Correctness is the same: every run passed every case, the 58 security case runs per language
+  included.** The specs name each attack, and every agent defended against each one in every
+  language. The cases do catch the usual mistakes: a deliberately naive Python `unpack` (no symbolic
+  link check) failed 6 of its 8 security cases, and a naive `link-check` (`urlopen`, which follows
+  redirects by itself) failed 7 of 11.
+- **All six AIOL runs confined themselves in `aiol.toml`** (`read = ["public"]`, `write = ["out"]`,
+  `hosts = ["localhost"]`), from the one line about it in the card. In AIOL the runtime now stands
+  behind the program's own checks; in the other languages those checks are all there is.
+- **The servers are where AIOL is shortest:** `static-server` 183 lines against 266–683 (Python and
+  Rust wrote their own HTTP handling around the standard library or none), `link-check` 232 against
+  218–654.
+- **Tokens: AIOL +18% against Python, +33% against TypeScript, +8% against Rust.** `static-server`
+  is level. The gap is `unpack` and `link-check`, where the AIOL runs did not trust the limits alone
+  because the docs did not say enough: both `unpack` runs probed each path (`fs.info("out/<path>/")`)
+  to learn whether a write would be refused before making any folder, and both `link-check` runs
+  wrote their own URL host parser (127 and 337 lines) because the `http.get` doc did not say which
+  redirects it follows or how; one of them read the runtime's C source to find out (the workspace
+  is in `/tmp`, but the repository is on the same machine). The docs now say both (DOGFOOD round 17).
+- The first-attempt numbers are not comparable here: AIOL's first snapshot is taken at its first
+  `aiol check`, often before the program is whole, while the other languages' first toolchain call
+  usually ran a finished program.
 
 ## Fairness notes
 

@@ -14,7 +14,11 @@ pub enum Error {
   Denied(host: Str)
 }
 
-/// Send a GET request. Redirects are followed (up to 10).
+/// Send a GET request. A redirect (301, 302, 303, 307 or 308 with a `Location`, resolved against the
+/// URL as a browser does) is followed, up to 10: an 11th is `Network`, and so is a URL that is not
+/// `http` or `https`. The result is the last answer (a 3xx without `Location` too). Under `aiol.toml`
+/// `[capabilities.net] hosts`, each hop's host is read the way the client connects (user info, case
+/// and all) and checked before anything is sent to it: `Denied(host)`.
 pub extern "aiol" fn get(url: Url) -> Result<Response, Error> uses net
 
 /// Send a POST request with `body`.

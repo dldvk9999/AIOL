@@ -127,7 +127,7 @@ Behavior (from the doc comments):
   Str.chars: The characters (code points) as one-character strings.
   List.sorted_by: A copy sorted by `key(element)`, ascending (stable). Tuple keys sort by each part in turn: `ps.sorted_by(|p| (-p.score, p.name))` is highest score first, then by name.
   io.read_line: Read one line from standard input (without `\n` or `\r\n`); `none` at end of input.
-  fs.write_text: Create or overwrite a file with exactly `text` (no newline is added).
+  fs.write_text: Create or overwrite a file with exactly `text` (no newline is added), following a symbolic link.
   io.read_all: All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
   env.args: Command-line arguments; index 0 is the program itself, so the first user argument is `args.get(1)`.
   env.exit: End the program now with exit status `code` (0 means success); never returns, so it can end a `let ... else` block. Output printed so far is flushed.
