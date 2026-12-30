@@ -31,6 +31,12 @@ pub struct Manifest {
     pub app_id: Option<String>,
     /// `[app] display_name`: the window title.
     pub display_name: Option<String>,
+    /// `[capabilities.fs] read`: the only folders `fs` may read (`None` = anywhere).
+    pub fs_read: Option<Vec<String>>,
+    /// `[capabilities.fs] write`: the only folders `fs` may change (also readable).
+    pub fs_write: Option<Vec<String>>,
+    /// `[capabilities.net] hosts`: the only hosts `std.http` may connect to.
+    pub net_hosts: Option<Vec<String>>,
 }
 
 impl Manifest {
@@ -46,7 +52,40 @@ impl Manifest {
         let targets = strs(v.get("targets").and_then(|c| c.get("build"))).unwrap_or_default();
         let app = v.get("app");
         let app_str = |k: &str| app.and_then(|a| a.get(k)).and_then(|x| x.as_str()).map(String::from);
-        Ok(Manifest { name, version, capabilities, targets, path, app_id: app_str("id"), display_name: app_str("display_name") })
+        let caps = v.get("capabilities");
+        let (mut fs_read, mut fs_write, mut net_hosts) = (None, None, None);
+        for (section, keys) in [("fs", &["read", "write"][..]), ("net", &["hosts"][..])] {
+            let Some(t) = caps.and_then(|c| c.get(section)) else { continue };
+            let where_ = format!("{}: [capabilities.{section}]", path.display());
+            let t = t.as_table().ok_or_else(|| format!("{where_} must be a table such as `{}`", if section == "fs" { "read = [\"public\"]" } else { "hosts = [\"localhost\"]" }))?;
+            if !capabilities.as_ref().is_some_and(|a| a.iter().any(|c| c == section)) {
+                return Err(format!("{where_} limits `{section}`, but `allow` does not list \"{section}\""));
+            }
+            for (k, val) in t {
+                if !keys.contains(&k.as_str()) {
+                    return Err(format!("{where_}: unknown key `{k}` (expected {})", keys.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(" or ")));
+                }
+                let list: Vec<String> = match val.as_array() {
+                    Some(a) if a.iter().all(|x| x.as_str().is_some_and(|s| !s.is_empty())) => a.iter().map(|x| x.as_str().unwrap().to_string()).collect(),
+                    _ => return Err(format!("{where_}: `{k}` must be a list of non-empty strings")),
+                };
+                if k == "hosts" {
+                    for h in &list {
+                        let bare = h.strip_prefix("*.").unwrap_or(h);
+                        if bare.is_empty() || !bare.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.') {
+                            return Err(format!("{where_}: `{h}` is not a host name (write `example.org` or `*.example.org`, with no scheme, port or path)"));
+                        }
+                    }
+                }
+                let list = if k == "hosts" { list.iter().map(|h| h.to_ascii_lowercase()).collect() } else { list };
+                match k.as_str() {
+                    "read" => fs_read = Some(list),
+                    "write" => fs_write = Some(list),
+                    _ => net_hosts = Some(list),
+                }
+            }
+        }
+        Ok(Manifest { name, version, capabilities, targets, path, app_id: app_str("id"), display_name: app_str("display_name"), fs_read, fs_write, net_hosts })
     }
 }
 

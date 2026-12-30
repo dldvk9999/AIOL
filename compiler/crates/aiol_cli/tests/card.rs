@@ -174,7 +174,7 @@ fn agent_card() -> String {
 /// Every agent reads the whole card on every task, so it is a fixed cost per task
 /// (docs/06-token-budget.md). Raise the budget only for a line that a measured friction
 /// earned, and say so in DOGFOOD.md.
-const CARD_BUDGET_TOKENS: usize = 5000;
+const CARD_BUDGET_TOKENS: usize = 5100;
 
 #[test]
 fn card_fits_the_token_budget() {

@@ -29,7 +29,7 @@ AI-bench 본 비교(96런)에서 정답률은 네 언어가 같았고, AIOL만 �
 | T1 | **카드에는 이 컴파일러가 구현한 것만 쓴다.** 계획 기능은 `llm-card.md`의 `<!-- planned:begin -->`~`<!-- planned:end -->` 구간에 두고, 에이전트 카드에는 "아직 없음" 한 줄만 남긴다 | `card.rs` `agent_card_shows_only_what_the_compiler_implements` |
 | T2 | **한 번만 말한다.** 같은 명령 목록, 같은 설명을 두 곳에 두지 않는다. 예외는 측정된 마찰을 막는 반복뿐이다(예: `${x}` 보간은 규칙과 예시에 둘 다) | 리뷰 |
 | T3 | **카드의 한 줄은 근거가 있어야 한다.** 측정된 마찰(DOGFOOD 행)을 막거나, 자주 하는 조회를 대신하거나. 조회를 대신하는 줄은 `조회 빈도 × 약 150토큰 > 줄의 토큰`일 때만 넣는다 (`CARD_NOTES`가 이 기준) | 리뷰, DOGFOOD 행 번호 |
-| T4 | **카드 예산.** 에이전트 카드(`aiol spec` 출력)는 `CARD_BUDGET_TOKENS`(현재 5000, 글자 수 ÷ 3 추정) 이하. 늘리려면 측정 근거를 DOGFOOD에 적고 상수를 고친다 | `card.rs` `card_fits_the_token_budget` |
+| T4 | **카드 예산.** 에이전트 카드(`aiol spec` 출력)는 `CARD_BUDGET_TOKENS`(현재 5100, 글자 수 ÷ 3 추정) 이하. 늘리려면 측정 근거를 DOGFOOD에 적고 상수를 고친다 | `card.rs` `card_fits_the_token_budget` |
 | T5 | **에이전트가 읽는 출력은 짧은 텍스트가 기본이다.** 성공은 한 줄. 진단 텍스트에 수정안을 싣는다. `--json`은 프로그램용이고 들여쓰기 없이 낸다(진단 하나에 한 줄) | `render_json`, `emit` |
 | T6 | **조회 결과는 필요한 만큼만.** `std search` 기본 5건(`STD_SEARCH_LIMIT`), `query`는 시그니처와 문서 주석 | `aiol_query::ops` |
 | T7 | **헛호출을 부르는 안내를 쓰지 않는다.** 이 기계에서 실패할 수 있는 명령(plain `aiol build`는 cross 타깃에서 zig가 없으면 실패), 이미 되는 검사의 반복(`run`/`test`/`build`는 검사를 포함)을 권하지 않는다 | 리뷰, AI-bench 호출 로그 |

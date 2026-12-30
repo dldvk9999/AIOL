@@ -74,7 +74,7 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
                 Some(m) => {
                     // The body runs on a thread with a large stack (`aiol_run_main`).
                     let _ = writeln!(out, "static int aiol_body(void) {{\n  AV r = {}();\n  return aiol_finish_main(r, {});\n}}", air.fns[m as usize].name, air.main_returns_result as i32);
-                    out.push_str("int main(int argc, char** argv) {\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n  return aiol_run_main(aiol_body);\n}\n");
+                    let _ = write!(out, "int main(int argc, char** argv) {{\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n{}  return aiol_run_main(aiol_body);\n}}\n", policy_call(&air.policy));
                 }
                 None => out.push_str("int main(int argc, char** argv) {\n  (void)argc;\n  (void)argv;\n  fputs(\"error: this package has no `main` function\\n\", stderr);\n  return 1;\n}\n"),
             }
@@ -96,7 +96,7 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
             }
             out.push_str("};\n");
             let _ = writeln!(out, "static int aiol_body(void) {{ return aiol_run_tests(TESTS, {}); }}", air.tests.len());
-            out.push_str("int main(int argc, char** argv) {\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n  return aiol_run_main(aiol_body);\n}\n");
+            let _ = write!(out, "int main(int argc, char** argv) {{\n  aiol_init(argc, argv, TDS, ADTS, NADTS);\n  init_strs();\n{}  return aiol_run_main(aiol_body);\n}}\n", policy_call(&air.policy));
         }
     }
     out
@@ -116,6 +116,28 @@ fn var_name(f: &AFn, v: VarId) -> String {
 }
 
 /// A C string literal (octal escapes for anything unusual, UTF-8 bytes kept exact).
+/// `aiol_policy(...)` for `[capabilities.fs]`/`[capabilities.net]`, or nothing without limits.
+/// Once `[capabilities.fs]` lists any folder, `fs` reaches only those: `read` ones and `write`
+/// ones (which may also be read).
+fn policy_call(p: &aiol_air::Policy) -> String {
+    if p.fs_read.is_none() && p.fs_write.is_none() && p.net_hosts.is_none() {
+        return String::new();
+    }
+    let fs = p.fs_read.is_some() || p.fs_write.is_some();
+    let write: Option<Vec<String>> = fs.then(|| p.fs_write.clone().unwrap_or_default());
+    let read: Option<Vec<String>> = fs.then(|| {
+        let mut r = p.fs_read.clone().unwrap_or_default();
+        r.extend(write.clone().unwrap_or_default());
+        r
+    });
+    let arr = |o: &Option<Vec<String>>| match o {
+        None => "NULL, -1".to_string(),
+        Some(v) if v.is_empty() => "NULL, 0".to_string(),
+        Some(v) => format!("(const char*[]){{{}}}, {}", v.iter().map(|s| c_str(s)).collect::<Vec<_>>().join(", "), v.len()),
+    };
+    format!("  aiol_policy({}, {}, {});\n", arr(&read), arr(&write), arr(&p.net_hosts))
+}
+
 pub fn c_str(s: &str) -> String {
     let mut out = String::from("\"");
     for b in s.bytes() {

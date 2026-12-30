@@ -152,6 +152,7 @@ pub fn lower(prog: &Program, src: &dyn Fn(Span) -> String) -> Air {
         main_err_td,
         adt_names: prog.adts.iter().map(|a| a.name.clone()).collect(),
         adts,
+        policy: crate::Policy::default(),
     }
 }
 

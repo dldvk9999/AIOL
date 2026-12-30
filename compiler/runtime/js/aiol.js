@@ -758,12 +758,92 @@ const $rt = (() => {
   function pushNet(p) { netStack.push(p); }
   function popNet() { netStack.pop(); }
   function httpError(name, fields) { return Err(variant("std.http.Error", name, fields)); }
+  // ---------------------------------------------------------------- capability limits
+  // `[capabilities.fs] read`/`write` and `[capabilities.net] hosts` (null = no limit), as in
+  // aiol_pal.c: paths are checked after `.`, `..` and symbolic links are resolved.
+  let fsRoots = [null, null];
+  let netHosts = null;
+  function fsResolve(p, followLast) {
+    const path = require("path");
+    if (path.sep === "\\") return path.resolve(p); // Windows: `.` and `..` only
+    const fs = fsMod();
+    if (p.endsWith("/")) followLast = true;
+    const cwd = process.cwd();
+    let out = p.startsWith("/") || cwd === "/" ? "" : cwd;
+    let rest = p.split("/");
+    let links = 0;
+    while (rest.length) {
+      const c = rest.shift();
+      if (c === "" || c === ".") continue;
+      if (c === "..") { out = out.slice(0, Math.max(0, out.lastIndexOf("/"))); continue; }
+      const keep = out;
+      out = out + "/" + c;
+      if (!followLast && rest.every((x) => x === "")) continue;
+      let st;
+      try { st = fs.lstatSync(out); } catch (e) { continue; }
+      if (!st.isSymbolicLink()) continue;
+      if (++links > 40) return null;
+      let t;
+      try { t = fs.readlinkSync(out); } catch (e) { return null; }
+      out = t.startsWith("/") ? "" : keep;
+      rest = t.split("/").concat(rest);
+    }
+    return out === "" ? "/" : out;
+  }
+  function fsAllowed(p, write, followLast) {
+    const roots = fsRoots[write ? 1 : 0];
+    if (!roots) return true;
+    const r = fsResolve(String(p), followLast);
+    if (r === null) return false;
+    const win = require("path").sep === "\\";
+    const sep = win ? "\\" : "/";
+    const a = win ? r.toLowerCase() : r;
+    return roots.some((root) => {
+      const b = win ? root.toLowerCase() : root;
+      return a === b || a.startsWith(b.endsWith(sep) ? b : b + sep);
+    });
+  }
+  function fsDenied(path) { return Err(variant("std.fs.Error", "Denied", { path })); }
+  function hostAllowed(host) {
+    if (!netHosts) return true;
+    let h = host.toLowerCase();
+    if (h.endsWith(".")) h = h.slice(0, -1);
+    if (!h || h.includes("%")) return false;
+    return netHosts.some((p) => (p.startsWith("*.") ? h.length > p.length - 1 && h.endsWith(p.slice(1)) : h === p));
+  }
+  function policy(read, write, hosts) {
+    if (IS_NODE && read) {
+      const roots = (xs) => xs.map((x) => fsResolve(x, true)).filter((x) => x !== null);
+      fsRoots = [roots(read), roots(write)];
+    }
+    netHosts = hosts;
+  }
+  // Redirects are followed here, one hop at a time, so every hop's host is checked (in a browser,
+  // which hides redirects, a limited program refuses them).
   async function httpReq(method, u, body) {
     const p = netStack[netStack.length - 1];
     if (p && p.fake) return Ok(rec("std.http.Response", { status: p.status, body: p.body }));
+    let url = String(u);
+    let post = method === "POST";
     try {
-      const res = await fetch(u, method === "GET" ? {} : { method, body });
-      return Ok(rec("std.http.Response", { status: res.status, body: await res.text() }));
+      for (let hop = 0; ; hop++) {
+        let parsed;
+        try { parsed = new URL(url); } catch (e) { return httpError("Network", { message: "invalid URL" }); }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return httpError("Network", { message: "only http and https URLs can be fetched" });
+        if (!hostAllowed(parsed.hostname)) return httpError("Denied", { host: parsed.hostname });
+        if (hop > 10) return httpError("Network", { message: "too many redirects" });
+        const init = { redirect: IS_NODE ? "manual" : netHosts ? "error" : "follow" };
+        if (post) { init.method = "POST"; init.body = body; }
+        const res = await fetch(url, init);
+        const loc = res.headers.get("location");
+        if (IS_NODE && [301, 302, 303, 307, 308].includes(res.status) && loc) {
+          try { await res.arrayBuffer(); } catch (e) { /* the next hop does not need it */ }
+          url = new URL(loc, url).href;
+          if (res.status !== 307 && res.status !== 308) post = false;
+          continue;
+        }
+        return Ok(rec("std.http.Response", { status: res.status, body: await res.text() }));
+      }
     } catch (e) {
       return httpError("Network", { message: String(e && e.message ? e.message : e) });
     }
@@ -822,20 +902,36 @@ const $rt = (() => {
     std_env_args: () => (IS_NODE ? [progName, ...process.argv.slice(2)] : [progName]),
     std_env_exit: (c) => { exit(c); },
     std_env_get: (k) => (IS_NODE && process.env[k] !== undefined ? process.env[k] : null),
-    std_fs_read_text: async (p) => { try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
-    std_fs_write_text: async (p, t) => { try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
-    std_fs_exists: async (p) => { try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
-    std_fs_is_dir: async (p) => { try { return (await fsMod().promises.stat(p)).isDirectory(); } catch (e) { return false; } },
+    std_fs_read_text: async (p) => { if (!fsAllowed(p, false, true)) return fsDenied(p); try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
+    std_fs_write_text: async (p, t) => { if (!fsAllowed(p, true, true)) return fsDenied(p); try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
+    std_fs_exists: async (p) => { if (!fsAllowed(p, false, true)) return false; try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
+    std_fs_is_dir: async (p) => { if (!fsAllowed(p, false, true)) return false; try { return (await fsMod().promises.stat(p)).isDirectory(); } catch (e) { return false; } },
     std_fs_info: async (p) => {
+      if (!fsAllowed(p, false, false)) return fsDenied(p);
       try {
         const st = await fsMod().promises.lstat(p);
         const kind = st.isSymbolicLink() ? "Link" : st.isDirectory() ? "Dir" : st.isFile() ? "File" : "Other";
         return Ok(rec("std.fs.Info", { kind: variant("std.fs.Kind", kind, {}), size: st.isFile() ? st.size : 0 }));
       } catch (e) { return fsError(e, p); }
     },
-    std_fs_list_dir: async (p) => { try { const xs = await fsMod().promises.readdir(p); xs.sort(cmp); return Ok(xs); } catch (e) { return fsError(e, p); } },
-    std_fs_create_dir: async (p) => { try { await fsMod().promises.mkdir(p, { recursive: true }); return Ok(undefined); } catch (e) { return fsError(e, p); } },
+    std_fs_list_dir: async (p) => { if (!fsAllowed(p, false, true)) return fsDenied(p); try { const xs = await fsMod().promises.readdir(p); xs.sort(cmp); return Ok(xs); } catch (e) { return fsError(e, p); } },
+    std_fs_create_dir: async (p) => {
+      if (!fsAllowed(p, true, false)) return fsDenied(p);
+      if (fsRoots[1]) {
+        // Each folder it makes must be allowed too (`x/../out/a` would make `x`).
+        const parts = String(p).split("/");
+        for (let i = 1; i <= parts.length; i++) {
+          const q = parts.slice(0, i).join("/");
+          let dir = false;
+          try { dir = fsMod().statSync(q).isDirectory(); } catch (e) { /* not there yet */ }
+          if (q === "" || dir) continue;
+          if (!fsAllowed(q, true, false)) return fsDenied(p);
+        }
+      }
+      try { await fsMod().promises.mkdir(p, { recursive: true }); return Ok(undefined); } catch (e) { return fsError(e, p); }
+    },
     std_fs_remove: async (p) => {
+      if (!fsAllowed(p, true, false)) return fsDenied(p);
       try {
         const f = fsMod().promises;
         if ((await f.lstat(p)).isDirectory()) await f.rmdir(p); else await f.unlink(p);
@@ -1326,5 +1422,5 @@ const $rt = (() => {
     exit(failed ? 1 : 0);
   }
 
-  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt }, S, C, CA, E, D, U);
+  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt, policy }, S, C, CA, E, D, U);
 })();

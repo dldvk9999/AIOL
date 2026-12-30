@@ -34,6 +34,19 @@ pub struct Air {
     pub adt_names: Vec<String>,
     /// Record field names / variant info per ADT (JS objects use field names).
     pub adts: Vec<AdtInfo>,
+    /// Where `fs` and `net` may reach, from `aiol.toml` (`None` = anywhere).
+    pub policy: Policy,
+}
+
+/// `[capabilities.fs] read`/`write` and `[capabilities.net] hosts`: the runtime refuses the rest.
+#[derive(Clone, Debug, Default)]
+pub struct Policy {
+    /// Folders (relative to the start directory, or absolute) that may be read.
+    pub fs_read: Option<Vec<String>>,
+    /// Folders that may be written (and read).
+    pub fs_write: Option<Vec<String>>,
+    /// Host names (`*.example.org` covers subdomains) that `std.http` may connect to.
+    pub net_hosts: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug)]

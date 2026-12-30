@@ -24,6 +24,20 @@ pub fn generate(air: &Air, entry: &Entry) -> String {
     g.tds();
     g.adts();
     g.out.push_str("$rt.init($T, $A);\n");
+    {
+        // `[capabilities.fs]`/`[capabilities.net]`: as in the C runtime (`aiol_policy`).
+        let p = &air.policy;
+        if p.fs_read.is_some() || p.fs_write.is_some() || p.net_hosts.is_some() {
+            let list = |v: &[String]| format!("[{}]", v.iter().map(|s| js_str(s)).collect::<Vec<_>>().join(", "));
+            let fs = p.fs_read.is_some() || p.fs_write.is_some();
+            let write = p.fs_write.clone().unwrap_or_default();
+            let mut read = p.fs_read.clone().unwrap_or_default();
+            read.extend(write.clone());
+            let (r, w) = if fs { (list(&read), list(&write)) } else { ("null".into(), "null".into()) };
+            let h = p.net_hosts.as_deref().map_or("null".to_string(), list);
+            let _ = writeln!(g.out, "$rt.policy({r}, {w}, {h});");
+        }
+    }
     for (i, f) in air.fns.iter().enumerate() {
         g.func(i, f);
     }

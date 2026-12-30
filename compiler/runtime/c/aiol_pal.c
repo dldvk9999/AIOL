@@ -182,7 +182,139 @@ static AV fs_error(int e, AV path) {
   AV m = aiol_cstr(strerror(e));
   return err_owned(std_rec("std.fs.Error", "Other", 1, &m));
 }
-static AV rt_std_fs_read_text(AV path) {
+
+/* ---------------------------------------------------------------- capability limits
+ * `[capabilities.fs] read`/`write` and `[capabilities.net] hosts` in aiol.toml (the generated
+ * `main` calls `aiol_policy`). A count of -1 means no limit. A path is checked after `.`, `..`
+ * and symbolic links are resolved the way the system will resolve them, so `public/../secret`
+ * and a link inside `public/` that points out of it are both outside `public/`. */
+static char** g_fs_roots[2]; /* 0: may read, 1: may write */
+static int g_fs_nroots[2] = {-1, -1};
+static const char** g_net_hosts;
+static int g_net_nhosts = -1;
+
+typedef struct { char* d; size_t len, cap; } PBuf;
+static void pb_put(PBuf* b, const char* s, size_t n) {
+  if (b->len + n + 1 > b->cap) {
+    b->cap = (b->len + n + 1) * 2;
+    b->d = realloc(b->d, b->cap);
+    if (!b->d) aiol_panic("out of memory");
+  }
+  memcpy(b->d + b->len, s, n);
+  b->len += n;
+  b->d[b->len] = 0;
+}
+/* The absolute path the system will reach for `path` (NULL if it cannot tell, such as a loop of
+ * links). follow_last = 0 keeps a final symbolic link itself, as `lstat` and `remove` do. Parts
+ * that do not exist yet are kept as written. */
+static char* fs_resolve(const char* path, int follow_last) {
+#ifdef _WIN32
+  /* Windows: `.` and `..` only (symbolic links and junctions are not followed here). */
+  (void)follow_last;
+  wchar_t* w = utf8_to_utf16(path);
+  DWORD cap = 32768;
+  wchar_t* full = xmalloc(sizeof(wchar_t) * cap);
+  DWORD n = GetFullPathNameW(w, cap, full, NULL);
+  free(w);
+  if (n == 0 || n >= cap) { free(full); return NULL; }
+  for (DWORD i = 0; i < n; i++) if (full[i] == L'/') full[i] = L'\\';
+  while (n > 3 && full[n - 1] == L'\\') full[--n] = 0;
+  char* u = utf16_to_utf8(full);
+  free(full);
+  return u;
+#else
+  size_t plen = strlen(path);
+  if (plen > 0 && path[plen - 1] == '/') follow_last = 1;
+  PBuf out = {0}, rest = {0};
+  pb_put(&out, "", 0);
+  if (path[0] != '/') {
+    char cwd[4096];
+    if (!getcwd(cwd, sizeof cwd)) { free(out.d); return NULL; }
+    if (strcmp(cwd, "/") != 0) pb_put(&out, cwd, strlen(cwd));
+  }
+  pb_put(&rest, path, plen);
+  size_t pos = 0;
+  int links = 0;
+  while (pos < rest.len) {
+    while (pos < rest.len && rest.d[pos] == '/') pos++;
+    size_t s0 = pos;
+    while (pos < rest.len && rest.d[pos] != '/') pos++;
+    size_t n = pos - s0;
+    if (n == 0 || (n == 1 && rest.d[s0] == '.')) continue;
+    if (n == 2 && rest.d[s0] == '.' && rest.d[s0 + 1] == '.') {
+      while (out.len > 0 && out.d[out.len - 1] != '/') out.len--;
+      if (out.len > 0) out.len--;
+      out.d[out.len] = 0;
+      continue;
+    }
+    size_t keep = out.len;
+    pb_put(&out, "/", 1);
+    pb_put(&out, rest.d + s0, n);
+    int last = 1;
+    for (size_t j = pos; j < rest.len; j++) if (rest.d[j] != '/') { last = 0; break; }
+    if (last && !follow_last) continue;
+    struct stat st;
+    if (lstat(out.d, &st) != 0 || !S_ISLNK(st.st_mode)) continue;
+    char target[4096];
+    ssize_t t = ++links > 40 ? -1 : readlink(out.d, target, sizeof target - 1);
+    if (t <= 0) { free(out.d); free(rest.d); return NULL; }
+    out.len = target[0] == '/' ? 0 : keep;
+    out.d[out.len] = 0;
+    PBuf next = {0};
+    pb_put(&next, target, (size_t)t);
+    pb_put(&next, "/", 1);
+    pb_put(&next, rest.d + pos, rest.len - pos);
+    free(rest.d);
+    rest = next;
+    pos = 0;
+  }
+  free(rest.d);
+  if (out.len == 0) pb_put(&out, "/", 1);
+  return out.d;
+#endif
+}
+/* `r` is `root` or inside it. */
+static int fs_within(const char* r, const char* root) {
+  size_t k = strlen(root);
+#ifdef _WIN32
+  if (_strnicmp(r, root, k) != 0) return 0;
+  return r[k] == 0 || r[k] == '\\' || (k > 0 && root[k - 1] == '\\');
+#else
+  if (strncmp(r, root, k) != 0) return 0;
+  return r[k] == 0 || r[k] == '/' || (k > 0 && root[k - 1] == '/');
+#endif
+}
+static int fs_allowed_c(const char* path, int write, int follow_last) {
+  int n = g_fs_nroots[write];
+  if (n < 0) return 1;
+  char* r = fs_resolve(path, follow_last);
+  if (!r) return 0;
+  int ok = 0;
+  for (int i = 0; i < n && !ok; i++) ok = fs_within(r, g_fs_roots[write][i]);
+  free(r);
+  return ok;
+}
+static int fs_allowed(AV path, int write, int follow_last) { return fs_allowed_c(STR(path)->d, write, follow_last); }
+static AV fs_denied(AV path) { AV p = aiol_rt(path); return err_owned(std_rec("std.fs.Error", "Denied", 1, &p)); }
+/* Folders are relative to the directory the program starts in. */
+static void aiol_policy(const char** read, int nr, const char** write, int nw, const char** hosts, int nh) {
+  const char** lists[2] = {read, write};
+  int ns[2] = {nr, nw};
+  for (int k = 0; k < 2; k++) {
+    g_fs_nroots[k] = ns[k];
+    if (ns[k] <= 0) continue;
+    g_fs_roots[k] = xmalloc(sizeof(char*) * (size_t)ns[k]);
+    int m = 0;
+    for (int i = 0; i < ns[k]; i++) {
+      char* r = fs_resolve(lists[k][i], 1);
+      if (r) g_fs_roots[k][m++] = r;
+    }
+    g_fs_nroots[k] = m;
+  }
+  g_net_hosts = hosts;
+  g_net_nhosts = nh;
+}
+static AV fs_read_raw(AV path) {
   FILE* f = open_file(STR(path)->d, "rb");
   if (!f) return fs_error(errno, path);
   SB b = {0};
@@ -199,14 +331,17 @@ static AV rt_std_fs_read_text(AV path) {
   fclose(f);
   return ok_owned(sb_done_text(&b));
 }
-static AV rt_std_fs_write_text(AV path, AV text) {
+static AV fs_write_raw(AV path, AV text) {
   FILE* f = open_file(STR(path)->d, "wb");
   if (!f) return fs_error(errno, path);
   fwrite(STR(text)->d, 1, (size_t)STR(text)->len, f);
   fclose(f);
   return aiol_ok(AV_UNIT);
 }
+static AV rt_std_fs_read_text(AV path) { return fs_allowed(path, 0, 1) ? fs_read_raw(path) : fs_denied(path); }
+static AV rt_std_fs_write_text(AV path, AV text) { return fs_allowed(path, 1, 1) ? fs_write_raw(path, text) : fs_denied(path); }
 static AV rt_std_fs_exists(AV path) {
+  if (!fs_allowed(path, 0, 1)) return AV_BOOL(0);
 #ifdef _WIN32
   wchar_t* w = utf8_to_utf16(STR(path)->d);
   DWORD a = GetFileAttributesW(w);
@@ -228,7 +363,7 @@ static int path_is_dir(const char* p) {
   return stat(p, &st) == 0 && S_ISDIR(st.st_mode);
 #endif
 }
-static AV rt_std_fs_is_dir(AV path) { return AV_BOOL(path_is_dir(STR(path)->d)); }
+static AV rt_std_fs_is_dir(AV path) { return AV_BOOL(fs_allowed(path, 0, 1) && path_is_dir(STR(path)->d)); }
 #ifdef _WIN32
 static int win_errno(DWORD e) {
   if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_INVALID_NAME) return ENOENT;
@@ -239,6 +374,7 @@ static int win_errno(DWORD e) {
 }
 #endif
 static AV rt_std_fs_info(AV path) {
+  if (!fs_allowed(path, 0, 0)) return fs_denied(path);
   const char* kind;
   int64_t size = 0;
 #ifdef _WIN32
@@ -267,6 +403,7 @@ static AV rt_std_fs_info(AV path) {
   return ok_owned(std_rec("std.fs.Info", NULL, 2, fs));
 }
 static AV rt_std_fs_list_dir(AV path) {
+  if (!fs_allowed(path, 0, 1)) return fs_denied(path);
   AV l = aiol_list_new(8);
 #ifdef _WIN32
   SB pat = {0};
@@ -315,6 +452,7 @@ static int make_one_dir(const char* p) {
 }
 /* The directory and any missing parents; fine if it already exists. */
 static AV rt_std_fs_create_dir(AV path) {
+  if (!fs_allowed(path, 1, 0)) return fs_denied(path);
   const char* p = STR(path)->d;
   int64_t n = STR(path)->len;
   char* buf = xmalloc((size_t)n + 1);
@@ -323,6 +461,11 @@ static AV rt_std_fs_create_dir(AV path) {
     if (i < n && buf[i] != '/' && buf[i] != '\\') continue;
     char c = buf[i];
     buf[i] = 0;
+    /* Each folder it makes must be allowed too (`x/../out/a` would make `x`). */
+    if (g_fs_nroots[1] >= 0 && !path_is_dir(buf) && !fs_allowed_c(buf, 1, 0)) {
+      free(buf);
+      return fs_denied(path);
+    }
     if (make_one_dir(buf) != 0 && errno != EEXIST) {
       int e = errno;
       free(buf);
@@ -336,6 +479,7 @@ static AV rt_std_fs_create_dir(AV path) {
 }
 /* A file, or an empty directory. */
 static AV rt_std_fs_remove(AV path) {
+  if (!fs_allowed(path, 1, 0)) return fs_denied(path);
 #ifdef _WIN32
   wchar_t* w = utf8_to_utf16(STR(path)->d);
   BOOL ok = path_is_dir(STR(path)->d) ? RemoveDirectoryW(w) : DeleteFileW(w);
@@ -395,7 +539,7 @@ static AV storage_path(AV key) {
 }
 static AV rt_std_storage_load(int td, AV key) {
   AV p = storage_path(key);
-  AV r = rt_std_fs_read_text(p);
+  AV r = fs_read_raw(p);
   aiol_release(p);
   if (!aiol_is_ok(r)) { aiol_release(r); return AV_NONE; }
   AV d = rt_std_json_decode(td, REC(r)->f[0]);
@@ -412,7 +556,7 @@ static AV rt_std_storage_save(int td, AV key, AV v) {
 #endif
   AV p = storage_path(key);
   AV text = rt_std_json_encode(td, v);
-  AV r = rt_std_fs_write_text(p, text);
+  AV r = fs_write_raw(p, text);
   aiol_release(r);
   aiol_release(text);
   aiol_release(p);
@@ -438,53 +582,139 @@ static AV http_network_error(const char* msg) {
   return err_owned(std_rec("std.http.Error", "Network", 1, &m));
 }
 static AV http_timeout(void) { return err_owned(std_rec("std.http.Error", "Timeout", 0, NULL)); }
+static AV http_denied(const char* host) {
+  AV h = aiol_cstr(host);
+  for (int64_t i = 0; i < STR(h)->len; i++) STR(h)->d[i] = (char)tolower((unsigned char)STR(h)->d[i]);
+  return err_owned(std_rec("std.http.Error", "Denied", 1, &h));
+}
+/* `host` is one of [capabilities.net] hosts (`*.example.org`: any name that ends in `.example.org`).
+ * Case and a final dot do not matter; a percent sign (an encoded name) never matches. */
+static int net_host_allowed(const char* host) {
+  if (g_net_nhosts < 0) return 1;
+  size_t a = strlen(host);
+  if (a > 0 && host[a - 1] == '.') a--;
+  if (a == 0 || a > 255 || memchr(host, '%', a)) return 0;
+  char h[256];
+  for (size_t i = 0; i < a; i++) h[i] = (char)tolower((unsigned char)host[i]);
+  h[a] = 0;
+  for (int i = 0; i < g_net_nhosts; i++) {
+    const char* p = g_net_hosts[i];
+    if (p[0] == '*' && p[1] == '.') {
+      size_t b = strlen(p + 1);
+      if (a > b && strcmp(h + a - b, p + 1) == 0) return 1;
+    } else if (strcmp(h, p) == 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
 
 #ifdef _WIN32
-static AV http_request(const char* method, AV url, AV body) {
-  wchar_t* wurl = utf8_to_utf16(STR(url)->d);
-  URL_COMPONENTS uc;
-  memset(&uc, 0, sizeof uc);
-  uc.dwStructSize = sizeof uc;
-  wchar_t host[256], path[4096];
-  uc.lpszHostName = host;
-  uc.dwHostNameLength = 256;
-  uc.lpszUrlPath = path;
-  uc.dwUrlPathLength = 4096;
-  wchar_t extra[4096];
-  uc.lpszExtraInfo = extra;
-  uc.dwExtraInfoLength = 4096;
-  if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) { free(wurl); return http_network_error("invalid URL"); }
-  free(wurl);
-  wchar_t full[8192];
-  _snwprintf(full, 8192, L"%ls%ls", path, extra);
-  AV result;
-  HINTERNET s = WinHttpOpen(L"aiol/0.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-  HINTERNET c = s ? WinHttpConnect(s, host, uc.nPort, 0) : NULL;
-  wchar_t* wm = utf8_to_utf16(method);
-  HINTERNET r = c ? WinHttpOpenRequest(c, wm, full, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
-  free(wm);
-  if (r) WinHttpSetTimeouts(r, 30000, 30000, 30000, 30000);
-  const char* data = body.k == K_STR ? STR(body)->d : NULL;
-  DWORD dlen = body.k == K_STR ? (DWORD)STR(body)->len : 0;
-  if (!r || !WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, (LPVOID)data, dlen, dlen, 0) || !WinHttpReceiveResponse(r, NULL)) {
-    DWORD e = GetLastError();
-    result = e == ERROR_WINHTTP_TIMEOUT ? http_timeout() : http_network_error("request failed");
+static char* str_dup_n(const char* p, size_t n) {
+  char* d = xmalloc(n + 1);
+  memcpy(d, p, n);
+  d[n] = 0;
+  return d;
+}
+/* A redirect's Location made absolute against the URL it came from. */
+static char* http_join(const char* base, const char* loc) {
+  size_t i = strcspn(loc, ":/?#");
+  if (loc[i] == ':' && i > 0) return str_dup_n(loc, strlen(loc));
+  const char* sep = strstr(base, "://");
+  size_t scheme_end = sep ? (size_t)(sep - base) : 0;
+  size_t origin_end = sep ? scheme_end + 3 + strcspn(base + scheme_end + 3, "/?#") : strlen(base);
+  PBuf b = {0};
+  if (loc[0] == '/' && loc[1] == '/') {
+    pb_put(&b, base, scheme_end + 1);
+  } else if (loc[0] == '/') {
+    pb_put(&b, base, origin_end);
   } else {
-    DWORD status = 0, sz = sizeof status;
-    WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
-    SB b = {0};
-    DWORD avail = 0;
-    while (WinHttpQueryDataAvailable(r, &avail) && avail > 0) {
-      sb_grow(&b, avail);
-      DWORD got = 0;
-      if (!WinHttpReadData(r, b.d + b.len, avail, &got) || got == 0) break;
-      b.len += got;
+    size_t path_end = origin_end + strcspn(base + origin_end, "?#");
+    size_t dir_end = path_end;
+    while (dir_end > origin_end && base[dir_end - 1] != '/') dir_end--;
+    if (dir_end == origin_end) {
+      pb_put(&b, base, origin_end);
+      pb_put(&b, "/", 1);
+    } else {
+      pb_put(&b, base, dir_end);
     }
-    result = http_response(status, sb_done_text(&b));
   }
-  if (r) WinHttpCloseHandle(r);
-  if (c) WinHttpCloseHandle(c);
-  if (s) WinHttpCloseHandle(s);
+  pb_put(&b, loc, strlen(loc));
+  return b.d;
+}
+/* Redirects are followed here, one hop at a time, so every hop's host is checked. */
+static AV http_request(const char* method, AV url, AV body) {
+  int post = strcmp(method, "POST") == 0;
+  char* cur = str_dup_n(STR(url)->d, (size_t)STR(url)->len);
+  AV result;
+  for (int hop = 0;; hop++) {
+    if (hop > 10) { result = http_network_error("too many redirects"); break; }
+    wchar_t* wurl = utf8_to_utf16(cur);
+    URL_COMPONENTS uc;
+    memset(&uc, 0, sizeof uc);
+    uc.dwStructSize = sizeof uc;
+    wchar_t host[256], path[4096];
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = path;
+    uc.dwUrlPathLength = 4096;
+    wchar_t extra[4096];
+    uc.lpszExtraInfo = extra;
+    uc.dwExtraInfoLength = 4096;
+    if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) { free(wurl); result = http_network_error("invalid URL"); break; }
+    free(wurl);
+    if (uc.nScheme != INTERNET_SCHEME_HTTP && uc.nScheme != INTERNET_SCHEME_HTTPS) { result = http_network_error("only http and https URLs can be fetched"); break; }
+    char* h8 = utf16_to_utf8(host);
+    if (!net_host_allowed(h8)) { result = http_denied(h8); free(h8); break; }
+    free(h8);
+    wchar_t full[8192];
+    _snwprintf(full, 8192, L"%ls%ls", path, extra);
+    HINTERNET s = WinHttpOpen(L"aiol/0.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET c = s ? WinHttpConnect(s, host, uc.nPort, 0) : NULL;
+    HINTERNET r = c ? WinHttpOpenRequest(c, post ? L"POST" : L"GET", full, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
+    if (r) {
+      WinHttpSetTimeouts(r, 30000, 30000, 30000, 30000);
+      DWORD off = WINHTTP_DISABLE_REDIRECTS;
+      WinHttpSetOption(r, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof off);
+    }
+    const char* data = post && body.k == K_STR ? STR(body)->d : NULL;
+    DWORD dlen = post && body.k == K_STR ? (DWORD)STR(body)->len : 0;
+    int again = 0;
+    if (!r || !WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, (LPVOID)data, dlen, dlen, 0) || !WinHttpReceiveResponse(r, NULL)) {
+      DWORD e = GetLastError();
+      result = e == ERROR_WINHTTP_TIMEOUT ? http_timeout() : http_network_error("request failed");
+    } else {
+      DWORD status = 0, sz = sizeof status;
+      WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
+      wchar_t loc[8192];
+      DWORD lsz = sizeof loc;
+      if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) &&
+          WinHttpQueryHeaders(r, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, loc, &lsz, WINHTTP_NO_HEADER_INDEX) && loc[0]) {
+        char* l8 = utf16_to_utf8(loc);
+        char* next = http_join(cur, l8);
+        free(l8);
+        free(cur);
+        cur = next;
+        if (status == 303 || status == 301 || status == 302) post = 0;
+        again = 1;
+      } else {
+        SB b = {0};
+        DWORD avail = 0;
+        while (WinHttpQueryDataAvailable(r, &avail) && avail > 0) {
+          sb_grow(&b, avail);
+          DWORD got = 0;
+          if (!WinHttpReadData(r, b.d + b.len, avail, &got) || got == 0) break;
+          b.len += got;
+        }
+        result = http_response(status, sb_done_text(&b));
+      }
+    }
+    if (r) WinHttpCloseHandle(r);
+    if (c) WinHttpCloseHandle(c);
+    if (s) WinHttpCloseHandle(s);
+    if (!again) break;
+  }
+  free(cur);
   return result;
 }
 #else
@@ -495,7 +725,25 @@ typedef int (*curl_perform_t)(void*);
 typedef int (*curl_getinfo_t)(void*, int, ...);
 typedef void (*curl_cleanup_t)(void*);
 typedef const char* (*curl_strerror_t)(int);
-static struct { int tried; curl_init_t init; curl_setopt_t setopt; curl_perform_t perform; curl_getinfo_t getinfo; curl_cleanup_t cleanup; curl_strerror_t strerror_; } g_curl;
+typedef void* (*curl_url_t)(void);
+typedef int (*curl_url_set_t)(void*, int, const char*, unsigned);
+typedef int (*curl_url_get_t)(void*, int, char**, unsigned);
+typedef void (*curl_url_cleanup_t)(void*);
+typedef void (*curl_free_t)(void*);
+static struct {
+  int tried;
+  curl_init_t init;
+  curl_setopt_t setopt;
+  curl_perform_t perform;
+  curl_getinfo_t getinfo;
+  curl_cleanup_t cleanup;
+  curl_strerror_t strerror_;
+  curl_url_t url;
+  curl_url_set_t url_set;
+  curl_url_get_t url_get;
+  curl_url_cleanup_t url_cleanup;
+  curl_free_t free_;
+} g_curl;
 static int curl_load(void) {
   if (g_curl.tried) return g_curl.init != NULL;
   g_curl.tried = 1;
@@ -508,6 +756,13 @@ static int curl_load(void) {
   g_curl.getinfo = (curl_getinfo_t)dlsym(h, "curl_easy_getinfo");
   g_curl.cleanup = (curl_cleanup_t)dlsym(h, "curl_easy_cleanup");
   g_curl.strerror_ = (curl_strerror_t)dlsym(h, "curl_easy_strerror");
+  /* The URL parser (libcurl 7.62+): hosts are checked as libcurl itself reads them. */
+  g_curl.url = (curl_url_t)dlsym(h, "curl_url");
+  g_curl.url_set = (curl_url_set_t)dlsym(h, "curl_url_set");
+  g_curl.url_get = (curl_url_get_t)dlsym(h, "curl_url_get");
+  g_curl.url_cleanup = (curl_url_cleanup_t)dlsym(h, "curl_url_cleanup");
+  g_curl.free_ = (curl_free_t)dlsym(h, "curl_free");
+  if (!g_curl.url_set || !g_curl.url_get || !g_curl.url_cleanup || !g_curl.free_) g_curl.url = NULL;
   g_curl.init = (curl_init_t)dlsym(h, "curl_easy_init");
   return g_curl.init && g_curl.setopt && g_curl.perform && g_curl.getinfo && g_curl.cleanup;
 }
@@ -515,32 +770,81 @@ static size_t curl_write_cb(char* p, size_t sz, size_t n, void* ud) {
   sb_add((SB*)ud, p, (int64_t)(sz * n));
   return sz * n;
 }
+/* AV_UNIT when `url` may be fetched: http or https, and a host [capabilities.net] allows. */
+static AV net_check(const char* url) {
+  if (!g_curl.url) return g_net_nhosts < 0 ? AV_UNIT : http_network_error("cannot check the host for [capabilities.net]: this libcurl is older than 7.62");
+  void* u = g_curl.url();
+  char* scheme = NULL;
+  char* host = NULL;
+  AV r = AV_UNIT;
+  /* CURLUPART_URL 0, SCHEME 1, HOST 5; CURLU_NON_SUPPORT_SCHEME | CURLU_GUESS_SCHEME, as curl does. */
+  if (!u || g_curl.url_set(u, 0, url, (1u << 3) | (1u << 9)) != 0 || g_curl.url_get(u, 1, &scheme, 0) != 0) {
+    if (g_net_nhosts >= 0) r = http_network_error("invalid URL");
+  } else if (strcmp(scheme, "http") != 0 && strcmp(scheme, "https") != 0) {
+    r = http_network_error("only http and https URLs can be fetched");
+  } else if (g_curl.url_get(u, 5, &host, 0) != 0) {
+    if (g_net_nhosts >= 0) r = http_network_error("invalid URL");
+  } else if (!net_host_allowed(host)) {
+    r = http_denied(host);
+  }
+  if (scheme) g_curl.free_(scheme);
+  if (host) g_curl.free_(host);
+  if (u) g_curl.url_cleanup(u);
+  return r;
+}
+/* Redirects are followed here, one hop at a time, so every hop's host is checked. */
 static AV http_request(const char* method, AV url, AV body) {
   if (!curl_load()) return http_network_error("HTTP is unavailable: libcurl was not found on this system");
-  void* c = g_curl.init();
-  if (!c) return http_network_error("could not start an HTTP request");
-  SB b = {0};
-  g_curl.setopt(c, 10002 /* URL */, STR(url)->d);
-  g_curl.setopt(c, 20011 /* WRITEFUNCTION */, curl_write_cb);
-  g_curl.setopt(c, 10001 /* WRITEDATA */, &b);
-  g_curl.setopt(c, 52 /* FOLLOWLOCATION */, 1L);
-  g_curl.setopt(c, 13 /* TIMEOUT */, 30L);
-  g_curl.setopt(c, 10018 /* USERAGENT */, "aiol/0.1");
-  if (strcmp(method, "POST") == 0) {
-    g_curl.setopt(c, 60 /* POSTFIELDSIZE */, (long)STR(body)->len);
-    g_curl.setopt(c, 10015 /* POSTFIELDS */, STR(body)->d);
-  }
-  int rc = g_curl.perform(c);
+  int post = strcmp(method, "POST") == 0;
+  size_t ulen = (size_t)STR(url)->len;
+  char* cur = xmalloc(ulen + 1);
+  memcpy(cur, STR(url)->d, ulen + 1);
   AV result;
-  if (rc != 0) {
-    free(b.d);
-    result = rc == 28 ? http_timeout() : http_network_error(g_curl.strerror_ ? g_curl.strerror_(rc) : "request failed");
-  } else {
+  for (int hop = 0;; hop++) {
+    result = net_check(cur);
+    if (result.k != K_UNIT) break;
+    if (hop > 10) { result = http_network_error("too many redirects"); break; }
+    void* c = g_curl.init();
+    if (!c) { result = http_network_error("could not start an HTTP request"); break; }
+    SB b = {0};
+    g_curl.setopt(c, 10002 /* URL */, cur);
+    g_curl.setopt(c, 20011 /* WRITEFUNCTION */, curl_write_cb);
+    g_curl.setopt(c, 10001 /* WRITEDATA */, &b);
+    g_curl.setopt(c, 52 /* FOLLOWLOCATION */, 0L);
+    g_curl.setopt(c, 181 /* PROTOCOLS */, 3L /* HTTP | HTTPS */);
+    g_curl.setopt(c, 13 /* TIMEOUT */, 30L);
+    g_curl.setopt(c, 10018 /* USERAGENT */, "aiol/0.1");
+    if (post) {
+      g_curl.setopt(c, 60 /* POSTFIELDSIZE */, (long)STR(body)->len);
+      g_curl.setopt(c, 10015 /* POSTFIELDS */, STR(body)->d);
+    }
+    int rc = g_curl.perform(c);
+    if (rc != 0) {
+      free(b.d);
+      result = rc == 28 ? http_timeout() : http_network_error(g_curl.strerror_ ? g_curl.strerror_(rc) : "request failed");
+      g_curl.cleanup(c);
+      break;
+    }
     long status = 0;
+    char* loc = NULL;
     g_curl.getinfo(c, 0x200002 /* RESPONSE_CODE */, &status);
+    g_curl.getinfo(c, 0x10001F /* REDIRECT_URL */, &loc);
+    if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && loc && *loc) {
+      size_t n = strlen(loc);
+      free(cur);
+      cur = xmalloc(n + 1);
+      memcpy(cur, loc, n + 1);
+      free(b.d);
+      g_curl.cleanup(c);
+      /* As browsers and curl do: 303, and 301/302 after a POST, continue as a GET. */
+      if (status == 303 || status == 301 || status == 302) post = 0;
+      continue;
+    }
     result = http_response(status, sb_done_text(&b));
+    g_curl.cleanup(c);
+    break;
   }
-  g_curl.cleanup(c);
+  free(cur);
   return result;
 }
 #endif

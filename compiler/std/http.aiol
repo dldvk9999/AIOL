@@ -10,9 +10,11 @@ pub type Response = {
 pub enum Error {
   Network(message: Str)
   Timeout
+  /// The URL's host, or a redirect's, is not in `aiol.toml` `[capabilities.net] hosts`: nothing was sent to it.
+  Denied(host: Str)
 }
 
-/// Send a GET request.
+/// Send a GET request. Redirects are followed (up to 10).
 pub extern "aiol" fn get(url: Url) -> Result<Response, Error> uses net
 
 /// Send a POST request with `body`.

@@ -10,7 +10,10 @@ pub use aiol_codegen_js::Entry;
 pub fn lower(comp: &Compilation) -> Air {
     let prog = comp.program.as_ref().expect("checked program");
     let src = |span: aiol_diag::Span| comp.sources.get(span.file).slice(span).to_string();
-    aiol_air::lower(prog, &src)
+    let mut air = aiol_air::lower(prog, &src);
+    let m = &comp.manifest;
+    air.policy = aiol_air::Policy { fs_read: m.fs_read.clone(), fs_write: m.fs_write.clone(), net_hosts: m.net_hosts.clone() };
+    air
 }
 
 /// The JavaScript program (runtime included).
