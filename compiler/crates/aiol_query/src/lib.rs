@@ -1396,7 +1396,19 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         out.push('\n');
         emit(&mut out, "   ", items);
     }
-    if matches!(view, StdView::Only(_)) {
+    if let StdView::Only(n) = view {
+        // An on-demand module is read when it is needed: its doc comments come with it.
+        let module = if n.starts_with("std.") { n.to_string() } else { format!("std.{n}") };
+        let docs: Vec<String> = idx
+            .syms
+            .iter()
+            .filter(|s| s.is_std && s.is_pub && s.module == module && !s.kind.contains("variant") && !s.kind.contains("field"))
+            .filter_map(|s| s.doc.as_deref().map(|d| format!("  {}: {}\n", s.path.strip_prefix("std.").unwrap_or(&s.path), one_line(d))))
+            .collect();
+        if !docs.is_empty() {
+            out.push_str("Behavior (from the doc comments):\n");
+            out.extend(docs);
+        }
         return out;
     }
     if view == StdView::Card {

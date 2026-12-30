@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(ROOT))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import fake_http  # noqa: E402
+import serve_check  # noqa: E402
 LANGS = ("aiol", "python", "ts", "rust")
 STEP_TIMEOUT = 10
 
@@ -195,6 +196,9 @@ def evaluate(lang, ws, task):
                 with open(path, "w", encoding="utf-8", newline="") as f:
                     f.write(text)
             env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
+            if "server" in c:
+                good = check_server_case(cmd, c, cwd, env, res)
+                c = {**c, "steps": []}
             for st in c["steps"]:
                 try:
                     args = fake_http.substitute(st["args"], srv.base, dead)
@@ -213,6 +217,27 @@ def evaluate(lang, ws, task):
     return res
 
 
+def check_server_case(cmd, c, cwd, env, res):
+    """Start the program as a server and compare each answer: status, body and the named headers."""
+    got = serve_check.run(cmd, c, cwd, env, c.get("check_headers", []))
+    if isinstance(got, str):
+        if len(res["failures"]) < 5:
+            res["failures"].append({"case": c["name"], "server": c["server"], "got": got})
+        return False
+    for st, g in zip(c["steps"], got):
+        want = {"status": st["status"], "body": st["response"], "headers": st.get("response_headers", {})}
+        if g["status"] != want["status"] or g["body"] != want["body"] or any(g["headers"].get(h) != v for h, v in want["headers"].items()):
+            if len(res["failures"]) < 5:
+                res["failures"].append({"case": c["name"], "request": f'{st["method"]} {st["path"]}', "expected": want, "got": g})
+            return False
+    return True
+
+
+def task_uses_serve(task):
+    cases = json.load(open(os.path.join(ROOT, "tasks", task, "cases.json")))["cases"]
+    return any("server" in c for c in cases)
+
+
 # ---------------------------------------------------------------- workspaces
 
 HINTS = {
@@ -225,6 +250,14 @@ PROMPT = """Implement the command-line program described in TASK.md, in {languag
 Read AGENTS.md first for the language and toolchain. Build and run the program to check it against the
 examples in TASK.md and your own edge cases before you finish. Hidden tests compare standard output and
 the exit code exactly. Do not ask questions; make reasonable decisions and finish.
+"""
+
+SERVER_PROMPT = """Implement the HTTP server described in TASK.md, in {language}, in this directory.
+Read AGENTS.md first for the language and toolchain. Build and run the server and send it requests (for
+example with curl) to check it against TASK.md and your own edge cases before you finish; stop the
+servers you start. Hidden tests start the program, send HTTP requests to it and compare the status,
+the body and the headers that TASK.md names exactly. Do not ask questions; make reasonable decisions
+and finish.
 """
 
 EDIT_PROMPT = """This directory contains an existing {language} program. Make the changes described in TASK.md.
@@ -319,6 +352,8 @@ def make_workspace(lang, task, ws, reference=False):
         toml = os.path.join(ws, "aiol.toml")
         text = open(toml).read()
         caps = '"io", "env", "fs", "net"' if task_uses_http(task) else '"io", "env", "fs"'
+        if task_uses_serve(task):
+            caps += ', "serve"'
         text = re.sub(r'allow = \[[^\]]*\]', f'allow = [{caps}]', text)
         open(toml, "w").write(text)
     else:
@@ -332,7 +367,7 @@ def make_workspace(lang, task, ws, reference=False):
             subprocess.run([aiol_bin(), "new", os.path.join(d, "x")], check=True, capture_output=True)
             shutil.copy(os.path.join(d, "x", "AGENTS.md"), os.path.join(ws, "AGENTS.md"))
     shutil.copy(os.path.join(ROOT, "tasks", task, "task.md"), os.path.join(ws, "TASK.md"))
-    prompt = (EDIT_PROMPT if os.path.isdir(starter) else PROMPT).format(language=LANGUAGE_NAMES[lang])
+    prompt = (EDIT_PROMPT if os.path.isdir(starter) else SERVER_PROMPT if task_uses_serve(task) else PROMPT).format(language=LANGUAGE_NAMES[lang])
     open(os.path.join(ws, "PROMPT.md"), "w").write(prompt)
 
 

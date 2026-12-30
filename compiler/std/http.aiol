@@ -17,3 +17,43 @@ pub extern "aiol" fn get(url: Url) -> Result<Response, Error> uses net
 
 /// Send a POST request with `body`.
 pub extern "aiol" fn post(url: Url, body: Str) -> Result<Response, Error> uses net
+
+/// A server for HTTP requests to a port of this machine: `let server = http.listen(8080)?`, then
+/// `loop { let req = server.next() ... server.reply(Reply { status: 200, body: "ok" }) }`.
+pub type Server = Opaque
+
+/// A request to a `Server`.
+pub type Request = {
+  /// `GET`, `POST`, `PUT`, `DELETE`, ... as sent.
+  method: Str
+  /// The path as sent, without the query: `/items/a%20b`.
+  path: Str
+  /// The query, decoded: `?q=a+b&n=1` is `["q": "a b", "n": "1"]` (a repeated name keeps the last).
+  query: Map<Str, Str>
+  /// The headers, with lower-case names: `req.headers["content-type"]`.
+  headers: Map<Str, Str>
+  /// The body as text (invalid UTF-8 becomes U+FFFD).
+  body: Str
+}
+
+/// The answer to a request; the `content-type` is `text/plain; charset=utf-8` unless `headers` sets it.
+pub type Reply = {
+  status: Int = 200
+  body: Str = ""
+  /// Such as `["location": "/new"]`.
+  headers: Map<Str, Str> = [:]
+}
+
+/// Start a server on `port` (0 picks a free one) that only this machine can reach (127.0.0.1).
+pub extern "aiol" fn listen(port: Int) -> Result<Server, Error> uses serve
+
+impl Server {
+  /// The port it listens on.
+  pub extern "aiol" fn port(self) -> Int
+  /// Wait for the next request. Requests are handled one at a time: answer each with `reply`
+  /// before the next `next` (one left without a reply gets `500`).
+  pub extern "aiol" fn next(self) -> Request uses serve
+  /// Answer the request from the last `next`. A header name or value that could break the
+  /// response (a line break in it) is not sent: the request gets `500` instead.
+  pub extern "aiol" fn reply(self, reply: Reply) uses serve
+}

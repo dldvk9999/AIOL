@@ -2151,11 +2151,21 @@ impl<'c> Parser<'c> {
 
     fn parse_pattern(&mut self) -> PResult<Pattern> {
         let first = self.parse_single_pattern()?;
-        if !self.at(&Tok::Pipe) {
+        if !self.at(&Tok::Pipe) && !self.at_kw(Kw::Or) {
             return Ok(first);
         }
         let mut alts = vec![first];
-        while self.eat(&Tok::Pipe) {
+        loop {
+            if self.at_kw(Kw::Or) {
+                // `"a" or "b" =>`: patterns are joined with `|`, as in Rust.
+                let sp = self.bump().span;
+                self.diags.push(
+                    Diagnostic::error("E0010", sp, "patterns are joined with `|`: `\"GET\" | \"HEAD\" =>`")
+                        .fix(Fix::new("Replace `or` with `|`", vec![Edit { span: sp, replacement: "|".into() }])),
+                );
+            } else if !self.eat(&Tok::Pipe) {
+                break;
+            }
             alts.push(self.parse_single_pattern()?);
         }
         let span = alts[0].span.to(alts.last().unwrap().span);

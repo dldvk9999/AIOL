@@ -1,0 +1,141 @@
+use std.env
+use std.http
+use std.http.{Reply, Request}
+use std.io
+
+type Entry = {
+  value: Str
+  version: Int
+}
+
+type Store = {
+  entries: Map<Str, Entry>
+  writes: Int
+}
+
+fn is_key(k: Str) -> Bool {
+  let n = k.char_count()
+  n >= 1 and n <= 64 and k.chars().all(|c| c.is_ascii_letter() or c.is_ascii_digit() or c == "." or c == "_" or c == "-")
+}
+
+fn text(status: Int, body: Str) -> Reply {
+  Reply { status, body }
+}
+
+fn not_allowed(allow: Str) -> Reply {
+  Reply { status: 405, body: "method not allowed", headers: ["Allow": allow] }
+}
+
+fn etag(version: Int) -> Map<Str, Str> {
+  ["ETag": "\"${version}\""]
+}
+
+fn list(store: Store, req: Request) -> Reply {
+  let prefix = req.query["prefix"] ?? ""
+  var keys = store.entries.keys().filter(|k| k.starts_with(prefix)).sorted()
+  if let Some(limit) = req.query["limit"] {
+    let n = if limit.is_ascii_digit() and limit.byte_len() <= 4 { Int.parse(limit).unwrap_or(0) } else { 0 }
+    if n < 1 or n > 1000 {
+      return text(400, "bad limit")
+    }
+    keys = keys.take(n)
+  }
+  var body = ""
+  for k in keys {
+    let e = store.entries[k] ?? Entry { value: "", version: 0 }
+    body += "${k} ${e.version} ${e.value.byte_len()}\n"
+  }
+  text(200, body)
+}
+
+/// The reply, and the store after the request.
+pub fn handle(store: Store, req: Request) -> (Reply, Store) {
+  if req.path == "/kv" {
+    if req.method != "GET" {
+      return (not_allowed("GET"), store)
+    }
+    return (list(store, req), store)
+  }
+  if req.path == "/stats" {
+    if req.method != "GET" {
+      return (not_allowed("GET"), store)
+    }
+    let bytes = store.entries.values().map(|e| e.value.byte_len()).sum()
+    let body = "{\"keys\":${store.entries.len()},\"bytes\":${bytes},\"writes\":${store.writes}}"
+    return (Reply { body, headers: ["Content-Type": "application/json"] }, store)
+  }
+  let key = req.path.strip_prefix("/kv/") else {
+    return (text(404, "not found"), store)
+  }
+  if not is_key(key) {
+    return (text(400, "bad key"), store)
+  }
+  let current = store.entries[key]
+  match req.method {
+    "GET" => match current {
+      Some(e) => (Reply { body: e.value, headers: etag(e.version) }, store)
+      none => (text(404, "not found"), store)
+    }
+    "PUT" | "DELETE" => {
+      if req.method == "PUT" and req.body.byte_len() > 1000 {
+        return (text(413, "too large"), store)
+      }
+      if let Some(want) = req.headers["if-match"] {
+        let ok = match current {
+          Some(e) => want == "\"${e.version}\""
+          none => false
+        }
+        if not ok {
+          return (text(412, "version mismatch"), store)
+        }
+      }
+      var next = store
+      if req.method == "PUT" {
+        let version = (current?.version ?? 0) + 1
+        next.entries[key] = Entry { value: req.body, version }
+        next.writes += 1
+        let status = if version == 1 { 201 } else { 200 }
+        return (Reply { status, body: if version == 1 { "created" } else { "updated" }, headers: etag(version) }, next)
+      }
+      if current == none {
+        return (text(404, "not found"), store)
+      }
+      next.entries.remove(key)
+      next.writes += 1
+      (Reply { status: 204 }, next)
+    }
+    _ => (not_allowed("GET, PUT, DELETE"), store)
+  }
+}
+
+fn port_of(args: List<Str>) -> Int? {
+  if args.len() != 2 or not args[1].is_ascii_digit() or args[1].byte_len() > 5 {
+    return none
+  }
+  let p = Int.parse(args[1]).unwrap_or(0)
+  if p < 1 or p > 65535 {
+    return none
+  }
+  p
+}
+
+pub fn main() uses io, env, serve {
+  let port = port_of(env.args()) else {
+    io.print("error: usage: main <port>")
+    env.exit(2)
+  }
+  let server = match http.listen(port) {
+    Ok(s) => s
+    Err(e) => {
+      io.print("error: ${e}")
+      env.exit(1)
+    }
+  }
+  var store = Store { entries: [:], writes: 0 }
+  loop {
+    let req = server.next()
+    let (reply, next) = handle(store, req)
+    store = next
+    server.reply(reply)
+  }
+}

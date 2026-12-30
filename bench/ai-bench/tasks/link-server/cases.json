@@ -1,0 +1,1276 @@
+{
+ "task": "link-server",
+ "cases": [
+  {
+   "name": "example",
+   "server": [
+    "{port}",
+    "s3cretTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "https://example.com/a?b=1",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=docs",
+     "body": "https://docs.example",
+     "status": 201,
+     "response": "docs",
+     "response_headers": {
+      "location": "/docs",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l1",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://example.com/a?b=1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l1/stats",
+     "check": [
+      "content-type"
+     ],
+     "status": 200,
+     "response": "{\"code\":\"l1\",\"url\":\"https://example.com/a?b=1\",\"visits\":1}",
+     "response_headers": {
+      "content-type": "application/json"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/docs",
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/docs",
+     "headers": {
+      "authorization": "Bearer s3cretTok3n"
+     },
+     "status": 204,
+     "response": "",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "javascript:alert(1)",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "counter skips chosen codes",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=l2",
+     "body": "http://two",
+     "status": 201,
+     "response": "l2",
+     "response_headers": {
+      "location": "/l2",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://a",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://b",
+     "status": 201,
+     "response": "l3",
+     "response_headers": {
+      "location": "/l3",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://c",
+     "status": 201,
+     "response": "l4",
+     "response_headers": {
+      "location": "/l4",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l3",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://b",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l4",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://c",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l2",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://two",
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "counter never goes back",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://a",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/l1",
+     "headers": {
+      "authorization": "Bearer Tok3nTok3n"
+     },
+     "status": 204,
+     "response": "",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://b",
+     "status": 201,
+     "response": "l2",
+     "response_headers": {
+      "location": "/l2",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l1",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l2",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://b",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=l1",
+     "body": "http://c",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l1",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://c",
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "visits count",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=go",
+     "body": "https://x.test/",
+     "status": 201,
+     "response": "go",
+     "response_headers": {
+      "location": "/go",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/go",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://x.test/",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/go?ref=1",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://x.test/",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/go",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://x.test/",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/go/stats",
+     "check": [
+      "content-type"
+     ],
+     "status": 200,
+     "response": "{\"code\":\"go\",\"url\":\"https://x.test/\",\"visits\":3}",
+     "response_headers": {
+      "content-type": "application/json"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/go/stats",
+     "check": [
+      "content-type"
+     ],
+     "status": 200,
+     "response": "{\"code\":\"go\",\"url\":\"https://x.test/\",\"visits\":3}",
+     "response_headers": {
+      "content-type": "application/json"
+     }
+    }
+   ]
+  },
+  {
+   "name": "custom codes",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=a",
+     "body": "http://a",
+     "status": 400,
+     "response": "bad code",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=Docs",
+     "body": "http://a",
+     "status": 400,
+     "response": "bad code",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=a_b",
+     "body": "http://a",
+     "status": 400,
+     "response": "bad code",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "body": "http://a",
+     "status": 400,
+     "response": "bad code",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "body": "http://a",
+     "status": 201,
+     "response": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "response_headers": {
+      "location": "/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=new-1",
+     "body": "http://a",
+     "status": 201,
+     "response": "new-1",
+     "response_headers": {
+      "location": "/new-1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=new-1",
+     "body": "http://b",
+     "status": 409,
+     "response": "code taken",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=links",
+     "body": "http://a",
+     "status": 409,
+     "response": "code taken",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=%6E%65w-2",
+     "body": "http://c",
+     "status": 201,
+     "response": "new-2",
+     "response_headers": {
+      "location": "/new-2",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/new-2",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://c",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=",
+     "body": "http://a",
+     "status": 400,
+     "response": "bad code",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "address checked before code",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=x",
+     "body": "ftp://a",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=ok1",
+     "body": "http://a",
+     "status": 201,
+     "response": "ok1",
+     "response_headers": {
+      "location": "/ok1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=ok1",
+     "body": "nope",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "unsafe addresses",
+   "security": true,
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "javascript:alert(1)",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "data:text/html,<b>x</b>",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "https://",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "HTTP://upper.case",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://a b",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://a\r\nSet-Cookie: x=1",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "https://exämple.com",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": " http://a",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "",
+     "status": 400,
+     "response": "bad url",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "stats escape quotes",
+   "security": true,
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=qq",
+     "body": "https://x.test/\"},\"visits\":99,\"x\":\"\\",
+     "status": 201,
+     "response": "qq",
+     "response_headers": {
+      "location": "/qq",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/qq",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://x.test/\"},\"visits\":99,\"x\":\"\\",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/qq/stats",
+     "check": [
+      "content-type"
+     ],
+     "status": 200,
+     "response": "{\"code\":\"qq\",\"url\":\"https://x.test/\\\"},\\\"visits\\\":99,\\\"x\\\":\\\"\\\\\",\"visits\":1}",
+     "response_headers": {
+      "content-type": "application/json"
+     }
+    }
+   ]
+  },
+  {
+   "name": "delete needs the token",
+   "security": true,
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links?code=keep",
+     "body": "http://a",
+     "status": 201,
+     "response": "keep",
+     "response_headers": {
+      "location": "/keep",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "headers": {
+      "authorization": "Bearer wrongtoken"
+     },
+     "status": 403,
+     "response": "forbidden",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "headers": {
+      "authorization": "Tok3nTok3n"
+     },
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "headers": {
+      "authorization": "Basic Tok3nTok3n"
+     },
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep?token=Tok3nTok3n",
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "headers": {
+      "authorization": "Bearer Tok3nTok3nX"
+     },
+     "status": 403,
+     "response": "forbidden",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/keep",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "http://a",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/nothing",
+     "headers": {
+      "authorization": "Bearer Tok3nTok3n"
+     },
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/nothing",
+     "status": 401,
+     "response": "unauthorized",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": "Bearer"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/keep",
+     "headers": {
+      "authorization": "Bearer Tok3nTok3n"
+     },
+     "status": 204,
+     "response": "",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/keep",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "methods not allowed",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/links",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "POST",
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "PUT",
+     "path": "/links",
+     "body": "http://a",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "POST",
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links?code=m1",
+     "body": "http://a",
+     "status": 201,
+     "response": "m1",
+     "response_headers": {
+      "location": "/m1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/m1",
+     "body": "x",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "GET, DELETE",
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "PUT",
+     "path": "/m1/stats",
+     "body": "x",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "GET",
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/m1/stats",
+     "headers": {
+      "authorization": "Bearer Tok3nTok3n"
+     },
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "GET",
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "/zz",
+     "body": "x",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "location": null,
+      "allow": "GET, DELETE",
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown paths",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/Upper",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a/b",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a/stats/x",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/a/b",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links/x",
+     "body": "http://a",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/links/stats",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l1",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "location": null,
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "same address twice",
+   "server": [
+    "{port}",
+    "Tok3nTok3n"
+   ],
+   "check_headers": [
+    "location",
+    "allow",
+    "www-authenticate"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "https://same.test",
+     "status": 201,
+     "response": "l1",
+     "response_headers": {
+      "location": "/l1",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "POST",
+     "path": "/links",
+     "body": "https://same.test",
+     "status": 201,
+     "response": "l2",
+     "response_headers": {
+      "location": "/l2",
+      "allow": null,
+      "www-authenticate": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/l2",
+     "status": 302,
+     "response": "",
+     "response_headers": {
+      "location": "https://same.test",
+      "allow": null,
+      "www-authenticate": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "usage",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "error: usage: main <port> <token>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "short token",
+   "steps": [
+    {
+     "args": [
+      "8080",
+      "short"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port> <token>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "token with a symbol",
+   "steps": [
+    {
+     "args": [
+      "8080",
+      "abcdefgh!"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port> <token>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "bad port",
+   "steps": [
+    {
+     "args": [
+      "99999",
+      "Tok3nTok3n"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port> <token>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "one argument",
+   "steps": [
+    {
+     "args": [
+      "8080"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port> <token>\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

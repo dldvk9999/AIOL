@@ -1,5 +1,6 @@
 /* AIOL C runtime: platform layer (Linux, macOS, Windows), effects, panics,
  * program entry and the test runner. */
+#include <ctype.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -7,7 +8,13 @@
 #include <direct.h>
 #include <io.h>
 #include <shellapi.h>
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #else
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <sys/time.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <dirent.h>
@@ -512,6 +519,330 @@ static AV net_request(const char* method, AV url, AV body) {
 }
 static AV rt_std_http_get(AV url) { return net_request("GET", url, AV_UNIT); }
 static AV rt_std_http_post(AV url, AV body) { return net_request("POST", url, body); }
+
+/* ---------------------------------------------------------------- HTTP server (`serve`)
+ * One request at a time: `next` accepts a connection and reads one request, `reply` answers it
+ * and closes the connection. Servers listen on 127.0.0.1 only. */
+#ifdef _WIN32
+typedef SOCKET asock;
+#define ASOCK_BAD INVALID_SOCKET
+#define asock_close closesocket
+#define ASHUT_WR SD_SEND
+#else
+typedef int asock;
+#define ASOCK_BAD (-1)
+#define asock_close close
+#define ASHUT_WR SHUT_WR
+#endif
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0
+#endif
+#define SRV_MAX_HEAD (64 * 1024)
+#define SRV_MAX_BODY (16 * 1024 * 1024)
+typedef struct ASrv { asock fd; int port; asock pending; int head; } ASrv;
+static ASrv* g_srv;
+static int64_t g_nsrv;
+
+static const char* srv_reason(int s) {
+  switch (s) {
+    case 200: return "OK"; case 201: return "Created"; case 202: return "Accepted"; case 204: return "No Content";
+    case 301: return "Moved Permanently"; case 302: return "Found"; case 303: return "See Other"; case 304: return "Not Modified";
+    case 307: return "Temporary Redirect"; case 308: return "Permanent Redirect";
+    case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden"; case 404: return "Not Found";
+    case 405: return "Method Not Allowed"; case 406: return "Not Acceptable"; case 409: return "Conflict"; case 410: return "Gone";
+    case 411: return "Length Required"; case 412: return "Precondition Failed"; case 413: return "Content Too Large";
+    case 415: return "Unsupported Media Type"; case 422: return "Unprocessable Content"; case 429: return "Too Many Requests";
+    case 431: return "Request Header Fields Too Large";
+    case 500: return "Internal Server Error"; case 501: return "Not Implemented"; case 503: return "Service Unavailable";
+    default: return "Status";
+  }
+}
+static int srv_send_all(asock c, const char* d, size_t n) {
+  while (n > 0) {
+    int k = (int)send(c, d, (int)(n > 1 << 30 ? 1 << 30 : n), MSG_NOSIGNAL);
+    if (k <= 0) return 0;
+    d += k;
+    n -= (size_t)k;
+  }
+  return 1;
+}
+static void srv_finish(asock c) {
+  shutdown(c, ASHUT_WR);
+  asock_close(c);
+}
+/* A short plain-text answer from the runtime itself (bad requests, a missing reply). */
+static void srv_plain(asock c, int status, const char* body) {
+  char h[256];
+  int n = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\ncontent-type: text/plain; charset=utf-8\r\ncontent-length: %d\r\nconnection: close\r\n\r\n", status, srv_reason(status), (int)strlen(body));
+  if (srv_send_all(c, h, (size_t)n)) srv_send_all(c, body, strlen(body));
+  srv_finish(c);
+}
+/* Text from the network: invalid UTF-8 becomes U+FFFD. */
+static AV srv_text(const char* s, int64_t n) {
+  SB b = {0};
+  sb_add(&b, s, n);
+  return sb_done_text(&b);
+}
+static int srv_hex(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+/* `a+b%20c` → `a b c`; a bad `%` escape stays as it is. */
+static AV srv_decode(const char* s, int64_t n) {
+  SB b = {0};
+  for (int64_t i = 0; i < n; i++) {
+    if (s[i] == '+') sb_putc(&b, ' ');
+    else if (s[i] == '%' && i + 2 < n && srv_hex(s[i + 1]) >= 0 && srv_hex(s[i + 2]) >= 0) {
+      sb_putc(&b, (char)(srv_hex(s[i + 1]) * 16 + srv_hex(s[i + 2])));
+      i += 2;
+    } else sb_putc(&b, s[i]);
+  }
+  return sb_done_text(&b);
+}
+static int srv_ieq(const char* a, const char* b) {
+  for (; *a && *b; a++, b++) if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+  return *a == *b;
+}
+/* Read one request from `c`. 0 = `*out` is the request; an HTTP status = answer that and drop
+ * the connection; -1 = the client went away. */
+static int srv_read(asock c, AV* out, int* is_head) {
+  SB b = {0};
+  int64_t end = -1;
+  char buf[8192];
+  while (end < 0) {
+    int k = (int)recv(c, buf, sizeof buf, 0);
+    if (k <= 0) { free(b.d); return -1; }
+    sb_add(&b, buf, k);
+    for (int64_t i = b.len - k < 3 ? 0 : b.len - k - 3; i + 3 < b.len; i++) {
+      if (memcmp(b.d + i, "\r\n\r\n", 4) == 0) { end = i; break; }
+    }
+    if (end < 0 && b.len > SRV_MAX_HEAD) { free(b.d); return 431; }
+  }
+  /* Request line: METHOD SP TARGET SP HTTP/1.x */
+  char* line_end = memchr(b.d, '\r', (size_t)end + 1);
+  int64_t ll = line_end ? line_end - b.d : end;
+  char* sp1 = memchr(b.d, ' ', (size_t)ll);
+  char* sp2 = sp1 ? memchr(sp1 + 1, ' ', (size_t)(ll - (sp1 + 1 - b.d))) : NULL;
+  if (!sp1 || !sp2 || sp1 == b.d || sp2 == sp1 + 1 || strncmp(sp2 + 1, "HTTP/1.", 7) != 0) { free(b.d); return 400; }
+  AV method = srv_text(b.d, sp1 - b.d);
+  const char* target = sp1 + 1;
+  int64_t tn = sp2 - target;
+  const char* q = memchr(target, '?', (size_t)tn);
+  AV path = srv_text(target, q ? q - target : tn);
+  AV query = aiol_map_new(0);
+  if (q) {
+    const char* p = q + 1;
+    const char* qend = target + tn;
+    while (p < qend) {
+      const char* amp = memchr(p, '&', (size_t)(qend - p));
+      const char* pe = amp ? amp : qend;
+      if (pe > p) {
+        const char* eq = memchr(p, '=', (size_t)(pe - p));
+        AV k = srv_decode(p, (eq ? eq : pe) - p);
+        AV v = eq ? srv_decode(eq + 1, pe - eq - 1) : aiol_cstr("");
+        map_put(MAP(query), k, v);
+        aiol_release(k);
+        aiol_release(v);
+      }
+      p = pe + 1;
+    }
+  }
+  /* Headers: lower-case names, values without surrounding spaces; a repeated name is joined with ", ". */
+  AV headers = aiol_map_new(0);
+  int64_t clen = 0;
+  int chunked = 0, expect100 = 0;
+  int64_t pos = ll + 2;
+  while (pos < end) {
+    char* e = memchr(b.d + pos, '\r', (size_t)(end - pos + 1));
+    int64_t le = e ? e - b.d : end;
+    char* colon = memchr(b.d + pos, ':', (size_t)(le - pos));
+    if (!colon || colon == b.d + pos) { aiol_release(method); aiol_release(path); aiol_release(query); aiol_release(headers); free(b.d); return 400; }
+    SB nb = {0};
+    for (char* x = b.d + pos; x < colon; x++) sb_putc(&nb, (char)tolower((unsigned char)*x));
+    const char* vs = colon + 1;
+    const char* ve = b.d + le;
+    while (vs < ve && (*vs == ' ' || *vs == '\t')) vs++;
+    while (ve > vs && (ve[-1] == ' ' || ve[-1] == '\t')) ve--;
+    AV name = sb_done(&nb);
+    AV val = srv_text(vs, ve - vs);
+    int64_t at = map_find(MAP(headers), name);
+    if (at >= 0) {
+      SB jb = {0};
+      sb_add(&jb, STR(MAP(headers)->vals[at])->d, STR(MAP(headers)->vals[at])->len);
+      sb_puts(&jb, ", ");
+      sb_add(&jb, STR(val)->d, STR(val)->len);
+      aiol_release(val);
+      val = sb_done(&jb);
+    }
+    if (strcmp(STR(name)->d, "content-length") == 0) {
+      clen = 0;
+      if (STR(val)->len == 0 || STR(val)->len > 12) clen = -1;
+      for (int64_t i = 0; clen >= 0 && i < STR(val)->len; i++) {
+        char d = STR(val)->d[i];
+        if (d < '0' || d > '9') clen = -1;
+        else clen = clen * 10 + (d - '0');
+      }
+    }
+    if (strcmp(STR(name)->d, "transfer-encoding") == 0) chunked = 1;
+    if (strcmp(STR(name)->d, "expect") == 0 && srv_ieq(STR(val)->d, "100-continue")) expect100 = 1;
+    map_put(MAP(headers), name, val);
+    aiol_release(name);
+    aiol_release(val);
+    pos = le + 2;
+  }
+  int bad = chunked ? 411 : clen < 0 ? 400 : clen > SRV_MAX_BODY ? 413 : 0;
+  if (bad) { aiol_release(method); aiol_release(path); aiol_release(query); aiol_release(headers); free(b.d); return bad; }
+  /* The body: what came with the head, then the rest. */
+  SB body = {0};
+  int64_t have = b.len - (end + 4);
+  if (have > clen) have = clen;
+  sb_add(&body, b.d + end + 4, have);
+  free(b.d);
+  if (body.len < clen && expect100) srv_send_all(c, "HTTP/1.1 100 Continue\r\n\r\n", 25);
+  while (body.len < clen) {
+    int64_t want = clen - body.len;
+    int k = (int)recv(c, buf, (int)(want < (int64_t)sizeof buf ? want : (int64_t)sizeof buf), 0);
+    if (k <= 0) { free(body.d); aiol_release(method); aiol_release(path); aiol_release(query); aiol_release(headers); return -1; }
+    sb_add(&body, buf, k);
+  }
+  *is_head = strcmp(STR(method)->d, "HEAD") == 0;
+  AV fs[5] = {method, path, query, headers, sb_done_text(&body)};
+  *out = std_rec("std.http.Request", NULL, 5, fs);
+  return 0;
+}
+
+static AV rt_std_http_listen(AV port) {
+  int64_t p = port.u.i;
+  if (p < 0 || p > 65535) return http_network_error("the port must be from 0 to 65535");
+#ifdef _WIN32
+  static int wsa_ready;
+  if (!wsa_ready) {
+    WSADATA wd;
+    if (WSAStartup(MAKEWORD(2, 2), &wd) != 0) return http_network_error("could not start networking");
+    wsa_ready = 1;
+  }
+#endif
+  asock fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd == ASOCK_BAD) return http_network_error("could not open a socket");
+  int one = 1;
+#ifdef _WIN32
+  setsockopt(fd, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char*)&one, sizeof one);
+#else
+  setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, (const char*)&one, sizeof one);
+#endif
+  struct sockaddr_in a;
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_port = htons((uint16_t)p);
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (bind(fd, (struct sockaddr*)&a, sizeof a) != 0 || listen(fd, 64) != 0) {
+    asock_close(fd);
+    char m[96];
+    snprintf(m, sizeof m, "cannot listen on port %lld (in use?)", (long long)p);
+    return http_network_error(m);
+  }
+  socklen_t alen = sizeof a;
+  getsockname(fd, (struct sockaddr*)&a, &alen);
+  g_srv = realloc(g_srv, sizeof(ASrv) * (size_t)(g_nsrv + 1));
+  g_srv[g_nsrv] = (ASrv){fd, ntohs(a.sin_port), ASOCK_BAD, 0};
+  return ok_owned(AV_INT(g_nsrv++));
+}
+static AV rt_std_http_Server_port(AV srv) { return AV_INT(g_srv[srv.u.i].port); }
+static AV rt_std_http_Server_next(AV srv) {
+  ASrv* s = &g_srv[srv.u.i];
+  if (s->pending != ASOCK_BAD) {
+    srv_plain(s->pending, 500, "the server did not reply\n");
+    s->pending = ASOCK_BAD;
+  }
+  fflush(stdout);
+  fflush(stderr);
+  for (;;) {
+    asock c = accept(s->fd, NULL, NULL);
+    if (c == ASOCK_BAD) continue;
+    /* A client that stops sending is dropped after 10 seconds. */
+#ifdef _WIN32
+    DWORD ms = 10000;
+    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char*)&ms, sizeof ms);
+#else
+    struct timeval tv = {10, 0};
+    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
+#endif
+    AV req;
+    int head = 0;
+    int st = srv_read(c, &req, &head);
+    if (st == 0) {
+      s->pending = c;
+      s->head = head;
+      return req;
+    }
+    if (st > 0) srv_plain(c, st, srv_reason(st));
+    else asock_close(c);
+  }
+}
+/* A header name is an HTTP token; a value has no line break or NUL. */
+static int srv_header_ok(AV name, AV val) {
+  if (name.k != K_STR || val.k != K_STR || STR(name)->len == 0) return 0;
+  for (int64_t i = 0; i < STR(name)->len; i++) {
+    unsigned char ch = (unsigned char)STR(name)->d[i];
+    if (!(isalnum(ch) || strchr("!#$%&'*+-.^_`|~", ch))) return 0;
+  }
+  for (int64_t i = 0; i < STR(val)->len; i++) {
+    unsigned char ch = (unsigned char)STR(val)->d[i];
+    if (ch == '\r' || ch == '\n' || ch == 0) return 0;
+  }
+  return 1;
+}
+static AV rt_std_http_Server_reply(AV srv, AV reply) {
+  ASrv* s = &g_srv[srv.u.i];
+  if (s->pending == ASOCK_BAD) aiol_panic("`reply` without a request: call `server.next()` first");
+  asock c = s->pending;
+  s->pending = ASOCK_BAD;
+  ARec* r = REC(reply);
+  int64_t status = r->f[0].u.i;
+  AV body = r->f[1];
+  AMap* hs = MAP(r->f[2]);
+  for (int64_t i = 0; i < hs->len; i++) {
+    if (!srv_header_ok(hs->keys[i], hs->vals[i])) {
+      fflush(stdout);
+      fprintf(stderr, "error: the reply header `%s` has a character that is not allowed; answered 500 instead\n", hs->keys[i].k == K_STR ? STR(hs->keys[i])->d : "?");
+      srv_plain(c, 500, "the server's reply was not valid\n");
+      return AV_UNIT;
+    }
+  }
+  if (status < 100 || status > 599) {
+    fflush(stdout);
+    fprintf(stderr, "error: reply status %lld is not 100 to 599; answered 500 instead\n", (long long)status);
+    srv_plain(c, 500, "the server's reply was not valid\n");
+    return AV_UNIT;
+  }
+  int no_body = status == 204 || status == 304 || status < 200;
+  SB h = {0};
+  char t[160];
+  snprintf(t, sizeof t, "HTTP/1.1 %d %s\r\n", (int)status, srv_reason((int)status));
+  sb_puts(&h, t);
+  int has_type = 0;
+  for (int64_t i = 0; i < hs->len; i++) {
+    const char* n = STR(hs->keys[i])->d;
+    if (srv_ieq(n, "content-length") || srv_ieq(n, "connection") || srv_ieq(n, "transfer-encoding")) continue;
+    if (srv_ieq(n, "content-type")) has_type = 1;
+    sb_add(&h, n, STR(hs->keys[i])->len);
+    sb_puts(&h, ": ");
+    sb_add(&h, STR(hs->vals[i])->d, STR(hs->vals[i])->len);
+    sb_puts(&h, "\r\n");
+  }
+  if (!has_type && !no_body) sb_puts(&h, "content-type: text/plain; charset=utf-8\r\n");
+  if (!no_body) {
+    snprintf(t, sizeof t, "content-length: %lld\r\n", (long long)STR(body)->len);
+    sb_puts(&h, t);
+  }
+  sb_puts(&h, "connection: close\r\n\r\n");
+  if (srv_send_all(c, h.d, (size_t)h.len) && !no_body && !s->head) srv_send_all(c, STR(body)->d, (size_t)STR(body)->len);
+  free(h.d);
+  srv_finish(c);
+  return AV_UNIT;
+}
 
 /* ---------------------------------------------------------------- program entry */
 static void aiol_init(int argc, char** argv, const ATd* tds, const AAdt* adts, int nadts) {

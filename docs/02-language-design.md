@@ -337,7 +337,7 @@ AIOL의 핵심 차별점이다. 함수가 **외부 세계에 하는 일(부작�
 | `io` | 표준 입출력, 로그 | `io.print`, `io.read_line` |
 | `fs` | 파일 시스템 | `fs.read_text`, `fs.write` |
 | `net` | 네트워크 클라이언트 | `http.get`, `ws.connect` |
-| `serve` | 네트워크 서버 (포트 열기) | `http.serve` |
+| `serve` | 네트워크 서버 (포트 열기) | `http.listen`, `server.next`, `server.reply` |
 | `time` | 현재 시각, 타이머, 대기 | `time.now`, `time.sleep` |
 | `rand` | 난수 | `rand.int` |
 | `env` | 환경변수, 명령행 인자 | `env.get`, `env.args` |

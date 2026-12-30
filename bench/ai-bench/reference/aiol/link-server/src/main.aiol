@@ -1,0 +1,148 @@
+use std.env
+use std.http
+use std.http.{Reply, Request}
+use std.io
+
+type Link = {
+  url: Str
+  visits: Int
+}
+
+type Links = {
+  by_code: Map<Str, Link>
+  counter: Int
+  token: Str
+}
+
+fn code_chars(s: Str) -> Bool {
+  s.chars().all(|c| (c >= "a" and c <= "z") or c.is_ascii_digit() or c == "-")
+}
+
+fn is_code(s: Str, min: Int) -> Bool {
+  s.byte_len() >= min and s.byte_len() <= 32 and code_chars(s)
+}
+
+fn good_url(u: Str) -> Bool {
+  let rest = u.strip_prefix("https://") ?? u.strip_prefix("http://") ?? ""
+  not rest.is_empty() and u.byte_len() <= 2000 and u.chars().all(|c| c >= "!" and c <= "~")
+}
+
+fn text(status: Int, body: Str) -> Reply {
+  Reply { status, body }
+}
+
+fn not_allowed(allow: Str) -> Reply {
+  Reply { status: 405, body: "method not allowed", headers: ["Allow": allow] }
+}
+
+fn jstr(s: Str) -> Str {
+  "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
+fn create(links: Links, req: Request) -> (Reply, Links) {
+  if not good_url(req.body) {
+    return (text(400, "bad url"), links)
+  }
+  var next = links
+  var code = ""
+  if let Some(chosen) = req.query["code"] {
+    if not is_code(chosen, 2) {
+      return (text(400, "bad code"), links)
+    }
+    if chosen == "links" or links.by_code.contains_key(chosen) {
+      return (text(409, "code taken"), links)
+    }
+    code = chosen
+  } else {
+    while next.by_code.contains_key("l${next.counter}") {
+      next.counter += 1
+    }
+    code = "l${next.counter}"
+    next.counter += 1
+  }
+  next.by_code[code] = Link { url: req.body, visits: 0 }
+  (Reply { status: 201, body: code, headers: ["Location": "/${code}"] }, next)
+}
+
+/// The reply, and the links after the request.
+pub fn handle(links: Links, req: Request) -> (Reply, Links) {
+  if req.path == "/links" {
+    if req.method != "POST" {
+      return (not_allowed("POST"), links)
+    }
+    return create(links, req)
+  }
+  let parts = req.path.strip_prefix("/").map(|p| p.split("/")) ?? []
+  if parts.is_empty() or not is_code(parts[0], 1) or parts.len() > 2 or (parts.len() == 2 and parts[1] != "stats") {
+    return (text(404, "not found"), links)
+  }
+  let code = parts[0]
+  let link = links.by_code[code]
+  if parts.len() == 2 {
+    if req.method != "GET" {
+      return (not_allowed("GET"), links)
+    }
+    let l = link else {
+      return (text(404, "not found"), links)
+    }
+    let body = "{\"code\":${jstr(code)},\"url\":${jstr(l.url)},\"visits\":${l.visits}}"
+    return (Reply { body, headers: ["Content-Type": "application/json"] }, links)
+  }
+  match req.method {
+    "GET" => {
+      let l = link else {
+        return (text(404, "not found"), links)
+      }
+      var next = links
+      next.by_code[code] = Link { ...l, visits: l.visits + 1 }
+      (Reply { status: 302, headers: ["Location": l.url] }, next)
+    }
+    "DELETE" => {
+      let auth = req.headers["authorization"] ?? ""
+      let given = auth.strip_prefix("Bearer ") else {
+        return (Reply { status: 401, body: "unauthorized", headers: ["WWW-Authenticate": "Bearer"] }, links)
+      }
+      if given != links.token {
+        return (text(403, "forbidden"), links)
+      }
+      if link == none {
+        return (text(404, "not found"), links)
+      }
+      var next = links
+      next.by_code.remove(code)
+      (Reply { status: 204 }, next)
+    }
+    _ => (not_allowed("GET, DELETE"), links)
+  }
+}
+
+fn args_ok(args: List<Str>) -> Bool {
+  if args.len() != 3 or not args[1].is_ascii_digit() or args[1].byte_len() > 5 {
+    return false
+  }
+  let p = Int.parse(args[1]).unwrap_or(0)
+  let t = args[2]
+  p >= 1 and p <= 65535 and t.byte_len() >= 8 and t.byte_len() <= 64 and t.chars().all(|c| c.is_ascii_letter() or c.is_ascii_digit())
+}
+
+pub fn main() uses io, env, serve {
+  let args = env.args()
+  if not args_ok(args) {
+    io.print("error: usage: main <port> <token>")
+    env.exit(2)
+  }
+  let server = match http.listen(Int.parse(args[1]).unwrap_or(0)) {
+    Ok(s) => s
+    Err(e) => {
+      io.print("error: ${e}")
+      env.exit(1)
+    }
+  }
+  var links = Links { by_code: [:], counter: 1, token: args[2] }
+  loop {
+    let req = server.next()
+    let (reply, next) = handle(links, req)
+    links = next
+    server.reply(reply)
+  }
+}

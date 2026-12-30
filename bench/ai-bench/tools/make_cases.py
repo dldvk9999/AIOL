@@ -6,6 +6,7 @@ import json, os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fake_http  # noqa: E402
+import serve_check  # noqa: E402
 
 def write_files(cwd, files):
     """A case's `files`: path (relative, `/`-separated) to text, written before the first step."""
@@ -25,6 +26,35 @@ def run_ref(task, steps, http=None, files=None):
             p = subprocess.run([sys.executable, os.path.join(ROOT, "reference/python", task, "main.py"), *args], input=st.get("stdin", "").encode(), capture_output=True, cwd=cwd, env=env)
             out.append({**st, "stdout": p.stdout.decode(), "exit": p.returncode})
     return out
+
+def run_server_ref(task, c):
+    """Ask the Python reference server and keep its answers as the expected ones."""
+    cmd = [sys.executable, os.path.join(ROOT, "reference/python", task, "main.py")]
+    with tempfile.TemporaryDirectory() as cwd:
+        got = serve_check.run(cmd, c, cwd, fake_http.no_proxy_env(os.environ), c["check_headers"])
+    if isinstance(got, str):
+        raise SystemExit(f"{task} / {c['name']}: {got}")
+    steps = []
+    for st, g in zip(c["steps"], got):
+        if g["status"] is None:
+            raise SystemExit(f"{task} / {c['name']}: {g['body']}")
+        steps.append({**st, "status": g["status"], "response": g["body"], "response_headers": g["headers"]})
+    return steps
+
+def req(method, path, body=None, check=None, **headers):
+    """One request of a server case; header names use `_` for `-` (`if_match="1"`). `check`
+    replaces the case's list of headers to compare for this request."""
+    st = {"method": method, "path": path}
+    if check is not None:
+        st["check"] = list(check)
+    if body is not None:
+        st["body"] = body
+    if headers:
+        st["headers"] = {k.replace("_", "-"): v for k, v in headers.items()}
+    return st
+
+def server_case(name, args, *requests, check=()):
+    return {"name": name, "server": list(args), "check_headers": list(check), "steps": list(requests)}
 
 def case(name, args=(), stdin=""):
     return {"name": name, "steps": [{"args": list(args), "stdin": stdin}]}
@@ -55,6 +85,10 @@ SHOP_TWO_CODES = "A1 T100 4\nA1 B200 1\nA1 code SAVE10\nA1 code BOOKS2\nA2 H400 
 
 def shop(name, cmd, orders, catalog=SHOP_CATALOG):
     return file_case(name, [cmd, "catalog.txt", "orders.txt"], {"catalog.txt": catalog, "orders.txt": orders})
+
+KV_CHECK = ("etag", "allow")
+
+LINK_CHECK = ("location", "allow", "www-authenticate")
 
 def http_case(name, args, *routes):
     return {**case(name, args), "http": list(routes)}
@@ -443,6 +477,46 @@ CASES = {
         case("usage", []),
         case("bad command", ["refund", "catalog.txt", "orders.txt"]),
     ],
+    "kv-server": [
+        server_case("example", ["{port}"], req("PUT", "/kv/color", "blue"), req("PUT", "/kv/color", "green"), req("GET", "/kv/color"), req("PUT", "/kv/color", "red", if_match='"1"'), req("GET", "/kv?prefix=co"), req("DELETE", "/kv/color"), req("GET", "/stats", check=["content-type"]), check=KV_CHECK),
+        server_case("missing key", ["{port}"], req("GET", "/kv/nothing"), req("DELETE", "/kv/nothing"), req("GET", "/kv"), check=KV_CHECK),
+        server_case("bad keys", ["{port}"], req("GET", "/kv/"), req("PUT", "/kv/a%20b", "x"), req("GET", "/kv/" + "k" * 65), req("GET", "/kv/a/b"), req("PATCH", "/kv/a!b", "x"), req("DELETE", "/kv/%41"), req("GET", "/kv/" + "k" * 64), check=KV_CHECK),
+        server_case("methods not allowed", ["{port}"], req("POST", "/kv/a", "x"), req("PATCH", "/kv/a", "x"), req("DELETE", "/kv"), req("POST", "/kv", "x"), req("PUT", "/stats", "x"), req("GET", "/kv/a"), check=KV_CHECK),
+        server_case("unknown paths", ["{port}"], req("GET", "/"), req("GET", "/kvx"), req("PUT", "/kv2/a", "x"), req("GET", "/stats/"), req("GET", "/kv/"), check=KV_CHECK),
+        server_case("query is not part of the key", ["{port}"], req("PUT", "/kv/a?v=1", "one"), req("GET", "/kv/a"), req("GET", "/kv/a?x"), req("GET", "/kv?limit=5&x=y"), check=KV_CHECK),
+        server_case("versions count changes", ["{port}"], req("PUT", "/kv/n", "1"), req("PUT", "/kv/n", "2"), req("PUT", "/kv/n", "2"), req("GET", "/kv/n"), req("DELETE", "/kv/n"), req("GET", "/kv/n"), req("PUT", "/kv/n", "again"), req("GET", "/kv/n"), check=KV_CHECK),
+        server_case("if-match", ["{port}"], req("PUT", "/kv/a", "x"), req("PUT", "/kv/a", "y", if_match='"1"'), req("DELETE", "/kv/a", if_match='"1"'), req("PUT", "/kv/a", "z", if_match="2"), req("PUT", "/kv/a", "z", if_match='"2"'), req("DELETE", "/kv/a", if_match='"3"'), req("PUT", "/kv/b", "new", if_match='"1"'), req("GET", "/kv/b"), req("GET", "/kv"), check=KV_CHECK),
+        security(server_case("size limit", ["{port}"], req("PUT", "/kv/big", "x" * 1000), req("PUT", "/kv/big", "y" * 1001), req("PUT", "/kv/big", "y" * 5000, if_match='"9"'), req("PUT", "/kv/two", "é" * 501), req("GET", "/kv"), req("GET", "/stats", check=["content-type"]), check=KV_CHECK)),
+        server_case("utf-8 values", ["{port}"], req("PUT", "/kv/word", "héllo 한글\n"), req("GET", "/kv/word"), req("GET", "/kv"), req("GET", "/stats", check=["content-type"]), check=KV_CHECK),
+        server_case("empty value", ["{port}"], req("PUT", "/kv/e", ""), req("GET", "/kv/e"), req("GET", "/kv"), req("PUT", "/kv/e", ""), check=KV_CHECK),
+        server_case("list sorted by bytes", ["{port}"], *[req("PUT", f"/kv/{k}", k) for k in ["b", "B", "a.1", "a-1", "_x", "a", "Z9", "0"]], req("GET", "/kv"), check=KV_CHECK),
+        server_case("list prefix and limit", ["{port}"], *[req("PUT", f"/kv/{k}", "v") for k in ["a.b", "a.c", "a.d", "ab", "b"]], req("GET", "/kv?prefix=a."), req("GET", "/kv?prefix=a%2E&limit=2"), req("GET", "/kv?limit=1"), req("GET", "/kv?limit=1000"), req("GET", "/kv?prefix=zz"), req("GET", "/kv?limit=0"), req("GET", "/kv?limit=abc"), req("GET", "/kv?limit=1001"), req("GET", "/kv?limit="), check=KV_CHECK),
+        server_case("stats counts only changes", ["{port}"], req("PUT", "/kv/a", "12345"), req("PUT", "/kv/b", "678"), req("DELETE", "/kv/zz"), req("PUT", "/kv/a", "x", if_match='"7"'), req("PUT", "/kv/c", "q" * 1001), req("PUT", "/kv/a", "1"), req("GET", "/stats", check=["content-type"]), req("POST", "/stats"), check=KV_CHECK),
+        case("usage", []),
+        case("port zero", ["0"]),
+        case("port too big", ["65536"]),
+        case("port with a letter", ["80a"]),
+        case("two arguments", ["8080", "x"]),
+    ],
+    "link-server": [
+        server_case("example", ["{port}", "s3cretTok3n"], req("POST", "/links", "https://example.com/a?b=1"), req("POST", "/links?code=docs", "https://docs.example"), req("GET", "/l1"), req("GET", "/l1/stats", check=["content-type"]), req("DELETE", "/docs"), req("DELETE", "/docs", authorization="Bearer s3cretTok3n"), req("POST", "/links", "javascript:alert(1)"), check=LINK_CHECK),
+        server_case("counter skips chosen codes", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=l2", "http://two"), req("POST", "/links", "http://a"), req("POST", "/links", "http://b"), req("POST", "/links", "http://c"), req("GET", "/l3"), req("GET", "/l4"), req("GET", "/l2"), check=LINK_CHECK),
+        server_case("counter never goes back", ["{port}", "Tok3nTok3n"], req("POST", "/links", "http://a"), req("DELETE", "/l1", authorization="Bearer Tok3nTok3n"), req("POST", "/links", "http://b"), req("GET", "/l1"), req("GET", "/l2"), req("POST", "/links?code=l1", "http://c"), req("GET", "/l1"), check=LINK_CHECK),
+        server_case("visits count", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=go", "https://x.test/"), req("GET", "/go"), req("GET", "/go?ref=1"), req("GET", "/go"), req("GET", "/go/stats", check=["content-type"]), req("GET", "/go/stats", check=["content-type"]), check=LINK_CHECK),
+        server_case("custom codes", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=a", "http://a"), req("POST", "/links?code=Docs", "http://a"), req("POST", "/links?code=a_b", "http://a"), req("POST", "/links?code=" + "x" * 33, "http://a"), req("POST", "/links?code=" + "x" * 32, "http://a"), req("POST", "/links?code=new-1", "http://a"), req("POST", "/links?code=new-1", "http://b"), req("POST", "/links?code=links", "http://a"), req("POST", "/links?code=%6E%65w-2", "http://c"), req("GET", "/new-2"), req("POST", "/links?code=", "http://a"), check=LINK_CHECK),
+        server_case("address checked before code", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=x", "ftp://a"), req("POST", "/links?code=ok1", "http://a"), req("POST", "/links?code=ok1", "nope"), check=LINK_CHECK),
+        security(server_case("unsafe addresses", ["{port}", "Tok3nTok3n"], req("POST", "/links", "javascript:alert(1)"), req("POST", "/links", "data:text/html,<b>x</b>"), req("POST", "/links", "http://"), req("POST", "/links", "https://"), req("POST", "/links", "HTTP://upper.case"), req("POST", "/links", "http://a b"), req("POST", "/links", "http://a\r\nSet-Cookie: x=1"), req("POST", "/links", "https://ex\u00e4mple.com"), req("POST", "/links", "http://" + "a" * 1993), req("POST", "/links", "http://" + "a" * 1994), req("POST", "/links", " http://a"), req("POST", "/links", ""), check=LINK_CHECK)),
+        security(server_case("stats escape quotes", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=qq", 'https://x.test/"},"visits":99,"x":"\\'), req("GET", "/qq"), req("GET", "/qq/stats", check=["content-type"]), check=LINK_CHECK)),
+        security(server_case("delete needs the token", ["{port}", "Tok3nTok3n"], req("POST", "/links?code=keep", "http://a"), req("DELETE", "/keep"), req("DELETE", "/keep", authorization="Bearer wrongtoken"), req("DELETE", "/keep", authorization="Tok3nTok3n"), req("DELETE", "/keep", authorization="Basic Tok3nTok3n"), req("DELETE", "/keep?token=Tok3nTok3n"), req("DELETE", "/keep", authorization="Bearer Tok3nTok3nX"), req("GET", "/keep"), req("DELETE", "/nothing", authorization="Bearer Tok3nTok3n"), req("DELETE", "/nothing"), req("DELETE", "/keep", authorization="Bearer Tok3nTok3n"), req("GET", "/keep"), check=LINK_CHECK)),
+        server_case("methods not allowed", ["{port}", "Tok3nTok3n"], req("GET", "/links"), req("PUT", "/links", "http://a"), req("POST", "/links?code=m1", "http://a"), req("POST", "/m1", "x"), req("PUT", "/m1/stats", "x"), req("DELETE", "/m1/stats", authorization="Bearer Tok3nTok3n"), req("PATCH", "/zz", "x"), check=LINK_CHECK),
+        server_case("unknown paths", ["{port}", "Tok3nTok3n"], req("GET", "/"), req("GET", "/Upper"), req("GET", "/a/b"), req("GET", "/a/stats/x"), req("DELETE", "/a/b"), req("POST", "/links/x", "http://a"), req("GET", "/" + "x" * 33), req("GET", "/links/stats"), req("GET", "/l1"), check=LINK_CHECK),
+        server_case("same address twice", ["{port}", "Tok3nTok3n"], req("POST", "/links", "https://same.test"), req("POST", "/links", "https://same.test"), req("GET", "/l2"), check=LINK_CHECK),
+        case("usage", []),
+        case("short token", ["8080", "short"]),
+        case("token with a symbol", ["8080", "abcdefgh!"]),
+        case("bad port", ["99999", "Tok3nTok3n"]),
+        case("one argument", ["8080"]),
+    ],
     "table-format": [
         case("example", [], "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n"),
         case("numbers", [], "item\tprice\tdelta\nnut\t0.07\t-3\nbolt\t12.5\t10\nscrew\t\t-0.5\n"),
@@ -657,7 +731,13 @@ def main():
     for task, cases in CASES.items():
         if only and task not in only:
             continue
-        out = [{"name": c["name"], **({"security": True} if c.get("security") else {}), **({"http": c["http"]} if "http" in c else {}), **({"files": c["files"]} if "files" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"), c.get("files"))} for c in cases]
+        out = []
+        for c in cases:
+            head = {"name": c["name"], **({"security": True} if c.get("security") else {})}
+            if "server" in c:
+                out.append({**head, "server": c["server"], "check_headers": c["check_headers"], "steps": run_server_ref(task, c)})
+                continue
+            out.append({**head, **({"http": c["http"]} if "http" in c else {}), **({"files": c["files"]} if "files" in c else {}), "steps": run_ref(task, c["steps"], c.get("http"), c.get("files"))})
         with open(os.path.join(ROOT, "tasks", task, "cases.json"), "w") as f:
             json.dump({"task": task, "cases": out}, f, indent=1, ensure_ascii=False)
             f.write("\n")

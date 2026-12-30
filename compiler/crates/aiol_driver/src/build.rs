@@ -157,7 +157,7 @@ pub fn compile_c(source: &str, target: &str, c_path: &Path, exe: &Path, release:
     cmd.arg("-lm");
     match target {
         "windows" => {
-            cmd.args(["-lwinhttp", "-lshell32"]);
+            cmd.args(["-lwinhttp", "-lshell32", "-lws2_32"]);
         }
         "linux" => {
             cmd.args(["-ldl", "-pthread"]);

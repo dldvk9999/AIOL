@@ -110,7 +110,7 @@ use std.json
     json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
     enum json.Value { Null, Bool(value: Bool), Int(value: Int), Float(value: Float), Str(value: Str), Array(items: List<Value>), Object(fields: Map<Str, Value>) }
-Also in std, listed by `aiol spec std <name>`: http (get/post, uses net) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet
+Also in std, listed by `aiol spec std <name>`: http (get/post/listen, uses net serve) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).
