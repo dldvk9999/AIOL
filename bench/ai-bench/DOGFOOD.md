@@ -304,6 +304,10 @@ see the README). Rows 102–110 came from writing the references, rows 111–114
 | 112 | `let Ok(v) = f() else { ... }` took the else branch for `Ok(none)` when `f` returns `Result<T?, E>` (it was rewritten to `f().ok()`). Found by the `kv-server` run | `let Ok(..) =` is a refutable pattern like any other |
 | 113 | Two functions of the same name with different parameter counts crashed the checker (found while adding a conformance test) | E1007 as for any other duplicate |
 | 114 | `fs.read_text` of a directory gave empty text on Linux (`csv-join` run) | an error (`Is a directory`) |
+| 115 | `Map.remove` (and `Set.remove`) moved every later entry and dropped the hash index, so the next lookup rebuilt it: 20,000 removals took 1.9 s. Found by the second `csv-join` run, which avoided `remove` | a removed slot is marked and the map is compacted once half its slots are removed (insertion order kept): 0.009 s |
+
+The second AIOL round with rows 111–114 fixed (`results/new9b-2026-12-30`): every case passed and
+tokens fell from 752k to 645k (+16% against Python, was +35%).
 
 Two task specs were at fault, not the languages: they said "print" for error messages without saying
 where. Every run sent the usage errors of the two servers and `md-lite` to standard error, and the

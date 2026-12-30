@@ -559,6 +559,34 @@ runs in one session ([results/new9-2026-12-30](results/new9-2026-12-30)). Hidden
 - The runs also found a wrong `let Ok(v) = f() else` for `Result<T?, E>` and empty text from
   reading a directory. These and the slow `mut self` are fixed after the runs (DOGFOOD round 16).
 
+### The nine new tasks again, AIOL with the fixes
+
+Compiler `f7e3651` (the slow `mut self`, `let Ok(..) else`, reading a directory, `fs.info` in the
+card) and the clarified specs. One AIOL run of each task, later in the same session
+([results/new9b-2026-12-30](results/new9b-2026-12-30)); the other languages are the runs above.
+
+| task | AIOL before | AIOL after | Python | TypeScript | Rust |
+|---|---|---|---|---|---|
+| `door-lock` | 61.4k | 63.0k | 50.7k | 50.7k | 54.5k |
+| `rate-limit` | 83.1k | 68.6k | 50.5k | 53.7k | 52.6k |
+| `csv-join` | 78.4k | 72.3k | 57.7k | 58.9k | 65.6k |
+| `json-flatten` | 127.0k | 103.4k | 79.4k | 71.0k | 83.9k |
+| `md-lite` | 76.4k | 69.8k | 56.2k | 64.7k | 59.4k |
+| `dir-report` | 80.5k | 61.7k | 51.7k | 53.2k | 54.0k |
+| `shop-edit` | 69.5k | 65.0k | 53.1k | 56.5k | 59.5k |
+| `kv-server` | 85.0k | 72.7k | 73.9k | 81.3k | 85.3k |
+| `link-server` | 90.0k | 69.0k | 83.0k | 80.7k | 89.4k |
+| **total** | **752k** | **645k** | **556k** | **571k** | **604k** |
+
+- All nine runs passed every hidden case, scored strictly (230/230).
+- AIOL used 14% fewer tokens: +16% against Python, +13% against TypeScript, +7% against Rust
+  (before: +35%, +32%, +24%). On the two servers AIOL is now level with or below the others.
+- No run worked around a slow `mut self` any more; `dir-report` found `fs.info` in the card and
+  searched nothing. What is left is about 10–15k tokens per task, close to the size of the card,
+  which only AIOL's agent reads.
+- The `csv-join` run found one more slow spot: `Map.remove` rebuilt the map's index on every
+  call (20,000 removals took 1.9 s). Removed slots are now marked and compacted later (0.009 s).
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

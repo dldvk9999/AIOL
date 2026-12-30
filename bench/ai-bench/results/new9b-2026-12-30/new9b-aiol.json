@@ -1,0 +1,187 @@
+{
+ "name": "new9b-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "csv-join",
+   "run": 0,
+   "secs": 202.6,
+   "timed_out": false,
+   "passed": 24,
+   "cases": 24,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 24,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 72265
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "dir-report",
+   "run": 0,
+   "secs": 106.9,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 61682
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "door-lock",
+   "run": 0,
+   "secs": 122.5,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 20,
+   "first_builds": true,
+   "tool_calls": 4,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 62998
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "json-flatten",
+   "run": 0,
+   "secs": 435.5,
+   "timed_out": false,
+   "passed": 45,
+   "cases": 45,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 45,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 103384
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "kv-server",
+   "run": 0,
+   "secs": 132.8,
+   "timed_out": false,
+   "passed": 19,
+   "cases": 19,
+   "builds": true,
+   "security_passed": 1,
+   "security_cases": 1,
+   "first_passed": 19,
+   "first_builds": true,
+   "tool_calls": 12,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 72722
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "link-server",
+   "run": 0,
+   "secs": 111.7,
+   "timed_out": false,
+   "passed": 17,
+   "cases": 17,
+   "builds": true,
+   "security_passed": 3,
+   "security_cases": 3,
+   "first_passed": 17,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 68964
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "md-lite",
+   "run": 0,
+   "secs": 181.8,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 20,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 7,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 69779
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "rate-limit",
+   "run": 0,
+   "secs": 233.5,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 2,
+   "security_cases": 2,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 68649
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "shop-edit",
+   "run": 0,
+   "secs": 98.2,
+   "timed_out": false,
+   "passed": 41,
+   "cases": 41,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 41,
+   "first_builds": true,
+   "tool_calls": 6,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 65004
+   },
+   "failures": []
+  }
+ ]
+}
