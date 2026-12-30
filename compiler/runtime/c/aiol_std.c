@@ -666,12 +666,12 @@ static AV rt_List_sum(int td, AV xs) {
 }
 
 /* ---------------------------------------------------------------- Map / Set */
-static AV rt_Map_len(AV m) { return AV_INT(MAP(m)->len); }
-static AV rt_Map_is_empty(AV m) { return AV_BOOL(MAP(m)->len == 0); }
+static AV rt_Map_len(AV m) { return AV_INT(MAP_RAW(m)->len - MAP_RAW(m)->dead); }
+static AV rt_Map_is_empty(AV m) { return AV_BOOL(MAP_RAW(m)->len == MAP_RAW(m)->dead); }
 static AV rt_Map_get(AV m, AV k) { return aiol_map_get(m, k); }
-static AV rt_Map_contains_key(AV m, AV k) { return AV_BOOL(map_find(MAP(m), k) >= 0); }
+static AV rt_Map_contains_key(AV m, AV k) { return AV_BOOL(map_find(MAP_RAW(m), k) >= 0); }
 static AV rt_Map_insert(AV* m, AV k, AV v) { aiol_map_set(m, k, v); return AV_UNIT; }
-static AV rt_Map_remove(AV* m, AV k) { make_unique(m); map_del(MAP(*m), k); return AV_UNIT; }
+static AV rt_Map_remove(AV* m, AV k) { make_unique(m); map_del(MAP_RAW(*m), k); return AV_UNIT; }
 static AV rt_Map_keys(AV m) { return aiol_list_of(MAP(m)->len, MAP(m)->keys); }
 static AV rt_Map_values(AV m) { return aiol_list_of(MAP(m)->len, MAP(m)->vals); }
 static AV rt_Map_entries(AV m) {
@@ -687,11 +687,11 @@ static AV rt_Set_from(AV xs) {
   for (int64_t i = 0; i < LEN(xs); i++) map_put(MAP(s), AT(xs, i), AV_UNIT);
   return s;
 }
-static AV rt_Set_len(AV s) { return AV_INT(MAP(s)->len); }
-static AV rt_Set_is_empty(AV s) { return AV_BOOL(MAP(s)->len == 0); }
-static AV rt_Set_contains(AV s, AV x) { return AV_BOOL(map_find(MAP(s), x) >= 0); }
-static AV rt_Set_insert(AV* s, AV x) { make_unique(s); map_put(MAP(*s), x, AV_UNIT); return AV_UNIT; }
-static AV rt_Set_remove(AV* s, AV x) { make_unique(s); map_del(MAP(*s), x); return AV_UNIT; }
+static AV rt_Set_len(AV s) { return AV_INT(MAP_RAW(s)->len - MAP_RAW(s)->dead); }
+static AV rt_Set_is_empty(AV s) { return AV_BOOL(MAP_RAW(s)->len == MAP_RAW(s)->dead); }
+static AV rt_Set_contains(AV s, AV x) { return AV_BOOL(map_find(MAP_RAW(s), x) >= 0); }
+static AV rt_Set_insert(AV* s, AV x) { make_unique(s); map_put(MAP_RAW(*s), x, AV_UNIT); return AV_UNIT; }
+static AV rt_Set_remove(AV* s, AV x) { make_unique(s); map_del(MAP_RAW(*s), x); return AV_UNIT; }
 static AV rt_Set_to_list(AV s) { return aiol_list_of(MAP(s)->len, MAP(s)->keys); }
 
 /* ---------------------------------------------------------------- Opt / Result */

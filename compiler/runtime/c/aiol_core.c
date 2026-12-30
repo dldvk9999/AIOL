@@ -14,7 +14,8 @@
 #include <errno.h>
 #include <time.h>
 
-enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO, K_DEC };
+/* K_TOMB marks a removed map slot (never a value; see map_del). */
+enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_TOMB, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO, K_DEC };
 #define ADT_TUPLE (-1)
 #define ADT_RESULT (-2)
 #define ADT_NET (-3)
@@ -24,7 +25,10 @@ typedef struct AV { int32_t k; int32_t pad; union { int64_t i; double f; AObj* o
 typedef struct AStr { int64_t rc; int64_t len; char d[]; } AStr;
 typedef struct AList { int64_t rc; int64_t len, cap; AV* items; } AList;
 /* Insertion-ordered hash map; a set has vals == NULL. */
-typedef struct AMap { int64_t rc; int64_t len, cap; AV* keys; AV* vals; int64_t* idx; int64_t icap; } AMap;
+/* `len` slots, `dead` of them removed (K_TOMB keys) until the next compaction: removing is O(1)
+   amortized and keeps the insertion order. MAP() gives a compacted map; MAP_RAW() is for the few
+   operations that work around removed slots (find, put, remove, len). */
+typedef struct AMap { int64_t rc; int64_t len, cap; AV* keys; AV* vals; int64_t* idx; int64_t icap; int64_t dead; } AMap;
 typedef struct ARec { int64_t rc; int32_t adt, tag; int64_t n; AV f[]; } ARec;
 typedef AV (*AFnPtr)(AV* caps, AV* args);
 typedef struct AClo { int64_t rc; AFnPtr fn; int64_t n; AV caps[]; } AClo;
@@ -37,7 +41,9 @@ typedef struct AClo { int64_t rc; AFnPtr fn; int64_t n; AV caps[]; } AClo;
 #define IS_HEAP(v) ((v).k >= K_STR)
 #define STR(v) ((AStr*)(v).u.o)
 #define LIST(v) ((AList*)(v).u.o)
-#define MAP(v) ((AMap*)(v).u.o)
+#define MAP_RAW(v) ((AMap*)(v).u.o)
+static AMap* map_live(AMap* m);
+#define MAP(v) map_live(MAP_RAW(v))
 #define REC(v) ((ARec*)(v).u.o)
 #define CLO(v) ((AClo*)(v).u.o)
 #define IMMORTAL ((int64_t)1 << 60)
@@ -94,7 +100,7 @@ static void aiol_free(AV v) {
       break;
     }
     case K_MAP: case K_SET: {
-      AMap* m = MAP(v);
+      AMap* m = MAP_RAW(v);
       for (int64_t i = 0; i < m->len; i++) {
         aiol_release(m->keys[i]);
         if (m->vals) aiol_release(m->vals[i]);
@@ -697,6 +703,7 @@ static AV aiol_map_new(int is_set) {
   m->vals = is_set ? NULL : xmalloc(sizeof(AV) * 4);
   m->idx = NULL;
   m->icap = 0;
+  m->dead = 0;
   return (AV){.k = is_set ? K_SET : K_MAP, .u.o = (AObj*)m};
 }
 static void map_reindex(AMap* m) {
@@ -707,10 +714,29 @@ static void map_reindex(AMap* m) {
   m->idx = xmalloc(sizeof(int64_t) * (size_t)c);
   for (int64_t i = 0; i < c; i++) m->idx[i] = -1;
   for (int64_t i = 0; i < m->len; i++) {
+    if (m->keys[i].k == K_TOMB) continue;
     uint64_t h = aiol_hash(m->keys[i]) & (uint64_t)(c - 1);
     while (m->idx[h] >= 0) h = (h + 1) & (uint64_t)(c - 1);
     m->idx[h] = i;
   }
+}
+static void map_compact(AMap* m) {
+  int64_t j = 0;
+  for (int64_t i = 0; i < m->len; i++) {
+    if (m->keys[i].k == K_TOMB) continue;
+    m->keys[j] = m->keys[i];
+    if (m->vals) m->vals[j] = m->vals[i];
+    j++;
+  }
+  m->len = j;
+  m->dead = 0;
+  free(m->idx);
+  m->idx = NULL;
+  m->icap = 0;
+}
+static AMap* map_live(AMap* m) {
+  if (m->dead) map_compact(m);
+  return m;
 }
 static int64_t map_find(AMap* m, AV k) {
   if (m->len <= 8) {
@@ -732,6 +758,7 @@ static void map_put(AMap* m, AV k, AV v) {
     if (m->vals) { AV old = m->vals[i]; m->vals[i] = aiol_rt(v); aiol_release(old); }
     return;
   }
+  if (m->len == m->cap && m->dead * 4 >= m->len) map_compact(m);
   if (m->len == m->cap) {
     m->cap *= 2;
     m->keys = xrealloc(m->keys, sizeof(AV) * (size_t)m->cap);
@@ -749,16 +776,16 @@ static void map_put(AMap* m, AV k, AV v) {
     }
   }
 }
+/* Leave a K_TOMB in the slot (the index still points at it and probing goes past it); compact
+   once half the slots are removed. */
 static void map_del(AMap* m, AV k) {
   int64_t i = map_find(m, k);
   if (i < 0) return;
   aiol_release(m->keys[i]);
-  if (m->vals) aiol_release(m->vals[i]);
-  memmove(m->keys + i, m->keys + i + 1, sizeof(AV) * (size_t)(m->len - i - 1));
-  if (m->vals) memmove(m->vals + i, m->vals + i + 1, sizeof(AV) * (size_t)(m->len - i - 1));
-  m->len--;
-  free(m->idx);
-  m->idx = NULL;
+  m->keys[i] = (AV){.k = K_TOMB};
+  if (m->vals) { aiol_release(m->vals[i]); m->vals[i] = AV_UNIT; }
+  m->dead++;
+  if (m->dead * 2 > m->len) map_compact(m);
 }
 static AV aiol_map_of(int64_t n, const AV* kv) {
   AV m = aiol_map_new(0);
@@ -766,8 +793,8 @@ static AV aiol_map_of(int64_t n, const AV* kv) {
   return m;
 }
 static AV aiol_map_get(AV m, AV k) {
-  int64_t i = map_find(MAP(m), k);
-  return i < 0 ? AV_NONE : aiol_rt(MAP(m)->vals[i]);
+  int64_t i = map_find(MAP_RAW(m), k);
+  return i < 0 ? AV_NONE : aiol_rt(MAP_RAW(m)->vals[i]);
 }
 
 /* ---------------------------------------------------------------- copy on write */
@@ -821,18 +848,18 @@ static void aiol_set_index(AV* p, AV i, AV x) {
 }
 static void aiol_map_set(AV* p, AV k, AV x) {
   make_unique(p);
-  map_put(MAP(*p), k, x);
+  map_put(MAP_RAW(*p), k, x);
 }
 static AV aiol_index(AV c, AV i) {
   if (c.k == K_MAP) {
-    int64_t j = map_find(MAP(c), i);
+    int64_t j = map_find(MAP_RAW(c), i);
     if (j < 0) {
       AV s = aiol_show(i, -1);
       char m[256];
       snprintf(m, sizeof m, "key not found: %s", STR(s)->d);
       aiol_panic(m);
     }
-    return aiol_rt(MAP(c)->vals[j]);
+    return aiol_rt(MAP_RAW(c)->vals[j]);
   }
   index_check(i.u.i, LIST(c)->len);
   return aiol_rt(LIST(c)->items[i.u.i]);
