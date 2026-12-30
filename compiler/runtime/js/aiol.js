@@ -826,6 +826,13 @@ const $rt = (() => {
     std_fs_write_text: async (p, t) => { try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
     std_fs_exists: async (p) => { try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
     std_fs_is_dir: async (p) => { try { return (await fsMod().promises.stat(p)).isDirectory(); } catch (e) { return false; } },
+    std_fs_info: async (p) => {
+      try {
+        const st = await fsMod().promises.lstat(p);
+        const kind = st.isSymbolicLink() ? "Link" : st.isDirectory() ? "Dir" : st.isFile() ? "File" : "Other";
+        return Ok(rec("std.fs.Info", { kind: variant("std.fs.Kind", kind, {}), size: st.isFile() ? st.size : 0 }));
+      } catch (e) { return fsError(e, p); }
+    },
     std_fs_list_dir: async (p) => { try { const xs = await fsMod().promises.readdir(p); xs.sort(cmp); return Ok(xs); } catch (e) { return fsError(e, p); } },
     std_fs_create_dir: async (p) => { try { await fsMod().promises.mkdir(p, { recursive: true }); return Ok(undefined); } catch (e) { return fsError(e, p); } },
     std_fs_remove: async (p) => {

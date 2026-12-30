@@ -19,6 +19,25 @@ pub extern "aiol" fn exists(path: Str) -> Bool uses fs
 /// True if `path` is a directory.
 pub extern "aiol" fn is_dir(path: Str) -> Bool uses fs
 
+/// What a path names, as `fs.info` sees it.
+pub enum Kind {
+  File
+  Dir
+  /// A symbolic link, not followed.
+  Link
+  Other
+}
+
+/// The kind and size of what is at a path.
+pub type Info = {
+  kind: Kind
+  /// Bytes, for a file (0 for anything else).
+  size: Int
+}
+
+/// What is at `path`, without following a symbolic link at the end of it.
+pub extern "aiol" fn info(path: Str) -> Result<Info, Error> uses fs
+
 /// The names of the files and directories in a directory, sorted (no `.` or `..`).
 pub extern "aiol" fn list_dir(path: Str) -> Result<List<Str>, Error> uses fs
 

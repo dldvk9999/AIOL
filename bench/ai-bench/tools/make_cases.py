@@ -9,12 +9,18 @@ import fake_http  # noqa: E402
 import serve_check  # noqa: E402
 
 def write_files(cwd, files):
-    """A case's `files`: path (relative, `/`-separated) to text, written before the first step."""
-    for rel, text in (files or {}).items():
+    """A case's `files`: path (relative, `/`-separated) to text, `{"symlink": target}` or
+    `{"dir": True}` (an empty directory), made before the first step."""
+    for rel, item in (files or {}).items():
         path = os.path.join(cwd, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
+        if isinstance(item, str):
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(item)
+        elif "symlink" in item:
+            os.symlink(item["symlink"], path)
+        else:
+            os.makedirs(path, exist_ok=True)
 
 def run_ref(task, steps, http=None, files=None):
     out = []
@@ -89,6 +95,8 @@ def shop(name, cmd, orders, catalog=SHOP_CATALOG):
 KV_CHECK = ("etag", "allow")
 
 LINK_CHECK = ("location", "allow", "www-authenticate")
+
+SITE = {"site/index.html": "<" * 120, "site/img/logo.PNG": "p" * 2048, "site/img/icon.png": "i" * 300, "site/.env": "k" * 10, "site/drafts": {"dir": True}, "site/img/old": {"symlink": "../drafts"}}
 
 def http_case(name, args, *routes):
     return {**case(name, args), "http": list(routes)}
@@ -516,6 +524,30 @@ CASES = {
         case("token with a symbol", ["8080", "abcdefgh!"]),
         case("bad port", ["99999", "Tok3nTok3n"]),
         case("one argument", ["8080"]),
+    ],
+    "dir-report": [
+        file_case("example", ["site", "--top", "2"], SITE),
+        file_case("top defaults to three", ["site"], SITE),
+        file_case("top larger than the count", ["site", "--top", "100"], SITE),
+        file_case("top one", ["site", "--top", "1"], SITE),
+        file_case("empty directory", ["empty"], {"empty": {"dir": True}}),
+        file_case("only empty directories", ["d"], {"d/a/b/c": {"dir": True}, "d/e": {"dir": True}}),
+        file_case("deep nesting", ["root"], {"root/a/b/c/d/e/f.txt": "x" * 7, "root/a/b/g.txt": "y" * 3, "root/h.TXT": "z"}),
+        security(file_case("links are not followed", ["d"], {"d/f.txt": "abc", "d/etc": {"symlink": "/etc"}, "d/loop": {"symlink": "."}, "d/up": {"symlink": ".."}, "d/dangling": {"symlink": "missing.txt"}, "d/tofile": {"symlink": "f.txt"}, "d/sub/back": {"symlink": "../sub"}})),
+        file_case("equal sizes by path", ["d"], {"d/b.txt": "12", "d/B.txt": "34", "d/a/z.txt": "56", "d/a.txt": "78", "d/c.md": "9"}),
+        file_case("extension rules", ["d", "--top", "20"], {"d/.bashrc": "1", "d/notes.": "22", "d/a.tar.GZ": "333", "d/README": "4444", "d/x.Md": "55555", "d/y.md": "6", "d/사진.JPG": "77", "d/..x": "8", "d/.hidden/inner.Md": "99"}),
+        file_case("extensions by total then name", ["d"], {"d/a.b": "xx", "d/a.a": "yy", "d/c.c": "z", "d/d.C": "w"}),
+        file_case("utf-8 sizes", ["d"], {"d/한글.txt": "가나다", "d/e.txt": "é"}),
+        file_case("trailing slash", ["site/", "--top", "1"], SITE),
+        file_case("not found", ["nope"], SITE),
+        file_case("a file is not a directory", ["site/index.html"], SITE),
+        case("usage", []),
+        file_case("top zero", ["site", "--top", "0"], SITE),
+        file_case("top too big", ["site", "--top", "101"], SITE),
+        file_case("top not a number", ["site", "--top", "x"], SITE),
+        file_case("top without a number", ["site", "--top"], SITE),
+        file_case("options first", ["--top", "2", "site"], SITE),
+        file_case("extra argument", ["site", "more"], SITE),
     ],
     "table-format": [
         case("example", [], "name\tqty\tnote\napple\t3\tred\nkiwi\t12\n"),

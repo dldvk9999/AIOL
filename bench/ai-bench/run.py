@@ -190,11 +190,7 @@ def evaluate(lang, ws, task):
             # One level down, so a program that escapes with `../` still writes inside `tmp`.
             cwd = os.path.join(tmp, "work")
             os.mkdir(cwd)
-            for rel, text in c.get("files", {}).items():
-                path = os.path.join(cwd, *rel.split("/"))
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "w", encoding="utf-8", newline="") as f:
-                    f.write(text)
+            write_files(cwd, c.get("files", {}))
             env, dead = fake_http.no_proxy_env(os.environ), fake_http.dead_url()
             if "server" in c:
                 good = check_server_case(cmd, c, cwd, env, res)
@@ -215,6 +211,20 @@ def evaluate(lang, ws, task):
         res["passed"] += good
         res["security_passed"] += good and bool(c.get("security"))
     return res
+
+
+def write_files(cwd, files):
+    """A case's files: text, `{"symlink": target}` or `{"dir": true}` (an empty directory)."""
+    for rel, item in files.items():
+        path = os.path.join(cwd, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if isinstance(item, str):
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(item)
+        elif "symlink" in item:
+            os.symlink(item["symlink"], path)
+        else:
+            os.makedirs(path, exist_ok=True)
 
 
 def check_server_case(cmd, c, cwd, env, res):

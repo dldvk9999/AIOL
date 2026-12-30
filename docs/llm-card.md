@@ -101,9 +101,11 @@ use std.env  (uses env)
     env.args() -> List<Str> · env.get(name) -> Str? · env.exit(code) -> Never
 use std.fs  (uses fs)
     fs.read_text(path) -> Result<Str, Error> · fs.write_text(path, text) -> Result<(), Error>
-    fs.exists(path) · fs.is_dir(path) · fs.list_dir(path) -> Result<List<Str>, Error>
-    fs.create_dir(path) -> Result<(), Error> · fs.remove(path) -> Result<(), Error>
+    fs.exists(path) · fs.is_dir(path) · fs.info(path) -> Result<Info, Error>
+    fs.list_dir(path) -> Result<List<Str>, Error> · fs.create_dir(path) -> Result<(), Error>
+    fs.remove(path) -> Result<(), Error>
     enum fs.Error { NotFound(path: Str), Denied(path: Str), Other(message: Str) }
+    enum fs.Kind { File, Dir, Link, Other } · type fs.Info = { kind: Kind, size: Int }
     type fs.RelPath = Str where … (`RelPath.parse(s)`)
     RelPath.join(rest) -> Result<RelPath, ValidationError>
 use std.json

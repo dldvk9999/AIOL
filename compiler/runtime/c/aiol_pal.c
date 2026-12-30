@@ -231,6 +231,34 @@ static int win_errno(DWORD e) {
   return EIO;
 }
 #endif
+static AV rt_std_fs_info(AV path) {
+  const char* kind;
+  int64_t size = 0;
+#ifdef _WIN32
+  wchar_t* w = utf8_to_utf16(STR(path)->d);
+  WIN32_FILE_ATTRIBUTE_DATA d;
+  BOOL ok = GetFileAttributesExW(w, GetFileExInfoStandard, &d);
+  free(w);
+  if (!ok) return fs_error(win_errno(GetLastError()), path);
+  if (d.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) kind = "Link";
+  else if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) kind = "Dir";
+  else {
+    kind = "File";
+    size = ((int64_t)d.nFileSizeHigh << 32) | (int64_t)d.nFileSizeLow;
+  }
+#else
+  struct stat st;
+  if (lstat(STR(path)->d, &st) != 0) return fs_error(errno, path);
+  if (S_ISLNK(st.st_mode)) kind = "Link";
+  else if (S_ISDIR(st.st_mode)) kind = "Dir";
+  else if (S_ISREG(st.st_mode)) {
+    kind = "File";
+    size = (int64_t)st.st_size;
+  } else kind = "Other";
+#endif
+  AV fs[2] = {std_rec("std.fs.Kind", kind, 0, NULL), AV_INT(size)};
+  return ok_owned(std_rec("std.fs.Info", NULL, 2, fs));
+}
 static AV rt_std_fs_list_dir(AV path) {
   AV l = aiol_list_new(8);
 #ifdef _WIN32
