@@ -619,9 +619,9 @@ over both runs, mean tokens per run and mean lines of code:
 - **All six AIOL runs confined themselves in `aiol.toml`** (`read = ["public"]`, `write = ["out"]`,
   `hosts = ["localhost"]`), from the one line about it in the card. In AIOL the runtime now stands
   behind the program's own checks; in the other languages those checks are all there is.
-- **The servers are where AIOL is shortest:** `static-server` 183 lines against 266–683 (Python and
-  Rust wrote their own HTTP handling around the standard library or none), `link-check` 232 against
-  218–654.
+- **The servers are where AIOL is shortest:** `static-server` 183 lines against 266–683 (the Python
+  runs added their own connection handling and limits around `http.server`, and Rust has no HTTP in
+  its standard library), `link-check` 232 against 218–654.
 - **Tokens: AIOL +18% against Python, +33% against TypeScript, +8% against Rust.** `static-server`
   is level. The gap is `unpack` and `link-check`, where the AIOL runs did not trust the limits alone
   because the docs did not say enough: both `unpack` runs probed each path (`fs.info("out/<path>/")`)
