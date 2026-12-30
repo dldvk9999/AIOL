@@ -294,7 +294,10 @@ static int fs_allowed_c(const char* path, int write, int follow_last) {
   free(r);
   return ok;
 }
-static int fs_allowed(AV path, int write, int follow_last) { return fs_allowed_c(STR(path)->d, write, follow_last); }
+/* A NUL character would cut the path short (`a.txt\0.png` is `a.txt` to the system): refused. */
+static int fs_allowed(AV path, int write, int follow_last) {
+  return !memchr(STR(path)->d, 0, (size_t)STR(path)->len) && fs_allowed_c(STR(path)->d, write, follow_last);
+}
 static AV fs_denied(AV path) { AV p = aiol_rt(path); return err_owned(std_rec("std.fs.Error", "Denied", 1, &p)); }
 /* Folders are relative to the directory the program starts in. */
 static void aiol_policy(const char** read, int nr, const char** write, int nw, const char** hosts, int nh) {

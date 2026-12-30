@@ -28,7 +28,7 @@ pub type Server = Opaque
 pub type Request = {
   /// `GET`, `POST`, `PUT`, `DELETE`, ... as sent.
   method: Str
-  /// The path as sent, without the query: `/items/a%20b`.
+  /// The path as sent, without the query: `/items/a%20b` (`Url.decode(req.path)` is `/items/a b`).
   path: Str
   /// The query, decoded: `?q=a+b&n=1` is `["q": "a b", "n": "1"]` (a repeated name keeps the last).
   query: Map<Str, Str>

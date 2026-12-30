@@ -725,6 +725,30 @@ static AV rt_std_core_Url_parse(AV s) {
   return aiol_ok(s);
 }
 static AV rt_std_core_Url_to_str(AV u) { return aiol_rt(u); }
+static int hex_val(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+static AV rt_std_core_Url_decode(AV s) {
+  const char* p = STR(s)->d;
+  int64_t n = STR(s)->len, k = 0;
+  char* buf = xmalloc((size_t)n + 1);
+  for (int64_t i = 0; i < n; i++) {
+    int hi = p[i] == '%' && i + 2 < n ? hex_val(p[i + 1]) : -1;
+    int lo = hi >= 0 ? hex_val(p[i + 2]) : -1;
+    if (lo >= 0) {
+      buf[k++] = (char)(hi * 16 + lo);
+      i += 2;
+    } else {
+      buf[k++] = p[i];
+    }
+  }
+  AV r = aiol_text(buf, k);
+  free(buf);
+  return r;
+}
 static AV rt_std_core_FakeNet_respond(AV status, AV body) {
   AV fs[2] = {status, body};
   return aiol_rec(ADT_NET, 0, 2, fs);

@@ -30,6 +30,9 @@ impl Url {
   pub extern "aiol" fn parse(text: Str) -> Result<Url, ParseError>
   /// The URL as text.
   pub extern "aiol" fn to_str(self) -> Str
+  /// Percent-decode text such as a request path: `Url.decode("/a%20b%C3%A9")` is `"/a bé"`. The bytes
+  /// are read as UTF-8 (invalid ones become U+FFFD); a `%` without two hex digits stays, and so does `+`.
+  pub extern "aiol" fn decode(text: Str) -> Str
 }
 
 impl Int {

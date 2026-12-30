@@ -305,3 +305,11 @@ test "a Url at the start of url\"...\" is the base, anywhere else it is encoded"
   expect url"${base}/search?q=${q}&page=${2}".to_str() == "http://h:1/api/search?q=a%26b%20c%2F%C3%A9&page=2"
   expect url"http://x/?next=${base}".to_str() == "http://x/?next=http%3A%2F%2Fh%3A1%2Fapi"
 }
+
+test "Url.decode percent-decodes as UTF-8 and leaves the rest" {
+  expect Url.decode("/a%20b%C3%A9") == "/a bé"
+  expect Url.decode("%2e%2E%2f") == "../"
+  expect Url.decode("100% + %zz %2") == "100% + %zz %2"
+  expect Url.decode("%FF!") == "\u{FFFD}!"
+  expect Url.decode("a%00b") == "a\0b"
+}

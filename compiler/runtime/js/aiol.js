@@ -791,6 +791,7 @@ const $rt = (() => {
     return out === "" ? "/" : out;
   }
   function fsAllowed(p, write, followLast) {
+    if (String(p).includes("\0")) return false; // the system would refuse or cut the path short
     const roots = fsRoots[write ? 1 : 0];
     if (!roots) return true;
     const r = fsResolve(String(p), followLast);
@@ -967,6 +968,17 @@ const $rt = (() => {
     std_core_FakeNet_respond: (status, body) => ({ fake: true, status, body }),
     std_core_Url_parse: (s) => { try { new URL(s); return Ok(s); } catch (e) { return parseErr("invalid URL: " + quote(s)); } },
     std_core_Url_to_str: (u) => u,
+    std_core_Url_decode: (s) => {
+      const bytes = new TextEncoder().encode(s);
+      const out = [];
+      const hex = (c) => (c >= 48 && c <= 57 ? c - 48 : c >= 97 && c <= 102 ? c - 87 : c >= 65 && c <= 70 ? c - 55 : -1);
+      for (let i = 0; i < bytes.length; i++) {
+        const hi = bytes[i] === 37 && i + 2 < bytes.length ? hex(bytes[i + 1]) : -1;
+        const lo = hi >= 0 ? hex(bytes[i + 2]) : -1;
+        if (lo >= 0) { out.push(hi * 16 + lo); i += 2; } else out.push(bytes[i]);
+      }
+      return new TextDecoder().decode(new Uint8Array(out));
+    },
   };
 
   // ---------------------------------------------------------------- views (std.ui)

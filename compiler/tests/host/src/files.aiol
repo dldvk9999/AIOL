@@ -34,3 +34,12 @@ test "missing paths" {
   expect fs.remove("missing") == Err(.NotFound(path: "missing"))
   expect fs.read_text("missing/x") == Err(.NotFound(path: "missing/x"))
 }
+
+test "a path with a NUL character is refused, not cut short" {
+  expect fs.write_text("nul.txt", "x").is_ok()
+  expect fs.read_text("nul.txt\0.png") == Err(.Denied(path: "nul.txt\0.png"))
+  expect not fs.exists("nul.txt\0")
+  expect fs.write_text("nul.txt\0.png", "y").is_err()
+  expect fs.read_text("nul.txt") == Ok("x")
+  expect fs.remove("nul.txt").is_ok()
+}
