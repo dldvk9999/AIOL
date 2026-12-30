@@ -456,6 +456,10 @@ pub fn format(v: &Value, boxes: bool) -> String {
             }
         }
     }
+    if let Some(n) = v["held"].as_u64().filter(|&n| n > 0) {
+        let s = if n == 1 { "" } else { "s" };
+        out.push_str(&format!("network: {n} request{s} on hold (the step `online` lets them through)\n"));
+    }
     let warnings = v["warnings"].as_array().cloned().unwrap_or_default();
     if !warnings.is_empty() {
         out.push_str(&format!("warnings ({}):\n", warnings.len()));

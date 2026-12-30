@@ -1,5 +1,5 @@
 // `aiol ui tree`: runs in a host page around the app's iframe (the CLI serves both). Waits
-// until the app is idle, runs the steps (click, type, submit, wait, back), then writes the
+// until the app is idle, runs the steps (click, type, submit, wait, back, offline, hold, online), then writes the
 // widget tree with boxes, layout warnings and errors as JSON into
 // <script id="aiol-ui-tree"> for the CLI to read from the page the browser dumps.
 (() => {
@@ -257,8 +257,17 @@
         if (win.navigation && !win.navigation.canGoBack) throw new Error("there is no page before this one: the app started here");
         win.history.back();
         break;
+      case "offline":
+      case "hold":
+      case "online": {
+        const h = win.__aiolTreeHook;
+        if (!h || !h.online) throw new Error("this page cannot fetch, so there is no network to change");
+        if (verb === "online") h.online();
+        else h.net = verb;
+        break;
+      }
       default:
-        throw new Error("unknown step `" + (verb || s) + "`: use click, type, submit, wait or back");
+        throw new Error("unknown step `" + (verb || s) + "`: use click, type, submit, wait, back, offline, hold or online");
     }
   }
 
@@ -396,6 +405,7 @@
       }
       const h = win.__aiolTreeHook;
       if (h) for (const e of h.errors) if (!out.errors.includes(e)) out.errors.push(e);
+      if (h && h.held && h.held.length) out.held = h.held.length;
       out.route = win.location.hash || "";
       out.dark = win.matchMedia("(prefers-color-scheme: dark)").matches;
     } catch (e) {

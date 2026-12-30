@@ -234,7 +234,8 @@ UI_HINTS = {
           "(as `node --experimental-strip-types` does, so avoid enums and namespaces).\n\n"
           "To see what the page shows, as text, after some steps (headless Chrome):\n\n"
           "    node build.mjs && aiol ui tree --page . --do 'type \"Item\" \"milk\"; click \"Add\"'\n\n"
-          "Steps: `click \"Label\"`, `click \"+\" #2` (the second one), `type \"Placeholder\" \"text\"`, `submit \"Placeholder\"` (Enter), `wait 500`, `back` (the browser's back button).\n"
+          "Steps: `click \"Label\"`, `click \"+\" #2` (the second one), `type \"Placeholder\" \"text\"`, `submit \"Placeholder\"` (Enter), `wait 500`, `back` (the browser's back button),\n"
+          "`offline` (fetches fail), `hold` (fetches wait: the loading screen), `online` (normal again; `offline` and `hold` as the first steps cover the page's first fetches).\n"
           "`--route '#/detail/5'` opens the page at that address. The page's folder is served as it is, so files next to `index.html` can be fetched.\n",
 }
 

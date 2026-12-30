@@ -212,3 +212,77 @@ fn routes_unknown_addresses_and_public_files() {
     assert!(out.status.success() && text.starts_with("480x720 light #/item/1\n") && text.contains("Text \"y  two\""), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const NEWS: &str = r#"use std.http
+use std.ui.{Button, Column, Router, Text}
+
+pub enum Page {
+  Home
+  Story(id: Int)
+}
+
+fn load() -> Result<Str, Str> uses net {
+  let r = http.get(url"news.txt").map_err(|_| "Could not load")?
+  if r.status != 200 { return Err("HTTP ${r.status}") }
+  Ok(r.body.trim())
+}
+
+pub view Main() uses net {
+  state page = Page.Home
+  state notice = ""
+  state news: Result<Str, Str>? = none
+  state attempt = 0
+  task(attempt) {
+    news = none
+    news = load()
+  }
+
+  Router(bind page, on_change: |_| notice = "") {
+    Column {
+      Text("[${notice}]")
+      match news {
+        none => Text("Loading")
+        Err(why) => Button("Retry: ${why}", on_click: || attempt += 1)
+        Ok(text) => Text(text)
+      }
+      match page {
+        Home => Button("Open", on_click: || page = .Story(id: 1))
+        Story(id) => Button("Close", on_click: || {
+          notice = "Closed ${id}"
+          page = .Home
+        })
+      }
+    }
+  }
+}
+"#;
+
+#[test]
+fn route_changes_and_network_steps() {
+    let dir = package("news");
+    std::fs::write(dir.join("aiol.toml"), "[package]\nname = \"news\"\n\n[capabilities]\nallow = [\"ui\", \"net\"]\n").unwrap();
+    std::fs::write(dir.join("src/main.aiol"), NEWS).unwrap();
+    std::fs::create_dir_all(dir.join("public")).unwrap();
+    std::fs::write(dir.join("public/news.txt"), "Rain today\n").unwrap();
+    // `on_change` runs after each change of route but leaves what the same click set.
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"click "Open"; click "Close""#]);
+    if !browser_here(&text) {
+        return;
+    }
+    assert!(out.status.success() && text.contains("Text \"[Closed 1]\"") && text.contains("Text \"Rain today\""), "{text}");
+    for more in [r#"click "Open""#, "back"] {
+        let (out, text) = aiol(&dir, &["ui", "tree", "--do", &format!(r#"click "Open"; click "Close"; {more}"#)]);
+        assert!(out.status.success() && text.contains("Text \"[]\""), "{text}");
+    }
+    // `hold` first: the page while its first fetch waits; `offline` first: the fetch fails, and
+    // `online` lets a retry through.
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", "hold"]);
+    assert!(out.status.success() && text.contains("Text \"Loading\"") && text.contains("network: 1 request on hold"), "{text}");
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", "offline"]);
+    assert!(out.status.success() && text.contains("Button \"Retry: Could not load\""), "{text}");
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"offline; online; click "Retry: Could not load""#]);
+    assert!(out.status.success() && text.contains("Text \"Rain today\""), "{text}");
+    let (out, text) = aiol(&dir, &["ui", "tree", "--do", r#"hold; online"#]);
+    assert!(out.status.success() && text.contains("Text \"Rain today\"") && !text.contains("network:"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

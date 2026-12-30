@@ -847,6 +847,13 @@ const $rt = (() => {
   let observer = null;
   const pending = new Set();
   let scheduled = false;
+  // A write is stamped with the turn it happened in: one click's writes share a turn (it moves
+  // on in a microtask). `Router(on_change:)` uses it to leave what the same click set alone.
+  let turn = 0, turnMoves = false, keepTurn = -1, keepCell = null;
+  function stamp(c) {
+    c.turn = turn;
+    if (!turnMoves) { turnMoves = true; queueMicrotask(() => { turn++; turnMoves = false; }); }
+  }
   function uiGuard(f) { try { return f(); } catch (e) { reportPanic(e); } }
   function flushUi() {
     scheduled = false;
@@ -988,8 +995,11 @@ const $rt = (() => {
       track(c);
       return c.v;
     },
-    ui_set: (c, v) => { if (c.v !== v) { c.v = v; notify(c); } },
-    ui_getter: (c) => () => U.ui_get(c),
+    ui_set: (c, v) => {
+      if (keepTurn >= 0 && c.turn === keepTurn && c !== keepCell) return;
+      if (c.v !== v) { c.v = v; stamp(c); notify(c); }
+    },
+    ui_getter: (c) => { const g = () => U.ui_get(c); g.cell = c; return g; },
     ui_setter: (c) => (v) => U.ui_set(c, v),
     ui_box: () => ({ v: null }),
     ui_box_get: (b) => b.v,
@@ -1161,7 +1171,7 @@ const $rt = (() => {
       });
     },
     ui_task_set: (run, c, v) => { if (run.alive) U.ui_set(c, v); },
-    std_ui_Router: (t, h, route, notFound, content) => {
+    std_ui_Router: (t, h, route, notFound, onChange, content) => {
       const hasHistory = typeof window !== "undefined" && window.history && window.location;
       const here = () => (hasHistory ? window.location.hash.replace(/^#/, "") : "");
       // An unknown address selects `not_found` (when given), which keeps the address as typed.
@@ -1181,6 +1191,20 @@ const $rt = (() => {
           if (p !== here()) history.pushState(null, "", "#" + p);
         });
       }
+      // `on_change` after each change of route; it leaves alone the state that the click (or
+      // address change) which changed the route set too, except the route itself.
+      let last = untrack(route.get);
+      effect(h.owner, () => {
+        const cur = route.get();
+        if (eq(cur, last)) return;
+        last = cur;
+        const cell = route.get.cell;
+        untrack(() => {
+          const was = [keepTurn, keepCell];
+          if (cell && cell.turn !== undefined) { keepTurn = cell.turn; keepCell = cell; }
+          try { call(onChange, cur); } finally { [keepTurn, keepCell] = was; }
+        });
+      });
       content(h);
     },
   };

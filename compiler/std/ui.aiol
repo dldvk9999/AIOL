@@ -74,5 +74,8 @@ pub extern "aiol" view Divider() uses ui
 /// variant), so links, reload and the back button work; setting the state navigates.
 /// An address that names no route selects `not_found` and stays in the address bar; without
 /// `not_found` it goes back to the current route.
+/// `on_change` runs after each change of route (your code, back, forward, a typed address). It
+/// leaves alone what the same click set: `on_change: |_| notice = none` clears an old message
+/// and keeps one set together with the navigation.
 @reflect
-pub extern "aiol" view Router<R>(route: Binding<R>, not_found: R? = none, content: fn()) uses ui
+pub extern "aiol" view Router<R>(route: Binding<R>, not_found: R? = none, on_change: fn(R) = |_| {}, content: fn()) uses ui

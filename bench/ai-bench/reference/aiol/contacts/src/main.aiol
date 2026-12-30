@@ -48,7 +48,7 @@ pub view Main() {
   state deleted = ""
 
   Column(gap: 12, padding: 16) {
-    Router(bind route, not_found: .NotFound) {
+    Router(bind route, not_found: .NotFound, on_change: |_| deleted = "") {
       match route {
         List => ListPage(contacts: contacts, search: bind search, deleted: deleted, open: |r| go(r))
         Contact(id) => match contacts.find(|c| c.id == id) {
@@ -74,7 +74,6 @@ pub view Main() {
   }
 
   fn go(r: Route) {
-    deleted = ""
     route = r
   }
 
