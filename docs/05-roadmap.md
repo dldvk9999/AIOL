@@ -71,7 +71,7 @@ flowchart LR
 - 같은 프로그램의 출력이 C/JS에서 바이트 단위로 동일. C 쪽은 AddressSanitizer·UBSan·LeakSanitizer 클린.
 - `examples/hello`, `examples/weather-cli`: Linux 바이너리, Windows `.exe`(크로스), 웹 빌드 모두 생성·실행.
 
-Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal` 연산(→ Phase 2에서 완료), `Bytes`, `ensures`, `@target`, `sql`/`RelPath`/`Secret`(→ `RelPath`만 Phase 2에서 완료), 웹 개발 서버 핫 리로드, Android·iOS(Phase 4).
+Phase 1에서 미룬 것: `view`/UI(Phase 3), `scope`/`spawn`/`actor`, `Decimal` 연산(→ Phase 2에서 완료), `Bytes`(→ 12-31 완료), `ensures`, `@target`, `sql`/`RelPath`/`Secret`(→ `RelPath`만 Phase 2에서 완료), 웹 개발 서버 핫 리로드, Android·iOS(Phase 4).
 
 **완료 조건**
 - [`examples/weather-cli`](../examples/weather-cli)가 Linux·Windows 바이너리로 빌드되어 실행됨.

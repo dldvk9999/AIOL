@@ -125,6 +125,7 @@ pub enum BinK {
     FltDiv,
     FltRem,
     StrAdd,
+    BytesAdd,
     ListAdd,
 }
 

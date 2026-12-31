@@ -49,7 +49,7 @@ Same as Rust: `if` and `match` are expressions and the last expression is the re
 10. Decimal has no size limit: `+ - *` are exact, `/` keeps 20 places (`a.div_round(b, 4)` rounds once, exactly), `d.round(2)` and `d.to_fixed(2)` round halves away from zero; a value shows the decimals it has (`2.50d`, `x.round(4)` shows 4), `.normalize()` drops trailing zeros; Int literals fit where a Decimal is expected, Float literals do not.
 11. After editing, run `aiol check` and apply its fixes (`aiol run`, `aiol test` and `aiol build` check too).
 
-Not in this compiler yet, so do not use: widgets beyond `std.ui`, `scope`/`spawn`, `actor`, `Bytes`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
+Not in this compiler yet, so do not use: widgets beyond `std.ui`, `scope`/`spawn`, `actor`, `ensures`, `@target`, `sql"..."`, `Secret<T>`, `Html`.
 
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values; a `Url` value at the very start goes in as it is (`url"${base}/s?q=${q}"`, with `base` from `Url.parse`).
@@ -79,6 +79,7 @@ Str:      byte_len · char_count · is_empty · is_ascii_digit · is_ascii_lette
           words -> List<Str> · lines -> List<Str> · replace(from, to) · repeat(count)
           pad_start(width, fill) · pad_end(width, fill) · chars -> List<Str>
           code_points -> List<Int> · Str.from_code_point(code) -> Str? · slice(start, end)
+          to_bytes -> Bytes
 List:     List.repeat(item, count) · len · is_empty · get(index) -> T? · first -> T?
           last -> T? · contains(item) · index_of(item) -> Int? · position(pred) -> Int?
           mut push(item) · mut pop -> T? · mut insert(index, item) · mut remove_at(index) -> T
@@ -102,6 +103,7 @@ use std.env  (uses env)
     env.args() -> List<Str> · env.get(name) -> Str? · env.exit(code) -> Never
 use std.fs  (uses fs)
     fs.read_text(path) -> Result<Str, Error> · fs.write_text(path, text) -> Result<(), Error>
+    fs.read_bytes(path) -> Result<Bytes, Error> · fs.write_bytes(path, data) -> Result<(), Error>
     fs.exists(path) · fs.is_dir(path) · fs.info(path) -> Result<Info, Error>
     fs.list_dir(path) -> Result<List<Str>, Error> · fs.create_dir(path) -> Result<(), Error>
     fs.remove(path) -> Result<(), Error>
@@ -113,7 +115,7 @@ use std.json
     json.decode<T>(text) -> Result<T, DecodeError> · json.encode<T>(value) -> Str
     type json.DecodeError = { message: Str }
     enum json.Value { Null, Bool(value: Bool), Int(value: Int), Float(value: Float), Str(value: Str), Array(items: List<Value>), Object(fields: Map<Str, Value>) }
-Also in std, listed by `aiol spec std <name>`: http (get/post/listen, uses net serve) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet
+Also in std, listed by `aiol spec std <name>`: http (get/post/listen, uses net serve) · time (now_ms/sleep_ms, uses time) · rand (int/float, uses rand) · storage (load/save, uses storage) · ui (Column/Row/Text/Button/TextField/Checkbox/SegmentedControl/Spacer/Scroll/Image/Spinner/Divider/Router, uses ui) · Url · FakeNet · Bytes
 Behavior (from the doc comments):
   Int.parse: Parse a decimal integer: optional `+`/`-`, then ASCII digits (`"42"`, `"-7"`, `"007"`); no spaces or `_`; `Err` when out of range.
   Decimal.parse: Parse a number such as `"19.99"`, `"-2"` or `"1.5e3"` exactly; a `.` needs digits on both sides (`".5"` is an error).

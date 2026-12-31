@@ -86,6 +86,7 @@ pub enum Owner {
     Decimal,
     Bool,
     Str,
+    Bytes,
     List,
     Map,
     Set,

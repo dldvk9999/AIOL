@@ -124,7 +124,7 @@ pub fn main() uses io, env, fs, net {
     if p.starts_with("http") {
       match Url.parse(p) {
         Ok(u) => match http.get(u) {
-          Ok(r) => io.print("get ${r.status} ${r.body}")
+          Ok(r) => io.print("get ${r.status} ${r.body} ${r.body_bytes.to_hex()}")
           Err(e) => io.print("get ${e}")
         }
         Err(_) => io.print("bad url")
@@ -222,10 +222,10 @@ pub fn main() uses io, env, fs, net {
         "mkdir out/back\\slash: Ok(())",
         "rm out/evil: Ok(())",
         "rm secret.txt: Err(Denied(path: \"secret.txt\"))",
-        "get 200 fine",
+        "get 200 fine 66696e65",
         "get Denied(host: \"127.0.0.1\")",
         "get Denied(host: \"127.0.0.1\")",
-        "get 200 fine",
+        "get 200 fine 66696e65",
         "get Denied(host: \"127.0.0.1\")",
         "get Network(message: \"only http and https URLs can be fetched\")",
         "get Denied(host: \"localhost.\")",

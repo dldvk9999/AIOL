@@ -8,11 +8,17 @@ pub enum Error {
   Other(message: Str)
 }
 
-/// The whole file as UTF-8 text.
+/// The whole file as UTF-8 text (invalid UTF-8 becomes U+FFFD: read a binary file with `read_bytes`).
 pub extern "aiol" fn read_text(path: Str) -> Result<Str, Error> uses fs
 
 /// Create or overwrite a file with exactly `text` (no newline is added), following a symbolic link.
 pub extern "aiol" fn write_text(path: Str, text: Str) -> Result<(), Error> uses fs
+
+/// The whole file's bytes, as they are on disk (an image, an archive, any file).
+pub extern "aiol" fn read_bytes(path: Str) -> Result<Bytes, Error> uses fs
+
+/// Create or overwrite a file with exactly `data`, following a symbolic link.
+pub extern "aiol" fn write_bytes(path: Str, data: Bytes) -> Result<(), Error> uses fs
 
 /// True if a file or directory exists at `path`.
 pub extern "aiol" fn exists(path: Str) -> Bool uses fs

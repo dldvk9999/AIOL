@@ -181,7 +181,7 @@ const $rt = (() => {
       case "float": return fmtFloat(v);
       case "bool": return v ? "true" : "false";
       case "str": return nested ? quote(v) : v;
-      case "bytes": return "<bytes>";
+      case "bytes": return showBytes(v);
       case "decimal": return decStr(v);
       case "unit": return "()";
       case "opt": return v === null ? "none" : showT(v, d.t, nested);
@@ -206,8 +206,15 @@ const $rt = (() => {
       default: return showDyn(v, nested);
     }
   }
+  // `<5 bytes 68 65 6c 6c 6f>`: the first 16 in hex, as the C runtime shows them.
+  function showBytes(b) {
+    let o = "<" + b.length + " bytes";
+    for (let i = 0; i < b.length && i < 16; i++) o += " " + b[i].toString(16).padStart(2, "0");
+    return o + (b.length > 16 ? " ...>" : ">");
+  }
   function showDyn(v, nested) {
     if (v === null) return "none";
+    if (v instanceof Uint8Array) return showBytes(v);
     if (v instanceof Dec) return decStr(v);
     if (v === undefined) return "()";
     switch (typeof v) {
@@ -241,6 +248,11 @@ const $rt = (() => {
     if (a === b) return true;
     if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
     if (a instanceof Dec) return b instanceof Dec && decCmp(a, b) === 0;
+    if (a instanceof Uint8Array) {
+      if (!(b instanceof Uint8Array) || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
     if (Array.isArray(a)) {
       if (!Array.isArray(b) || a.length !== b.length) return false;
       for (let i = 0; i < a.length; i++) if (!eq(a[i], b[i])) return false;
@@ -282,7 +294,7 @@ const $rt = (() => {
     return 0;
   }
   function copy(v) {
-    if (v === null || typeof v !== "object" || v instanceof Dec) return v;
+    if (v === null || typeof v !== "object" || v instanceof Dec || v instanceof Uint8Array) return v;
     if (Array.isArray(v)) return v.slice();
     if (v instanceof Map) return new Map(v);
     if (v instanceof Set) return new Set(v);
@@ -295,7 +307,7 @@ const $rt = (() => {
       if (!c.has(i)) panic("key not found: " + showDyn(i, true));
       return c.get(i);
     }
-    if (i < 0 || i >= c.length) panic("index " + i + " out of range for list of length " + c.length);
+    if (i < 0 || i >= c.length) panic("index " + i + " out of range for " + (c instanceof Uint8Array ? "bytes" : "list") + " of length " + c.length);
     return c[i];
   }
   function setIndex(c, i, v) {
@@ -348,6 +360,45 @@ const $rt = (() => {
     const p = f.repeat(w - n);
     return start ? p + s : s + p;
   }
+  const utf8Enc = new TextEncoder();
+  const bytesOf = (xs) => Uint8Array.from(xs);
+  function uintCheck(size) { if (!(size >= 1 && size <= 6)) panic("uint size must be 1 to 6, got " + size); }
+  const BY = {
+    Str_to_bytes: (s) => utf8Enc.encode(s),
+    Bytes_from_list: (xs) => {
+      for (let i = 0; i < xs.length; i++) {
+        if (!(xs[i] >= 0 && xs[i] <= 255)) return Err(rec("std.core.ValidationError", { message: "a byte is 0 to 255, got " + xs[i] + " at " + i }));
+      }
+      return Ok(bytesOf(xs));
+    },
+    Bytes_from_hex: (t) => {
+      if (t.length % 2) return parseErr("hex needs two digits a byte: " + quote(t));
+      if (!/^[0-9a-fA-F]*$/.test(t)) return parseErr("invalid hex: " + quote(t));
+      const o = new Uint8Array(t.length / 2);
+      for (let i = 0; i < o.length; i++) o[i] = parseInt(t.substr(i * 2, 2), 16);
+      return Ok(o);
+    },
+    Bytes_len: (b) => b.length,
+    Bytes_is_empty: (b) => b.length === 0,
+    Bytes_get: (b, i) => (i >= 0 && i < b.length ? b[i] : null),
+    Bytes_slice: (b, a, e) => { const x = Math.min(Math.max(a, 0), b.length); return b.slice(x, Math.min(Math.max(e, x), b.length)); },
+    Bytes_to_list: (b) => Array.from(b),
+    Bytes_to_hex: (b) => { let o = ""; for (const c of b) o += c.toString(16).padStart(2, "0"); return o; },
+    Bytes_to_text: (b) => { try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (e) { return null; } },
+    Bytes_to_text_lossy: (b) => new TextDecoder("utf-8").decode(b),
+    Bytes_starts_with: (b, p) => { if (p.length > b.length) return false; for (let i = 0; i < p.length; i++) if (b[i] !== p[i]) return false; return true; },
+    Bytes_index_of: (b, p, from) => {
+      for (let i = Math.max(from, 0); i + p.length <= b.length; i++) {
+        let k = 0;
+        while (k < p.length && b[i + k] === p[k]) k++;
+        if (k === p.length) return i;
+      }
+      return null;
+    },
+    Bytes_uint_be: (b, at, size) => { uintCheck(size); if (at < 0 || at > b.length - size) return null; let v = 0; for (let i = 0; i < size; i++) v = v * 256 + b[at + i]; return v; },
+    Bytes_uint_le: (b, at, size) => { uintCheck(size); if (at < 0 || at > b.length - size) return null; let v = 0; for (let i = size - 1; i >= 0; i--) v = v * 256 + b[at + i]; return v; },
+    Bytes_concat: (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o; },
+  };
   const S = {
     Str_byte_len: (s) => utf8len(s),
     Str_char_count: (s) => { let n = 0; for (const _ of s) n++; return n; },
@@ -505,6 +556,34 @@ const $rt = (() => {
   }
 
   // ---------------------------------------------------------------- json
+  // Bytes in JSON are standard base64 text with padding.
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function b64enc(b) {
+    let o = "";
+    for (let i = 0; i < b.length; i += 3) {
+      const x = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0);
+      o += B64[(x >> 18) & 63] + B64[(x >> 12) & 63] + (i + 1 < b.length ? B64[(x >> 6) & 63] : "=") + (i + 2 < b.length ? B64[x & 63] : "=");
+    }
+    return o;
+  }
+  function b64dec(s) {
+    if (s.length % 4) return null;
+    const out = [];
+    for (let i = 0; i < s.length; i += 4) {
+      let x = 0, pad = 0;
+      for (let k = 0; k < 4; k++) {
+        const c = s[i + k];
+        if (c === "=" && i + 4 === s.length && k >= 2 && (k === 3 || s[i + 3] === "=")) { pad++; x <<= 6; continue; }
+        const p = B64.indexOf(c);
+        if (p < 0 || pad) return null;
+        x = (x << 6) | p;
+      }
+      out.push((x >> 16) & 255);
+      if (pad < 2) out.push((x >> 8) & 255);
+      if (pad < 1) out.push(x & 255);
+    }
+    return Uint8Array.from(out);
+  }
   function jsonStr(v, t) {
     const d = T[t];
     switch (d ? d.k : "dyn") {
@@ -512,6 +591,7 @@ const $rt = (() => {
       case "float": return Number.isFinite(v) ? fmtFloat(v) : "null";
       case "bool": return v ? "true" : "false";
       case "str": case "opaque": return JSON.stringify(String(v));
+      case "bytes": return JSON.stringify(b64enc(v));
       case "decimal": return decStr(v);
       case "unit": return "null";
       case "opt": return v === null ? "null" : jsonStr(v, d.t);
@@ -667,6 +747,7 @@ const $rt = (() => {
       case "float": if (!(x instanceof JNum)) jfail(path, "expected a number"); return Number(x.t);
       case "bool": if (kind !== "boolean") jfail(path, "expected true or false"); return x;
       case "str": case "opaque": if (kind !== "string") jfail(path, "expected a string"); return x;
+      case "bytes": { const b = kind === "string" ? b64dec(x) : null; if (!b) jfail(path, "expected base64 text"); return b; }
       case "decimal": { const d = decFromJson(x); if (!d) jfail(path, "expected a decimal number"); return d; }
       case "unit": return undefined;
       case "opt": return x === null || x === undefined ? null : jsonVal(x, d.t, path);
@@ -822,7 +903,7 @@ const $rt = (() => {
   // which hides redirects, a limited program refuses them).
   async function httpReq(method, u, body) {
     const p = netStack[netStack.length - 1];
-    if (p && p.fake) return Ok(rec("std.http.Response", { status: p.status, body: p.body }));
+    if (p && p.fake) return Ok(rec("std.http.Response", { status: p.status, body: p.body, body_bytes: utf8Enc.encode(p.body) }));
     let url = String(u);
     let post = method === "POST";
     try {
@@ -842,7 +923,8 @@ const $rt = (() => {
           if (res.status !== 307 && res.status !== 308) post = false;
           continue;
         }
-        return Ok(rec("std.http.Response", { status: res.status, body: await res.text() }));
+        const raw = new Uint8Array(await res.arrayBuffer());
+        return Ok(rec("std.http.Response", { status: res.status, body: new TextDecoder("utf-8").decode(raw), body_bytes: raw }));
       }
     } catch (e) {
       return httpError("Network", { message: String(e && e.message ? e.message : e) });
@@ -891,18 +973,22 @@ const $rt = (() => {
       if (n === 0) break;
       chunks.push(Buffer.from(buf.subarray(0, n)));
     }
-    return Buffer.concat(chunks).toString("utf8");
+    return Buffer.concat(chunks);
   }
   let progName = "app";
   const E = {
     std_io_print: (s) => { if (IS_NODE) process.stdout.write(s + "\n"); else { console.log(s); webOut(s, false); } },
     std_io_eprint: (s) => { if (IS_NODE) process.stderr.write(s + "\n"); else { console.error(s); webOut(s, true); } },
     std_io_read_line: () => (IS_NODE ? readLineSync() : null),
-    std_io_read_all: () => (IS_NODE ? readAllSync() : ""),
+    std_io_read_all: () => (IS_NODE ? readAllSync().toString("utf8") : ""),
+    std_io_read_all_bytes: () => (IS_NODE ? new Uint8Array(readAllSync()) : new Uint8Array(0)),
+    std_io_write_bytes: (b) => { if (IS_NODE) process.stdout.write(b); else webOut(new TextDecoder().decode(b), false); },
     std_env_args: () => (IS_NODE ? [progName, ...process.argv.slice(2)] : [progName]),
     std_env_exit: (c) => { exit(c); },
     std_env_get: (k) => (IS_NODE && process.env[k] !== undefined ? process.env[k] : null),
     std_fs_read_text: async (p) => { if (!fsAllowed(p, false, true)) return fsDenied(p); try { return Ok(await fsMod().promises.readFile(p, "utf8")); } catch (e) { return fsError(e, p); } },
+    std_fs_read_bytes: async (p) => { if (!fsAllowed(p, false, true)) return fsDenied(p); try { return Ok(new Uint8Array(await fsMod().promises.readFile(p))); } catch (e) { return fsError(e, p); } },
+    std_fs_write_bytes: async (p, b) => { if (!fsAllowed(p, true, true)) return fsDenied(p); try { await fsMod().promises.writeFile(p, b); return Ok(undefined); } catch (e) { return fsError(e, p); } },
     std_fs_write_text: async (p, t) => { if (!fsAllowed(p, true, true)) return fsDenied(p); try { await fsMod().promises.writeFile(p, t); return Ok(undefined); } catch (e) { return fsError(e, p); } },
     std_fs_exists: async (p) => { if (!fsAllowed(p, false, true)) return false; try { await fsMod().promises.access(p); return true; } catch (e) { return false; } },
     std_fs_is_dir: async (p) => { if (!fsAllowed(p, false, true)) return false; try { return (await fsMod().promises.stat(p)).isDirectory(); } catch (e) { return false; } },
@@ -1382,6 +1468,7 @@ const $rt = (() => {
       case "float": return rnd() < 0.1 ? 0 : (rnd() - 0.5) * size * 20;
       case "bool": return rnd() < 0.5;
       case "str": { const n = rint(0, size); const cs = "abcxyz AZ09_-가나é"; let s = ""; for (let i = 0; i < n; i++) s += [...cs][rint(0, [...cs].length - 1)]; return s; }
+      case "bytes": { const n = rint(0, size); const o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = rint(0, 255); return o; }
       case "unit": return undefined;
       case "opt": return rnd() < 0.25 ? null : gen(d.t, size);
       case "list": { const n = rint(0, Math.min(size, 8)); const o = []; for (let i = 0; i < n; i++) o.push(gen(d.t, size >> 1)); return o; }
@@ -1434,5 +1521,5 @@ const $rt = (() => {
     exit(failed ? 1 : 0);
   }
 
-  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt, policy }, S, C, CA, E, D, U);
+  return Object.assign({ init, panic, iadd, isub, imul, idiv, irem, show, eq, cmp, copy, index, setIndex, mapGet, url, Ok, Err, pushNet, popNet, runMain, runTests, ExpectFail, adt, policy }, S, BY, C, CA, E, D, U);
 })();

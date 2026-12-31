@@ -11,3 +11,9 @@ pub extern "aiol" fn read_line() -> Str? uses io
 
 /// All remaining standard input as text (`""` when there is none); invalid UTF-8 becomes U+FFFD.
 pub extern "aiol" fn read_all() -> Str uses io
+
+/// All remaining standard input as bytes, as sent.
+pub extern "aiol" fn read_all_bytes() -> Bytes uses io
+
+/// Write `data` to standard output as it is (no newline is added).
+pub extern "aiol" fn write_bytes(data: Bytes) uses io

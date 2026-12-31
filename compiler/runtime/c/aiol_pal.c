@@ -7,6 +7,7 @@
 #include <winhttp.h>
 #include <direct.h>
 #include <io.h>
+#include <fcntl.h>
 #include <shellapi.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -101,15 +102,40 @@ static AV rt_std_io_read_line(void) {
   return sb_done_text(&b);
 }
 
-static AV rt_std_io_read_all(void) {
-  SB b = {0};
+static void read_stdin(SB* b) {
   char buf[65536];
   size_t n;
   fflush(stdout);
-  while ((n = fread(buf, 1, sizeof buf, stdin)) > 0) {
-    for (size_t i = 0; i < n; i++) sb_putc(&b, buf[i]);
-  }
+  while ((n = fread(buf, 1, sizeof buf, stdin)) > 0) sb_add(b, buf, (int64_t)n);
+}
+static AV rt_std_io_read_all(void) {
+  SB b = {0};
+  read_stdin(&b);
   return sb_done_text(&b);
+}
+static AV rt_std_io_read_all_bytes(void) {
+  SB b = {0};
+#ifdef _WIN32
+  int was = _setmode(_fileno(stdin), _O_BINARY);
+  read_stdin(&b);
+  _setmode(_fileno(stdin), was);
+#else
+  read_stdin(&b);
+#endif
+  return sb_done_bytes(&b);
+}
+static AV rt_std_io_write_bytes(AV data) {
+#ifdef _WIN32
+  fflush(stdout);
+  int was = _setmode(_fileno(stdout), _O_BINARY);
+  fwrite(STR(data)->d, 1, (size_t)STR(data)->len, stdout);
+  fflush(stdout);
+  _setmode(_fileno(stdout), was);
+#else
+  fwrite(STR(data)->d, 1, (size_t)STR(data)->len, stdout);
+  fflush(stdout);
+#endif
+  return AV_UNIT;
 }
 
 /* ---------------------------------------------------------------- env */
@@ -317,7 +343,7 @@ static void aiol_policy(const char** read, int nr, const char** write, int nw, c
   g_net_hosts = hosts;
   g_net_nhosts = nh;
 }
-static AV fs_read_raw(AV path) {
+static AV fs_read_any(AV path, int bytes) {
   FILE* f = open_file(STR(path)->d, "rb");
   if (!f) return fs_error(errno, path);
   SB b = {0};
@@ -332,8 +358,9 @@ static AV fs_read_raw(AV path) {
     return fs_error(e ? e : EIO, path);
   }
   fclose(f);
-  return ok_owned(sb_done_text(&b));
+  return ok_owned(bytes ? sb_done_bytes(&b) : sb_done_text(&b));
 }
+static AV fs_read_raw(AV path) { return fs_read_any(path, 0); }
 static AV fs_write_raw(AV path, AV text) {
   FILE* f = open_file(STR(path)->d, "wb");
   if (!f) return fs_error(errno, path);
@@ -343,6 +370,9 @@ static AV fs_write_raw(AV path, AV text) {
 }
 static AV rt_std_fs_read_text(AV path) { return fs_allowed(path, 0, 1) ? fs_read_raw(path) : fs_denied(path); }
 static AV rt_std_fs_write_text(AV path, AV text) { return fs_allowed(path, 1, 1) ? fs_write_raw(path, text) : fs_denied(path); }
+static AV rt_std_fs_read_bytes(AV path) { return fs_allowed(path, 0, 1) ? fs_read_any(path, 1) : fs_denied(path); }
+/* write_text writes the AStr as it is, so it writes bytes too. */
+static AV rt_std_fs_write_bytes(AV path, AV data) { return fs_allowed(path, 1, 1) ? fs_write_raw(path, data) : fs_denied(path); }
 static AV rt_std_fs_exists(AV path) {
   if (!fs_allowed(path, 0, 1)) return AV_BOOL(0);
 #ifdef _WIN32
@@ -581,9 +611,11 @@ static void aiol_push_net(AV p) {
 static void aiol_pop_net(void) {
   if (g_net_depth > 0) aiol_release(g_net[--g_net_depth]);
 }
-static AV http_response(int64_t status, AV body) {
-  AV fs[2] = {AV_INT(status), body};
-  return ok_owned(std_rec("std.http.Response", NULL, 2, fs));
+/* Takes the body's buffer: `body` as text and `body_bytes` as received. */
+static AV http_response(int64_t status, SB* b) {
+  AV fs[3] = {AV_INT(status), AV_UNIT, aiol_bytes_new(b->d ? b->d : "", b->len)};
+  fs[1] = sb_done_text(b);
+  return ok_owned(std_rec("std.http.Response", NULL, 3, fs));
 }
 static AV http_network_error(const char* msg) {
   AV m = aiol_cstr(msg);
@@ -714,7 +746,7 @@ static AV http_request(const char* method, AV url, AV body) {
           if (!WinHttpReadData(r, b.d + b.len, avail, &got) || got == 0) break;
           b.len += got;
         }
-        result = http_response(status, sb_done_text(&b));
+        result = http_response(status, &b);
       }
     }
     if (r) WinHttpCloseHandle(r);
@@ -857,7 +889,7 @@ static AV http_request(const char* method, AV url, AV body) {
       if (status == 303 || status == 301 || status == 302) post = 0;
       continue;
     }
-    result = http_response(status, sb_done_text(&b));
+    result = http_response(status, &b);
     g_curl.cleanup(c);
     break;
   }
@@ -869,7 +901,11 @@ static AV http_request(const char* method, AV url, AV body) {
 static AV net_request(const char* method, AV url, AV body) {
   if (g_net_depth > 0) {
     AV p = g_net[g_net_depth - 1];
-    if (p.k == K_REC && REC(p)->adt == ADT_NET) return http_response(REC(p)->f[0].u.i, aiol_rt(REC(p)->f[1]));
+    if (p.k == K_REC && REC(p)->adt == ADT_NET) {
+      SB b = {0};
+      sb_add(&b, STR(REC(p)->f[1])->d, STR(REC(p)->f[1])->len);
+      return http_response(REC(p)->f[0].u.i, &b);
+    }
   }
   return http_request(method, url, body);
 }
@@ -1064,8 +1100,9 @@ static int srv_read(asock c, AV* out, int* is_head) {
     sb_add(&body, buf, k);
   }
   *is_head = strcmp(STR(method)->d, "HEAD") == 0;
-  AV fs[5] = {method, path, query, headers, sb_done_text(&body)};
-  *out = std_rec("std.http.Request", NULL, 5, fs);
+  AV raw = aiol_bytes_new(body.d ? body.d : "", body.len);
+  AV fs[6] = {method, path, query, headers, sb_done_text(&body), raw};
+  *out = std_rec("std.http.Request", NULL, 6, fs);
   return 0;
 }
 
@@ -1156,9 +1193,11 @@ static AV rt_std_http_Server_reply(AV srv, AV reply) {
   asock c = s->pending;
   s->pending = ASOCK_BAD;
   ARec* r = REC(reply);
+  /* Reply { status, body, body_bytes, headers } */
   int64_t status = r->f[0].u.i;
-  AV body = r->f[1];
-  AMap* hs = MAP(r->f[2]);
+  int raw = r->f[2].k == K_BYTES;
+  AV body = raw ? r->f[2] : r->f[1];
+  AMap* hs = MAP(r->f[3]);
   for (int64_t i = 0; i < hs->len; i++) {
     if (!srv_header_ok(hs->keys[i], hs->vals[i])) {
       fflush(stdout);
@@ -1188,7 +1227,7 @@ static AV rt_std_http_Server_reply(AV srv, AV reply) {
     sb_add(&h, STR(hs->vals[i])->d, STR(hs->vals[i])->len);
     sb_puts(&h, "\r\n");
   }
-  if (!has_type && !no_body) sb_puts(&h, "content-type: text/plain; charset=utf-8\r\n");
+  if (!has_type && !no_body) sb_puts(&h, raw ? "content-type: application/octet-stream\r\n" : "content-type: text/plain; charset=utf-8\r\n");
   if (!no_body) {
     snprintf(t, sizeof t, "content-length: %lld\r\n", (long long)STR(body)->len);
     sb_puts(&h, t);
@@ -1317,6 +1356,12 @@ static AV gen(int td, int size) {
       SB b = {0};
       for (int64_t i = 0; i < n; i++) sb_puts(&b, cs[trint(0, 15)]);
       return sb_done(&b);
+    }
+    case TD_BYTES: {
+      int64_t n = trint(0, size);
+      SB b = {0};
+      for (int64_t i = 0; i < n; i++) sb_putc(&b, (char)trint(0, 255));
+      return sb_done_bytes(&b);
     }
     case TD_OPT: return trnd() < 0.25 ? AV_NONE : gen(d->a, size);
     case TD_LIST: case TD_SET: {

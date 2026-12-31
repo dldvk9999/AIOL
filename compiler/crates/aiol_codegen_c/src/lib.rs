@@ -505,6 +505,7 @@ impl<'a> Gen<'a> {
                     BinK::FltDiv => format!("AV_FLOAT(({a}).u.f / ({b}).u.f)"),
                     BinK::FltRem => format!("AV_FLOAT(fmod(({a}).u.f, ({b}).u.f))"),
                     BinK::StrAdd => format!("aiol_str_add({a}, {b})"),
+                    BinK::BytesAdd => format!("aiol_bytes_add({a}, {b})"),
                     BinK::ListAdd => format!("aiol_list_add({a}, {b})"),
                 }
             }

@@ -15,7 +15,8 @@
 #include <time.h>
 
 /* K_TOMB marks a removed map slot (never a value; see map_del). */
-enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_TOMB, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO, K_DEC };
+/* K_BYTES is an AStr that holds any bytes (Str holds valid UTF-8). */
+enum { K_UNIT, K_BOOL, K_INT, K_FLOAT, K_NONE, K_TOMB, K_STR, K_LIST, K_MAP, K_SET, K_REC, K_CLO, K_DEC, K_BYTES };
 #define ADT_TUPLE (-1)
 #define ADT_RESULT (-2)
 #define ADT_NET (-3)
@@ -137,6 +138,11 @@ static AV aiol_str_lit(const char* s, int64_t len) {
   return v;
 }
 static AV aiol_cstr(const char* s) { return aiol_str_new(s, (int64_t)strlen(s)); }
+static AV aiol_bytes_new(const char* s, int64_t len) {
+  AV v = aiol_str_new(s, len);
+  v.k = K_BYTES;
+  return v;
+}
 
 typedef struct SB { char* d; int64_t len, cap; } SB;
 static void sb_grow(SB* b, int64_t extra) {
@@ -191,6 +197,11 @@ static AV aiol_text(const char* s, int64_t len) {
     i = j; /* a byte that broke a sequence starts the next one */
   }
   return sb_done(&b);
+}
+static AV sb_done_bytes(SB* b) {
+  AV v = aiol_bytes_new(b->d ? b->d : "", b->len);
+  free(b->d);
+  return v;
 }
 static AV sb_done_text(SB* b) {
   AV v = aiol_text(b->d ? b->d : "", b->len);
@@ -618,7 +629,7 @@ static int aiol_eq(AV a, AV b) {
     case K_UNIT: case K_NONE: return 1;
     case K_BOOL: case K_INT: return a.u.i == b.u.i;
     case K_FLOAT: return a.u.f == b.u.f;
-    case K_STR: return STR(a) == STR(b) || (STR(a)->len == STR(b)->len && memcmp(STR(a)->d, STR(b)->d, (size_t)STR(a)->len) == 0);
+    case K_STR: case K_BYTES: return STR(a) == STR(b) || (STR(a)->len == STR(b)->len && memcmp(STR(a)->d, STR(b)->d, (size_t)STR(a)->len) == 0);
     case K_LIST: {
       AList *x = LIST(a), *y = LIST(b);
       if (x == y) return 1;
@@ -654,7 +665,7 @@ static int aiol_cmp(AV a, AV b) {
   switch (a.k) {
     case K_BOOL: case K_INT: return a.u.i < b.u.i ? -1 : a.u.i > b.u.i;
     case K_FLOAT: return a.u.f < b.u.f ? -1 : a.u.f > b.u.f;
-    case K_STR: {
+    case K_STR: case K_BYTES: {
       int64_t n = STR(a)->len < STR(b)->len ? STR(a)->len : STR(b)->len;
       int c = memcmp(STR(a)->d, STR(b)->d, (size_t)n);
       if (c) return c < 0 ? -1 : 1;
@@ -684,7 +695,7 @@ static uint64_t aiol_hash(AV v) {
   switch (v.k) {
     case K_BOOL: case K_INT: { uint64_t x = (uint64_t)v.u.i; x ^= x >> 33; x *= 0xff51afd7ed558ccdULL; x ^= x >> 33; return x; }
     case K_FLOAT: { double f = v.u.f == 0 ? 0 : v.u.f; uint64_t x; memcpy(&x, &f, 8); return mix(7, x); }
-    case K_STR: { uint64_t h = 1469598103934665603ULL; AStr* s = STR(v); for (int64_t i = 0; i < s->len; i++) { h ^= (unsigned char)s->d[i]; h *= 1099511628211ULL; } return h; }
+    case K_STR: case K_BYTES: { uint64_t h = 1469598103934665603ULL; AStr* s = STR(v); for (int64_t i = 0; i < s->len; i++) { h ^= (unsigned char)s->d[i]; h *= 1099511628211ULL; } return h; }
     case K_LIST: { uint64_t h = 3; for (int64_t i = 0; i < LIST(v)->len; i++) h = mix(h, aiol_hash(LIST(v)->items[i])); return h; }
     case K_REC: { uint64_t h = mix((uint64_t)REC(v)->adt, (uint64_t)REC(v)->tag); for (int64_t i = 0; i < REC(v)->n; i++) h = mix(h, aiol_hash(REC(v)->f[i])); return h; }
     case K_MAP: case K_SET: { uint64_t h = 5; for (int64_t i = 0; i < MAP(v)->len; i++) h += aiol_hash(MAP(v)->keys[i]); return h; }
@@ -861,6 +872,14 @@ static AV aiol_index(AV c, AV i) {
     }
     return aiol_rt(MAP_RAW(c)->vals[j]);
   }
+  if (c.k == K_BYTES) {
+    if (i.u.i < 0 || i.u.i >= STR(c)->len) {
+      char m[96];
+      snprintf(m, sizeof m, "index %lld out of range for bytes of length %lld", (long long)i.u.i, (long long)STR(c)->len);
+      aiol_panic(m);
+    }
+    return AV_INT((unsigned char)STR(c)->d[i.u.i]);
+  }
   index_check(i.u.i, LIST(c)->len);
   return aiol_rt(LIST(c)->items[i.u.i]);
 }
@@ -925,6 +944,15 @@ static void show_into(SB* b, AV v, int nested) {
       break;
     case K_CLO: sb_puts(b, "<fn>"); break;
     case K_DEC: dec_into(b, DEC(v)); break;
+    case K_BYTES: {
+      /* `<5 bytes 68 65 6c 6c 6f>`: the first 16 in hex. */
+      AStr* s = STR(v);
+      snprintf(t, sizeof t, "<%lld bytes", (long long)s->len);
+      sb_puts(b, t);
+      for (int64_t i = 0; i < s->len && i < 16; i++) { snprintf(t, sizeof t, " %02x", (unsigned char)s->d[i]); sb_puts(b, t); }
+      sb_puts(b, s->len > 16 ? " ...>" : ">");
+      break;
+    }
     case K_REC: {
       ARec* r = REC(v);
       if (r->adt == ADT_TUPLE) { sb_putc(b, '('); show_fields(b, NULL, r, 0); sb_putc(b, ')'); }
@@ -965,6 +993,12 @@ static AV aiol_concat(int64_t n, const AV* xs) {
   return sb_done(&b);
 }
 static AV aiol_str_add(AV a, AV b) { AV xs[2] = {a, b}; return aiol_concat(2, xs); }
+static AV aiol_bytes_add(AV a, AV b) {
+  SB s = {0};
+  sb_add(&s, STR(a)->d, STR(a)->len);
+  sb_add(&s, STR(b)->d, STR(b)->len);
+  return sb_done_bytes(&s);
+}
 static AV aiol_list_add(AV a, AV b) {
   AV l = aiol_list_of(LIST(a)->len, LIST(a)->items);
   for (int64_t i = 0; i < LIST(b)->len; i++) list_push_owned(l, aiol_rt(LIST(b)->items[i]));

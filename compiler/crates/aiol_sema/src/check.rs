@@ -1204,6 +1204,10 @@ impl Sema {
                         self.check_expr(index, &k);
                         self.opt_of(*v)
                     }
+                    Ty::Bytes => {
+                        self.check_expr(index, &Ty::Int);
+                        Ty::Int
+                    }
                     Ty::Str => {
                         self.expr(index, None);
                         self.err("E2018", e.span, "strings cannot be indexed: use `.chars()` or `.slice(start, end)`");
@@ -1858,6 +1862,7 @@ impl Sema {
             Ty::Decimal => Owner::Decimal,
             Ty::Bool => Owner::Bool,
             Ty::Str => Owner::Str,
+            Ty::Bytes => Owner::Bytes,
             Ty::List(_) => Owner::List,
             Ty::Map(..) => Owner::Map,
             Ty::Set(_) => Owner::Set,
@@ -2711,6 +2716,7 @@ impl Sema {
                         Ty::Error
                     }
                     (Ty::Str, Ty::Str) if op == BinOp::Add => Ty::Str,
+                    (Ty::Bytes, Ty::Bytes) if op == BinOp::Add => Ty::Bytes,
                     (Ty::List(a), Ty::List(b)) if op == BinOp::Add => {
                         if !self.unify(a, b) {
                             self.mismatch(rhs, &lt, &rt);
@@ -2803,7 +2809,7 @@ impl Sema {
                 let (a, b) = (self.shallow(&tt), self.shallow(&vt));
                 let ok = match (&a, &b) {
                     (Ty::Int, Ty::Int) | (Ty::Float, Ty::Float) | (Ty::Decimal, Ty::Decimal) | (Ty::Error, _) | (_, Ty::Error) => true,
-                    (Ty::Str, Ty::Str) | (Ty::List(_), Ty::List(_)) if bop == BinOp::Add => self.unify(&a, &b),
+                    (Ty::Str, Ty::Str) | (Ty::Bytes, Ty::Bytes) | (Ty::List(_), Ty::List(_)) if bop == BinOp::Add => self.unify(&a, &b),
                     _ => false,
                 };
                 if !ok {

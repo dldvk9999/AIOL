@@ -1,0 +1,95 @@
+// Bytes: building, reading and joining byte sequences, alike on both backends.
+use std.json
+
+@derive(Json)
+type Blob = {
+  name: Str
+  data: Bytes
+}
+
+fn hex(t: Str) -> Bytes {
+  match Bytes.from_hex(t) {
+    Ok(b) => b
+    Err(_) => "".to_bytes()
+  }
+}
+
+test "bytes from text and lists" {
+  let b = "héllo".to_bytes()
+  expect b.len() == 6
+  expect b[1] == 195
+  expect b.get(6) == none
+  expect b.get(-1) == none
+  expect b.to_hex() == "68c3a96c6c6f"
+  expect b.to_text() == Some("héllo")
+  expect "".to_bytes().is_empty()
+  expect Bytes.from_list([104, 105]).map(|x| x.to_text()) == Ok(Some("hi"))
+  expect Bytes.from_list([1, 256]).is_err()
+  expect Bytes.from_list([-1]).is_err()
+  expect hex("00ff10").to_list() == [0, 255, 16]
+  expect Bytes.from_hex("ABcd").map(|x| x.to_list()) == Ok([171, 205])
+  expect Bytes.from_hex("abc").is_err()
+  expect Bytes.from_hex("zz").is_err()
+  expect panics(|| b[6])
+}
+
+test "text from bytes" {
+  let bad = hex("68ff69")
+  expect bad.to_text() == none
+  expect bad.to_text_lossy() == "h\u{FFFD}i"
+  expect hex("e282").to_text_lossy() == "\u{FFFD}"
+}
+
+test "slices and search" {
+  let b = "0123456789".to_bytes()
+  expect b.slice(2, 5).to_text() == Some("234")
+  expect b.slice(-3, 2).to_text() == Some("01")
+  expect b.slice(8, 100).to_text() == Some("89")
+  expect b.slice(5, 3).is_empty()
+  expect b.starts_with("012".to_bytes())
+  expect not b.starts_with("12".to_bytes())
+  expect b.index_of("45".to_bytes(), 0) == Some(4)
+  expect b.index_of("45".to_bytes(), 5) == none
+  expect b.index_of("".to_bytes(), 3) == Some(3)
+}
+
+test "integers in bytes" {
+  let png = hex("89504e470d0a1a0a0000000d49484452000001f40000012c")
+  expect png.uint_be(16, 4) == Some(500)
+  expect png.uint_be(20, 4) == Some(300)
+  expect png.uint_le(18, 2) == Some(62465)
+  expect png.uint_be(0, 1) == Some(137)
+  expect png.uint_be(22, 4) == none
+  expect png.uint_be(-1, 2) == none
+  expect hex("ffffffffffff").uint_be(0, 6) == Some(281474976710655)
+  expect panics(|| png.uint_be(0, 7))
+  expect panics(|| png.uint_le(0, 0))
+}
+
+test "joining, equality and show" {
+  var b = "ab".to_bytes()
+  let kept = b
+  b += "c".to_bytes()
+  expect b == "abc".to_bytes()
+  expect kept == "ab".to_bytes()
+  expect b + hex("00") != b
+  expect "${hex("0aff")}" == "<2 bytes 0a ff>"
+  expect "${"abcdefghijklmnopq".to_bytes()}" == "<17 bytes 61 62 63 64 65 66 67 68 69 6a 6b 6c 6d 6e 6f 70 ...>"
+  expect "${["".to_bytes()]}" == "[<0 bytes>]"
+}
+
+test "bytes in JSON are base64" {
+  let blob = Blob { name: "x", data: hex("fbff00") }
+  let text = json.encode(blob)
+  expect text == r"""{"name":"x","data":"+/8A"}"""
+  let back: Result<Blob, json.DecodeError> = json.decode(text)
+  expect back == Ok(blob)
+  let one: Result<Blob, json.DecodeError> = json.decode(r"""{"name":"x","data":"YQ=="}""")
+  expect one.map(|b| b.data.to_text()) == Ok(Some("a"))
+  let bad: Result<Blob, json.DecodeError> = json.decode(r"""{"name":"x","data":"YQ="}""")
+  expect bad.is_err()
+  let bad2: Result<Blob, json.DecodeError> = json.decode(r"""{"name":"x","data":"Y=Q="}""")
+  expect bad2.is_err()
+  let empty: Result<Blob, json.DecodeError> = json.decode(r"""{"name":"x","data":""}""")
+  expect empty.map(|b| b.data.len()) == Ok(0)
+}

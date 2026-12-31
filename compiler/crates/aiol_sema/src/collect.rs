@@ -869,6 +869,7 @@ impl Sema {
             Ty::Decimal => (Owner::Decimal, "Decimal".into()),
             Ty::Bool => (Owner::Bool, "Bool".into()),
             Ty::Str => (Owner::Str, "Str".into()),
+            Ty::Bytes => (Owner::Bytes, "Bytes".into()),
             Ty::List(_) => (Owner::List, "List".into()),
             Ty::Map(..) => (Owner::Map, "Map".into()),
             Ty::Set(_) => (Owner::Set, "Set".into()),

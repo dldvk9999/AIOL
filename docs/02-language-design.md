@@ -166,7 +166,7 @@ const MAX_ITEMS: Int = 100   // 컴파일 타임 상수 (모듈 최상위)
 | `Decimal` | 정확한 10진수(임의 정밀도). **가격·금액은 Decimal** (Float 금액 필드는 경고 W2002). `+ - *`는 정확, `/`는 소수 20자리에서 반올림(0에서 먼 쪽), 소수 자릿수는 최대 30. 값은 자릿수를 유지(`2.50d` → `"2.50"`)하지만 비교는 값으로(`2.5d == 2.50d`). Decimal이 기대되는 곳의 Int 리터럴은 Decimal(`price * 2`), Float와 섞으면 에러 + `1.5d` 자동 수정 |
 | `Bool` | `true` / `false` |
 | `Str` | 불변 UTF-8 문자열. **`len()` 없음** — 모호하므로 `byte_len()` / `char_count()`로 명시 |
-| `Bytes` | 바이트 배열 |
+| `Bytes` | 바이트 배열(불변). `b[i]`·`a + b`·`slice`·`uint_be`/`uint_le`, `fs.read_bytes`·`http` 응답·`Reply.body_bytes`, JSON에선 base64 |
 | `()` | 유닛 (반환값 없음) |
 
 - **암묵적 형변환 없음.** `Int` + `Float`는 에러. `x.to_float()`처럼 명시. (예외: `T` → `T?` 승격만 허용)

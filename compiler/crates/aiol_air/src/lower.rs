@@ -2113,6 +2113,7 @@ fn bin_kind(op: BinOp, t: &Ty) -> BinK {
         (Ty::Float, BinOp::Div) => BinK::FltDiv,
         (Ty::Float, _) => BinK::FltRem,
         (Ty::Str, _) => BinK::StrAdd,
+        (Ty::Bytes, _) => BinK::BytesAdd,
         (Ty::List(_), _) => BinK::ListAdd,
         (_, BinOp::Add) => BinK::IntAdd,
         (_, BinOp::Sub) => BinK::IntSub,

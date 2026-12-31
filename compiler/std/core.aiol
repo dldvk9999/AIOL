@@ -181,6 +181,44 @@ impl Str {
   pub extern "aiol" fn from_code_point(code: Int) -> Str?
   /// Characters from `start` (inclusive) to `end` (exclusive), clamped to the string.
   pub extern "aiol" fn slice(self, start: Int, end: Int) -> Str
+  /// The text's UTF-8 bytes.
+  pub extern "aiol" fn to_bytes(self) -> Bytes
+}
+
+/// `Bytes` is an immutable sequence of bytes (each 0 to 255), such as a file's content read with
+/// `fs.read_bytes`. `b[i]` is byte `i` (a panic outside, like a list), and `a + b` joins two.
+impl Bytes {
+  /// Bytes from numbers 0 to 255: `Bytes.from_list([137, 80, 78, 71])`; `Err` for any other number.
+  pub extern "aiol" fn from_list(values: List<Int>) -> Result<Bytes, ValidationError>
+  /// Bytes from hex text, two digits a byte, any case: `Bytes.from_hex("89504e47")`; `Err` for an odd
+  /// count or another character (no spaces or `0x`).
+  pub extern "aiol" fn from_hex(text: Str) -> Result<Bytes, ParseError>
+  /// The number of bytes. `a + b` joins two `Bytes`, and JSON holds `Bytes` as base64 text.
+  pub extern "aiol" fn len(self) -> Int
+  /// True when there are no bytes.
+  pub extern "aiol" fn is_empty(self) -> Bool
+  /// Byte `i` (0 to 255), or `none` outside (`b[i]` panics outside, like a list).
+  pub extern "aiol" fn get(self, i: Int) -> Int?
+  /// Bytes from `start` (inclusive) to `end` (exclusive), clamped.
+  pub extern "aiol" fn slice(self, start: Int, end: Int) -> Bytes
+  /// The bytes as numbers 0 to 255.
+  pub extern "aiol" fn to_list(self) -> List<Int>
+  /// Lower-case hex, two digits a byte: `"PNG".to_bytes().to_hex()` is `"504e47"`.
+  pub extern "aiol" fn to_hex(self) -> Str
+  /// The bytes read as UTF-8 text, or `none` if they are not valid UTF-8.
+  pub extern "aiol" fn to_text(self) -> Str?
+  /// The bytes read as UTF-8 text; invalid bytes become U+FFFD.
+  pub extern "aiol" fn to_text_lossy(self) -> Str
+  /// True if the bytes begin with `prefix`.
+  pub extern "aiol" fn starts_with(self, prefix: Bytes) -> Bool
+  /// Where `part` first occurs at or after `from`, or `none`.
+  pub extern "aiol" fn index_of(self, part: Bytes, from: Int) -> Int?
+  /// The unsigned big-endian number in `size` bytes (1 to 6) at `at`, such as a PNG width
+  /// (`b.uint_be(16, 4)`); `none` if they go past the end.
+  pub extern "aiol" fn uint_be(self, at: Int, size: Int) -> Int?
+  /// The unsigned little-endian number in `size` bytes (1 to 6) at `at`, such as a BMP width
+  /// (`b.uint_le(18, 4)`); `none` if they go past the end.
+  pub extern "aiol" fn uint_le(self, at: Int, size: Int) -> Int?
 }
 
 impl<T> List<T> {

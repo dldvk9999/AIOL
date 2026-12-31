@@ -28,6 +28,8 @@ pub fn main() uses io, env, serve {
       server.reply(Reply { status: 302, headers: ["location": req.query["to"] ?? "/"] })
     } else if req.path == "/none" {
       continue
+    } else if req.path == "/bin" {
+      server.reply(Reply { status: 200, body_bytes: Bytes.from_list([req.body_bytes.len(), 0, 255]).ok().map(|b| b + req.body_bytes) })
     } else {
       let q = req.query.entries().map(|(k, v)| "${k}=${v}").join("&")
       server.reply(Reply { status: 201, body: "${count} ${req.method} ${req.path} ${q} ${req.headers["x-n"] ?? "-"} ${req.body}" })
@@ -94,5 +96,14 @@ fn a_server_answers_one_request_at_a_time() {
     assert!(r.starts_with("HTTP/1.1 400 "), "{r}");
     let r = send(port, "GET /last HTTP/1.1\r\n\r\n");
     assert!(r.ends_with("5 GET /last  - "), "{r}");
+
+    // A body of bytes comes in and goes out as is.
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.write_all(b"POST /bin HTTP/1.1\r\nContent-Length: 3\r\n\r\n\xff\x00\x80").unwrap();
+    let mut got = Vec::new();
+    s.read_to_end(&mut got).unwrap();
+    let text = String::from_utf8_lossy(&got).to_string();
+    assert!(text.contains("content-type: application/octet-stream\r\ncontent-length: 6\r\n"), "{text}");
+    assert!(got.ends_with(b"\r\n\r\n\x03\x00\xff\xff\x00\x80"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }

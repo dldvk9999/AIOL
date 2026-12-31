@@ -1276,7 +1276,11 @@ pub enum StdView<'a> {
 
 /// Modules and types the card only names (docs/06-token-budget.md, T3): no benchmark
 /// program used them (0 of 36), and an agent that needs one runs `aiol spec std <name>`.
-pub const ON_DEMAND: &[&str] = &["std.http", "std.time", "std.rand", "std.storage", "std.ui", "Url", "FakeNet"];
+pub const ON_DEMAND: &[&str] = &["std.http", "std.time", "std.rand", "std.storage", "std.ui", "Url", "FakeNet", "Bytes"];
+
+/// Functions of a shown module that the card leaves out, for the same reason: binary standard
+/// input and output. `aiol spec std io` lists them.
+const ON_DEMAND_FNS: &[&str] = &["std.io.read_all_bytes", "std.io.write_bytes"];
 
 /// The standard library as a compact reference, generated from `std/*.aiol`.
 /// `StdView::Card` is the "Standard library" section of the LLM card.
@@ -1361,7 +1365,7 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         // Views are imported by name (`use std.ui.{Column}`), so they show without the module.
         let mut items: Vec<String> = syms
             .iter()
-            .filter(|s| s.kind == "fn")
+            .filter(|s| s.kind == "fn" && !(view == StdView::Card && ON_DEMAND_FNS.contains(&s.path.as_str())))
             .map(|s| {
                 let one = sig(s, None);
                 let one = one.split(" uses ").next().unwrap_or("");
@@ -1397,13 +1401,14 @@ pub fn std_reference(idx: &Index, view: StdView) -> String {
         emit(&mut out, "   ", items);
     }
     if let StdView::Only(n) = view {
-        // An on-demand module is read when it is needed: its doc comments come with it.
+        // An on-demand module or core type is read when it is needed: its doc comments come with it.
         let module = if n.starts_with("std.") { n.to_string() } else { format!("std.{n}") };
+        let methods = format!("std.core.{n}.");
         let docs: Vec<String> = idx
             .syms
             .iter()
-            .filter(|s| s.is_std && s.is_pub && s.module == module && !s.kind.contains("variant") && !s.kind.contains("field"))
-            .filter_map(|s| s.doc.as_deref().map(|d| format!("  {}: {}\n", s.path.strip_prefix("std.").unwrap_or(&s.path), one_line(d))))
+            .filter(|s| s.is_std && s.is_pub && (s.module == module || s.kind == "method" && s.module == "std.core" && (s.path.starts_with(&methods) || s.path.starts_with(&methods["std.core.".len()..]))) && !s.kind.contains("variant") && !s.kind.contains("field"))
+            .filter_map(|s| s.doc.as_deref().map(|d| format!("  {}: {}\n", s.path.strip_prefix("std.core.").or(s.path.strip_prefix("std.")).unwrap_or(&s.path), one_line(d))))
             .collect();
         if !docs.is_empty() {
             out.push_str("Behavior (from the doc comments):\n");

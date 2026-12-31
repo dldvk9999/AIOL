@@ -3,7 +3,10 @@
 /// An HTTP response. Non-2xx statuses are responses too, not errors.
 pub type Response = {
   status: Int
+  /// The body as text (invalid UTF-8 becomes U+FFFD).
   body: Str
+  /// The body as received, such as an image.
+  body_bytes: Bytes
 }
 
 /// Why a request got no response.
@@ -41,12 +44,17 @@ pub type Request = {
   headers: Map<Str, Str>
   /// The body as text (invalid UTF-8 becomes U+FFFD).
   body: Str
+  /// The body as sent.
+  body_bytes: Bytes
 }
 
-/// The answer to a request; the `content-type` is `text/plain; charset=utf-8` unless `headers` sets it.
+/// The answer to a request; the `content-type` is `text/plain; charset=utf-8` (with `body_bytes`,
+/// `application/octet-stream`) unless `headers` sets it.
 pub type Reply = {
   status: Int = 200
   body: Str = ""
+  /// A body of bytes, such as an image read with `fs.read_bytes`: sent in place of `body` when set.
+  body_bytes: Bytes? = none
   /// Such as `["location": "/new"]`.
   headers: Map<Str, Str> = [:]
 }

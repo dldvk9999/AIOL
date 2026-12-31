@@ -479,6 +479,7 @@ impl<'a> Gen<'a> {
                     BinK::FltDiv => format!("({a} / {b})"),
                     BinK::FltRem => format!("({a} % {b})"),
                     BinK::ListAdd => format!("{a}.concat({b})"),
+                    BinK::BytesAdd => format!("$rt.Bytes_concat({a}, {b})"),
                 }
             }
             Rv::Cmp(op, a, b, td) => {

@@ -43,3 +43,14 @@ test "a path with a NUL character is refused, not cut short" {
   expect fs.read_text("nul.txt") == Ok("x")
   expect fs.remove("nul.txt").is_ok()
 }
+
+test "binary files" {
+  let data = "\u{0}PNG".to_bytes() + (Bytes.from_list([255, 254, 10, 13, 0]).ok() ?? "".to_bytes())
+  expect data.len() == 9
+  expect fs.write_bytes("bin.dat", data) == Ok(())
+  expect fs.read_bytes("bin.dat") == Ok(data)
+  expect fs.read_text("bin.dat").map(|t| t.contains("\u{FFFD}")) == Ok(true)
+  expect fs.write_text("t.txt", "é") == Ok(())
+  expect fs.read_bytes("t.txt").map(|b| b.to_list()) == Ok([195, 169])
+  expect fs.read_bytes("missing.dat") == Err(.NotFound(path: "missing.dat"))
+}

@@ -470,6 +470,99 @@ static AV rt_Str_slice(AV s, AV a, AV b) {
   return aiol_str_new(STR(s)->d + bx, by - bx);
 }
 
+/* ---------------------------------------------------------------- Bytes */
+static AV rt_Str_to_bytes(AV s) { return aiol_bytes_new(STR(s)->d, STR(s)->len); }
+static AV rt_Bytes_from_list(AV xs) {
+  AList* l = LIST(xs);
+  SB b = {0};
+  for (int64_t i = 0; i < l->len; i++) {
+    int64_t x = l->items[i].u.i;
+    if (x < 0 || x > 255) {
+      free(b.d);
+      char m[96];
+      snprintf(m, sizeof m, "a byte is 0 to 255, got %lld at %lld", (long long)x, (long long)i);
+      return std_msg_err("std.core.ValidationError", aiol_cstr(m));
+    }
+    sb_putc(&b, (char)x);
+  }
+  return ok_owned(sb_done_bytes(&b));
+}
+static int hex_digit(char c) {
+  return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+static AV rt_Bytes_from_hex(AV t) {
+  AStr* s = STR(t);
+  if (s->len % 2) return parse_err("hex needs two digits a byte: ", t);
+  SB b = {0};
+  for (int64_t i = 0; i < s->len; i += 2) {
+    int hi = hex_digit(s->d[i]), lo = hex_digit(s->d[i + 1]);
+    if (hi < 0 || lo < 0) { free(b.d); return parse_err("invalid hex: ", t); }
+    sb_putc(&b, (char)(hi * 16 + lo));
+  }
+  return ok_owned(sb_done_bytes(&b));
+}
+static AV rt_Bytes_len(AV b) { return AV_INT(STR(b)->len); }
+static AV rt_Bytes_is_empty(AV b) { return AV_BOOL(STR(b)->len == 0); }
+static AV rt_Bytes_get(AV b, AV i) { return i.u.i >= 0 && i.u.i < STR(b)->len ? AV_INT((unsigned char)STR(b)->d[i.u.i]) : AV_NONE; }
+static AV rt_Bytes_slice(AV b, AV a, AV e) {
+  int64_t n = STR(b)->len;
+  int64_t x = a.u.i < 0 ? 0 : a.u.i > n ? n : a.u.i;
+  int64_t y = e.u.i < x ? x : e.u.i > n ? n : e.u.i;
+  return aiol_bytes_new(STR(b)->d + x, y - x);
+}
+static AV rt_Bytes_to_list(AV b) {
+  AV l = aiol_list_new(STR(b)->len);
+  for (int64_t i = 0; i < STR(b)->len; i++) list_push_owned(l, AV_INT((unsigned char)STR(b)->d[i]));
+  return l;
+}
+static AV rt_Bytes_to_hex(AV b) {
+  static const char* hex = "0123456789abcdef";
+  SB s = {0};
+  for (int64_t i = 0; i < STR(b)->len; i++) {
+    unsigned char c = (unsigned char)STR(b)->d[i];
+    sb_putc(&s, hex[c >> 4]);
+    sb_putc(&s, hex[c & 15]);
+  }
+  return sb_done(&s);
+}
+static AV rt_Bytes_to_text_lossy(AV b) { return aiol_text(STR(b)->d, STR(b)->len); }
+static AV rt_Bytes_to_text(AV b) {
+  AV t = aiol_text(STR(b)->d, STR(b)->len);
+  /* Valid UTF-8 comes back unchanged; any repair changes the bytes. */
+  if (STR(t)->len == STR(b)->len && memcmp(STR(t)->d, STR(b)->d, (size_t)STR(b)->len) == 0) return t;
+  aiol_release(t);
+  return AV_NONE;
+}
+static AV rt_Bytes_starts_with(AV b, AV p) {
+  return AV_BOOL(STR(p)->len <= STR(b)->len && memcmp(STR(b)->d, STR(p)->d, (size_t)STR(p)->len) == 0);
+}
+static AV rt_Bytes_index_of(AV b, AV p, AV from) {
+  int64_t n = STR(b)->len, m = STR(p)->len, i = from.u.i < 0 ? 0 : from.u.i;
+  for (; i + m <= n; i++) if (memcmp(STR(b)->d + i, STR(p)->d, (size_t)m) == 0) return AV_INT(i);
+  return AV_NONE;
+}
+static void uint_size_check(int64_t size) {
+  if (size < 1 || size > 6) {
+    char m[64];
+    snprintf(m, sizeof m, "uint size must be 1 to 6, got %lld", (long long)size);
+    aiol_panic(m);
+  }
+}
+static AV rt_Bytes_uint_be(AV b, AV at, AV size) {
+  uint_size_check(size.u.i);
+  if (at.u.i < 0 || at.u.i > STR(b)->len - size.u.i) return AV_NONE;
+  int64_t v = 0;
+  for (int64_t i = 0; i < size.u.i; i++) v = v * 256 + (unsigned char)STR(b)->d[at.u.i + i];
+  return AV_INT(v);
+}
+static AV rt_Bytes_uint_le(AV b, AV at, AV size) {
+  uint_size_check(size.u.i);
+  if (at.u.i < 0 || at.u.i > STR(b)->len - size.u.i) return AV_NONE;
+  int64_t v = 0;
+  for (int64_t i = size.u.i - 1; i >= 0; i--) v = v * 256 + (unsigned char)STR(b)->d[at.u.i + i];
+  return AV_INT(v);
+}
+
 /* ---------------------------------------------------------------- List */
 #define LEN(v) (LIST(v)->len)
 #define AT(v, i) (LIST(v)->items[i])
@@ -775,6 +868,39 @@ static void json_str_into(SB* b, const char* s, int64_t n) {
   }
   sb_putc(b, '"');
 }
+/* Bytes in JSON are standard base64 text with padding. */
+static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static void b64_into(SB* b, const unsigned char* d, int64_t n) {
+  sb_putc(b, '"');
+  for (int64_t i = 0; i < n; i += 3) {
+    uint32_t x = (uint32_t)d[i] << 16 | (i + 1 < n ? (uint32_t)d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
+    sb_putc(b, B64[x >> 18 & 63]);
+    sb_putc(b, B64[x >> 12 & 63]);
+    sb_putc(b, i + 1 < n ? B64[x >> 6 & 63] : '=');
+    sb_putc(b, i + 2 < n ? B64[x & 63] : '=');
+  }
+  sb_putc(b, '"');
+}
+static int b64_decode(const char* s, int64_t n, AV* out) {
+  if (n % 4) return 0;
+  SB b = {0};
+  for (int64_t i = 0; i < n; i += 4) {
+    uint32_t x = 0;
+    int pad = 0;
+    for (int k = 0; k < 4; k++) {
+      char c = s[i + k];
+      const char* p = c ? strchr(B64, c) : NULL;
+      if (c == '=' && i + 4 == n && k >= 2 && (k == 3 || s[i + 3] == '=')) { pad++; x <<= 6; continue; }
+      if (!p || pad) { free(b.d); return 0; }
+      x = x << 6 | (uint32_t)(p - B64);
+    }
+    sb_putc(&b, (char)(x >> 16));
+    if (pad < 2) sb_putc(&b, (char)(x >> 8));
+    if (pad < 1) sb_putc(&b, (char)x);
+  }
+  *out = sb_done_bytes(&b);
+  return 1;
+}
 static void json_enc(SB* b, AV v, int td) {
   const ATd* d = td >= 0 ? &g_tds[td] : NULL;
   char t[64];
@@ -784,6 +910,7 @@ static void json_enc(SB* b, AV v, int td) {
     case K_INT: snprintf(t, sizeof t, "%lld", (long long)v.u.i); sb_puts(b, t); return;
     case K_FLOAT: if (!isfinite(v.u.f)) sb_puts(b, "null"); else { fmt_float(v.u.f, t, sizeof t); sb_puts(b, t); } return;
     case K_STR: json_str_into(b, STR(v)->d, STR(v)->len); return;
+    case K_BYTES: b64_into(b, (const unsigned char*)STR(v)->d, STR(v)->len); return;
     case K_CLO: sb_puts(b, "null"); return;
     case K_DEC: dec_into(b, DEC(v)); return;
     default: break;
@@ -1078,6 +1205,9 @@ static int jconv(AV x, int td, const char* path, AV* out) {
       return jfail(path, "expected a number");
     case TD_BOOL: if (x.k != K_BOOL) return jfail(path, "expected true or false"); *out = x; return 1;
     case TD_STR: case TD_OPAQUE: if (x.k != K_STR) return jfail(path, "expected a string"); *out = aiol_rt(x); return 1;
+    case TD_BYTES:
+      if (x.k != K_STR || !b64_decode(STR(x)->d, STR(x)->len, out)) return jfail(path, "expected base64 text");
+      return 1;
     case TD_DECIMAL: if (!dec_from_json(x, out)) return jfail(path, "expected a decimal number"); return 1;
     case TD_UNIT: *out = AV_UNIT; return 1;
     case TD_OPT: if (x.k == K_NONE) { *out = AV_NONE; return 1; } return jconv(x, d->a, path, out);
