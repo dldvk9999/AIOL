@@ -54,7 +54,7 @@ Not in this compiler yet, so do not use: widgets beyond `std.ui`, `scope`/`spawn
 ## Security types
 - `Url`: `url"https://x.org/s?q=${q}"` percent-encodes interpolated values; a `Url` value at the very start goes in as it is (`url"${base}/s?q=${q}"`, with `base` from `Url.parse`).
 - `fs.RelPath`: a relative path that cannot leave its directory. `fs` functions take a `Str`, so check every file name that comes from input:
-  `RelPath.parse("${name}.txt")?` (in the current directory) or `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`; `.` is not a `RelPath`. A `RelPath` reads as a `Str`.
+  `RelPath.parse("${name}.txt")?` (in the current directory) or `(RelPath.parse("notes")?).join(name)?` is `Err` for `../x`, `/etc/x`, `a/../../x`; `join` drops `.` parts. A `RelPath` reads as a `Str`.
 - Confine the program in `aiol.toml`: `[capabilities.fs]` `read = ["public"]` `write = ["out"]` (folders) and `[capabilities.net]` `hosts = ["localhost"]`. Other paths (after `..` and links) give `Denied(path)` (`fs.exists` is false); other hosts, redirects too, give `http.Error.Denied(host)` and get no request.
 - Any `type X = Str where <rule>` gets `X.parse(s) -> Result<X, ValidationError>` and reads as its base type.
 

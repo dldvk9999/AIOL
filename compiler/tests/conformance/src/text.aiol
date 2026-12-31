@@ -282,7 +282,9 @@ test "relative paths stay inside" {
   expect under("notes", "a/../../x").is_err()
   expect under("notes", "/etc/passwd").is_err()
   expect under("notes", "").is_err()
-  expect under("notes", "./a").is_err()
+  expect "${under("notes", "./a/./b")}" == "Ok(\"notes/a/b\")"
+  expect "${under("notes", ".")}" == "Ok(\"notes\")"
+  expect under("notes", "a//b").is_err()
   expect under("notes", "a\\..\\b").is_err()
   expect under("notes", "c:x").is_err()
   expect under("..", "a").is_err()

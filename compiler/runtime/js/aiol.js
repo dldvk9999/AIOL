@@ -807,8 +807,7 @@ const $rt = (() => {
   function fsDenied(path) { return Err(variant("std.fs.Error", "Denied", { path })); }
   function hostAllowed(host) {
     if (!netHosts) return true;
-    let h = host.toLowerCase();
-    if (h.endsWith(".")) h = h.slice(0, -1);
+    const h = host.toLowerCase();
     if (!h || h.includes("%")) return false;
     return netHosts.some((p) => (p.startsWith("*.") ? h.length > p.length - 1 && h.endsWith(p.slice(1)) : h === p));
   }

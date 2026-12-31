@@ -189,6 +189,7 @@ pub fn main() uses io, env, fs, net {
         "d:out/a/b",
         "d:x/../out/c",
         "d:out/ldir",
+        "d:out/back\\slash",
         "rm:out/evil",
         "rm:secret.txt",
     ]
@@ -201,6 +202,7 @@ pub fn main() uses io, env, fs, net {
         format!("http://localhost:{port}/redir?to=/ok"),
         format!("http://localhost@127.0.0.1:{port}/ok"),
         format!("http://localhost:{port}/redir?to=mailto:a@b"),
+        format!("http://localhost.:{port}/ok"),
     ])
     .collect();
     let expect = [
@@ -217,6 +219,7 @@ pub fn main() uses io, env, fs, net {
         "mkdir out/a/b: Ok(())",
         "mkdir x/../out/c: Err(Denied(path: \"x/../out/c\"))",
         "mkdir out/ldir: Err(Denied(path: \"out/ldir\"))",
+        "mkdir out/back\\slash: Ok(())",
         "rm out/evil: Ok(())",
         "rm secret.txt: Err(Denied(path: \"secret.txt\"))",
         "get 200 fine",
@@ -225,6 +228,7 @@ pub fn main() uses io, env, fs, net {
         "get 200 fine",
         "get Denied(host: \"127.0.0.1\")",
         "get Network(message: \"only http and https URLs can be fetched\")",
+        "get Denied(host: \"localhost.\")",
     ]
     .join("\n")
         + "\n";
@@ -257,6 +261,7 @@ pub fn main() uses io, env, fs, net {
         assert_eq!(*hits.lock().unwrap(), want_hits, "{name}: requests the server got");
         assert_eq!(std::fs::read_to_string(dir.join("secret.txt")).unwrap(), "secret", "{name}");
         assert!(!dir.join("x").exists() && dir.join("out/new.txt").exists() && dir.join("out/a/b").is_dir(), "{name}");
+        assert!(dir.join("out/back\\slash").is_dir() && !dir.join("out/back").exists(), "{name}: `\\` is part of a name");
     };
     let run_dir = pkg.join("run");
     if build::c_compiler(build::host_target()).is_ok() {

@@ -56,8 +56,13 @@ pub extern "aiol" fn remove(path: Str) -> Result<(), Error> uses fs
 pub type RelPath = Str where not self.is_empty() and not self.starts_with("/") and not self.contains("\\") and not self.contains(":") and not self.contains("\u{0}") and self.split("/").all(|p| p != "" and p != "." and p != "..")
 
 impl RelPath {
-  /// `self/rest`, checked the same way: `dir.join(name)?` is `Err` for `../x` or `/etc/x`.
+  /// `self/rest`, checked the same way: `dir.join(name)?` is `Err` for `../x` or `/etc/x`. The `.`
+  /// parts of `rest` are dropped first (`dir.join("./a")` is `dir/a`).
   pub fn join(self, rest: Str) -> Result<RelPath, ValidationError> {
-    RelPath.parse("${self}/${rest}")
+    let parts = rest.split("/").filter(|p| p != ".")
+    if parts.is_empty() {
+      return Ok(self)
+    }
+    RelPath.parse("${self}/${parts.join("/")}")
   }
 }

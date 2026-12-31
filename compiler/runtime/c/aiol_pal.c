@@ -462,7 +462,11 @@ static AV rt_std_fs_create_dir(AV path) {
   char* buf = xmalloc((size_t)n + 1);
   memcpy(buf, p, (size_t)n + 1);
   for (int64_t i = 1; i <= n; i++) {
+#ifdef _WIN32
     if (i < n && buf[i] != '/' && buf[i] != '\\') continue;
+#else
+    if (i < n && buf[i] != '/') continue; /* `\` is a character of a name on POSIX */
+#endif
     char c = buf[i];
     buf[i] = 0;
     /* Each folder it makes must be allowed too (`x/../out/a` would make `x`). */
@@ -595,8 +599,8 @@ static AV http_denied(const char* host) {
  * Case and a final dot do not matter; a percent sign (an encoded name) never matches. */
 static int net_host_allowed(const char* host) {
   if (g_net_nhosts < 0) return 1;
+  /* `localhost.` is another name, as in a browser: list it to allow it. */
   size_t a = strlen(host);
-  if (a > 0 && host[a - 1] == '.') a--;
   if (a == 0 || a > 255 || memchr(host, '%', a)) return 0;
   char h[256];
   for (size_t i = 0; i < a; i++) h[i] = (char)tolower((unsigned char)host[i]);
