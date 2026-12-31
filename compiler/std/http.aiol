@@ -18,7 +18,8 @@ pub enum Error {
 /// URL as a browser does) is followed, up to 10: an 11th is `Network`, and so is a URL that is not
 /// `http` or `https`. The result is the last answer (a 3xx without `Location` too). Under `aiol.toml`
 /// `[capabilities.net] hosts`, each hop's host is read the way the client connects (user info, case
-/// and all) and checked before anything is sent to it: `Denied(host)`.
+/// and all) and checked before anything is sent to it: `Denied(host)`. The check and the request
+/// read the URL alike, so the program needs no host parsing of its own.
 pub extern "aiol" fn get(url: Url) -> Result<Response, Error> uses net
 
 /// Send a POST request with `body`.

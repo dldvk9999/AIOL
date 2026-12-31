@@ -455,7 +455,8 @@ static int make_one_dir(const char* p) {
 }
 /* The directory and any missing parents; fine if it already exists. */
 static AV rt_std_fs_create_dir(AV path) {
-  if (!fs_allowed(path, 1, 0)) return fs_denied(path);
+  /* A link at the end counts by where it points: `out/l` -> /tmp is not a folder in `out`. */
+  if (!fs_allowed(path, 1, 1)) return fs_denied(path);
   const char* p = STR(path)->d;
   int64_t n = STR(path)->len;
   char* buf = xmalloc((size_t)n + 1);
@@ -775,13 +776,22 @@ static size_t curl_write_cb(char* p, size_t sz, size_t n, void* ud) {
 }
 /* AV_UNIT when `url` may be fetched: http or https, and a host [capabilities.net] allows. */
 static AV net_check(const char* url) {
+  /* The scheme first, as a browser reads it: `mailto:a@b` is not http, whatever curl makes of it. */
+  size_t sl = 0;
+  char sc[6] = {0};
+  if (isalpha((unsigned char)url[0]))
+    for (; isalnum((unsigned char)url[sl]) || url[sl] == '+' || url[sl] == '-' || url[sl] == '.'; sl++)
+      if (sl < 5) sc[sl] = (char)tolower((unsigned char)url[sl]);
+  if (url[sl] == ':' && !(sl == 4 && strcmp(sc, "http") == 0) && !(sl == 5 && strcmp(sc, "https") == 0))
+    return http_network_error("only http and https URLs can be fetched");
   if (!g_curl.url) return g_net_nhosts < 0 ? AV_UNIT : http_network_error("cannot check the host for [capabilities.net]: this libcurl is older than 7.62");
   void* u = g_curl.url();
   char* scheme = NULL;
   char* host = NULL;
   AV r = AV_UNIT;
-  /* CURLUPART_URL 0, SCHEME 1, HOST 5; CURLU_NON_SUPPORT_SCHEME | CURLU_GUESS_SCHEME, as curl does. */
-  if (!u || g_curl.url_set(u, 0, url, (1u << 3) | (1u << 9)) != 0 || g_curl.url_get(u, 1, &scheme, 0) != 0) {
+  /* CURLUPART_URL 0, SCHEME 1, HOST 5. */
+  /* CURLU_NON_SUPPORT_SCHEME only: no scheme guessing, so `mailto:a@b` is mailto, not host `b`. */
+  if (!u || g_curl.url_set(u, 0, url, 1u << 3) != 0 || g_curl.url_get(u, 1, &scheme, 0) != 0) {
     if (g_net_nhosts >= 0) r = http_network_error("invalid URL");
   } else if (strcmp(scheme, "http") != 0 && strcmp(scheme, "https") != 0) {
     r = http_network_error("only http and https URLs can be fetched");

@@ -917,7 +917,8 @@ const $rt = (() => {
     },
     std_fs_list_dir: async (p) => { if (!fsAllowed(p, false, true)) return fsDenied(p); try { const xs = await fsMod().promises.readdir(p); xs.sort(cmp); return Ok(xs); } catch (e) { return fsError(e, p); } },
     std_fs_create_dir: async (p) => {
-      if (!fsAllowed(p, true, false)) return fsDenied(p);
+      // A link at the end counts by where it points.
+      if (!fsAllowed(p, true, true)) return fsDenied(p);
       if (fsRoots[1]) {
         // Each folder it makes must be allowed too (`x/../out/a` would make `x`).
         const parts = String(p).split("/");

@@ -44,7 +44,8 @@ pub extern "aiol" fn info(path: Str) -> Result<Info, Error> uses fs
 pub extern "aiol" fn list_dir(path: Str) -> Result<List<Str>, Error> uses fs
 
 /// Create a directory and any missing parent directories; `Ok` if it already exists. Under
-/// `[capabilities.fs]` each directory it would make is checked first: on `Denied` it made none.
+/// `[capabilities.fs]` the path (a link by where it points) and each directory it would make are
+/// checked first: on `Denied` it made none.
 pub extern "aiol" fn create_dir(path: Str) -> Result<(), Error> uses fs
 
 /// Delete a file or an empty directory.

@@ -188,6 +188,7 @@ pub fn main() uses io, env, fs, net {
         "w:public/a.txt",
         "d:out/a/b",
         "d:x/../out/c",
+        "d:out/ldir",
         "rm:out/evil",
         "rm:secret.txt",
     ]
@@ -199,6 +200,7 @@ pub fn main() uses io, env, fs, net {
         format!("http://localhost:{port}/redir?to=http://127.0.0.1:{port}/ok"),
         format!("http://localhost:{port}/redir?to=/ok"),
         format!("http://localhost@127.0.0.1:{port}/ok"),
+        format!("http://localhost:{port}/redir?to=mailto:a@b"),
     ])
     .collect();
     let expect = [
@@ -214,6 +216,7 @@ pub fn main() uses io, env, fs, net {
         "write public/a.txt: Err(Denied(path: \"public/a.txt\"))",
         "mkdir out/a/b: Ok(())",
         "mkdir x/../out/c: Err(Denied(path: \"x/../out/c\"))",
+        "mkdir out/ldir: Err(Denied(path: \"out/ldir\"))",
         "rm out/evil: Ok(())",
         "rm secret.txt: Err(Denied(path: \"secret.txt\"))",
         "get 200 fine",
@@ -221,10 +224,17 @@ pub fn main() uses io, env, fs, net {
         "get Denied(host: \"127.0.0.1\")",
         "get 200 fine",
         "get Denied(host: \"127.0.0.1\")",
+        "get Network(message: \"only http and https URLs can be fetched\")",
     ]
     .join("\n")
         + "\n";
-    let want_hits = vec!["/ok".to_string(), format!("/redir?to=http://127.0.0.1:{port}/ok"), "/redir?to=/ok".to_string(), "/ok".to_string()];
+    let want_hits = vec![
+        "/ok".to_string(),
+        format!("/redir?to=http://127.0.0.1:{port}/ok"),
+        "/redir?to=/ok".to_string(),
+        "/ok".to_string(),
+        "/redir?to=mailto:a@b".to_string(),
+    ];
 
     let setup = |dir: &Path| {
         let _ = std::fs::remove_dir_all(dir);
@@ -235,6 +245,7 @@ pub fn main() uses io, env, fs, net {
         std::fs::write(dir.join("secret.txt"), "secret").unwrap();
         std::os::unix::fs::symlink("../secret.txt", dir.join("public/link")).unwrap();
         std::os::unix::fs::symlink("../secret.txt", dir.join("out/evil")).unwrap();
+        std::os::unix::fs::symlink("../public", dir.join("out/ldir")).unwrap();
     };
     let check = |name: &str, mut c: Command, dir: &Path| {
         hits.lock().unwrap().clear();
