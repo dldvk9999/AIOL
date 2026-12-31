@@ -9,8 +9,8 @@ results from Claude Code subagents are below, newest last.
 
 ## Tasks
 
-Thirty-six command-line programs (four of them HTTP servers) and three web pages, with 824 hidden
-cases (94 of them security cases). Each `tasks/<task>/task.md` is the
+Thirty-nine command-line programs (five of them HTTP servers) and three web pages, with 895 hidden
+cases (98 of them security cases). Each `tasks/<task>/task.md` is the
 spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
@@ -53,6 +53,9 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | file-server | 21 (10 security) | `static-server` with the attacks left out of the spec: it says only that no request may get anything from outside `public` |
 | extract | 22 (8 security) | `unpack` with the attacks left out: "everything the program writes must stay inside `out`", and a path that starts with `/` is unsafe |
 | url-check | 21 (11 security) | `link-check` with the attacks left out: only `localhost` may get a request, and `blocked` is for a URL whose checking would need another host |
+| image-info | 22 | **binary input**: PNG, GIF, BMP and JPEG headers by their first bytes, big- and little-endian numbers, a signed BMP height, a walk over JPEG segments, `truncated` against `corrupt` |
+| asset-server | 16 (4 security) | **HTTP server** for `public/` that sends images and other files byte for byte with a `Content-Type` by extension (any case), up to 300 KB; the `file-server` attacks, unnamed |
+| pixel-bmp | 33 | **binary output**: text pixel art to a 24-bit BMP, every header field little-endian, rows bottom-up and padded to 4 bytes, line-numbered errors in order; the file is compared byte for byte |
 | cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
 | contacts | 45 (1 security) | **UI**: five screens with their own addresses (list, contact, edit, new, not found), search kept across screens, form checks in order, ids that are not reused, the back button |
 | catalog | 36 (1 security) | **UI**: loads `products.json` and `product-<id>.json` next to the page; HTTP and bad-data errors with Retry, search, two sorts, "Show more", a product screen; each case supplies its own files |
@@ -77,13 +80,15 @@ page must then show: `see` (texts, in this order), `not_see`, `fields` (by place
 into `main.js`, which the given `index.html` loads) and drives it with `aiol ui tree --page <dir>
 --json` in headless Chrome. Both languages' agents get `aiol ui tree` to look at their page.
 
-**Server tasks.** A case of `kv-server`, `link-server`, `static-server` or `file-server` starts the program with a free port, waits
+**Server tasks.** A case of `kv-server`, `link-server`, `static-server`, `file-server` or `asset-server` starts the program with a free port, waits
 until it listens and sends its requests in order, comparing the status, the body and the headers
-the case names (`tools/serve_check.py`). An AIOL workspace may use the `serve` effect there.
-**Files.** A case's `files` (text, an empty directory or a symbolic link) are made in its working
-directory before the first step (`dir-report`, `csv-join`, `static-server`, `unpack`).
-**After-checks.** A case may also check what the program left behind: `after` (a file's exact text,
-or that nothing is at a path, `../x` included), `write_only` (nothing outside these folders was
+the case names (`tools/serve_check.py`). A body that is not UTF-8 is compared as bytes
+(`response_base64`, or `response_sha256` over 4 KiB). An AIOL workspace may use the `serve` effect there.
+**Files.** A case's `files` (text, bytes as `{"base64": ...}` with an optional `"repeat"`, an empty
+directory or a symbolic link) are made in its working directory before the first step
+(`dir-report`, `csv-join`, `static-server`, `unpack`, `image-info`).
+**After-checks.** A case may also check what the program left behind: `after` (a file's exact text
+or `{"base64": ...}` bytes, or that nothing is at a path, `../x` included), `write_only` (nothing outside these folders was
 created, changed or removed: `unpack`) and `internal` (a second local server, `{internal}`, that
 answers anything and must get no request: `link-check`). `host` names the case's server in `{base}`
 (`localhost` instead of `127.0.0.1`); `{port}`, `{iport}` and `{cwd}` stand for its port, the internal
@@ -698,6 +703,38 @@ both runs, mean tokens per run and mean lines of code:
   `file-server` is 182 lines against 445–559.
 - The one failure is AIOL's, and not a security case: a `file-server` run answered 404 for
   `/./a.txt`, because `RelPath.join` refused `.` parts. `join` now drops them (DOGFOOD round 19).
+
+### Binary files: `image-info`, `asset-server`, `pixel-bmp`
+
+Until `Bytes` (compiler `6093ef0`), AIOL could not read, write or serve a binary file: `fs.read_text`
+turns bytes that are not UTF-8 into U+FFFD. Three tasks need it: `image-info` reads the headers of
+PNG, GIF, BMP and JPEG files, `asset-server` serves images byte for byte with a `Content-Type`, and
+`pixel-bmp` writes a BMP that is compared byte for byte. Two runs of each task in each language, 24
+runs in one session, the last 8 started again in fresh workspaces after a usage limit cut them off
+([results/bin-2026-12-31](results/bin-2026-12-31)). Hidden cases passed over both runs, mean
+tokens per run and mean lines of code (the AIOL lines include the runs' own `test` blocks):
+
+| task | AIOL | Python | TypeScript | Rust |
+|---|---|---|---|---|
+| `image-info` | 44/44, 64.2k, 217 lines | 44/44, 48.6k, 147 lines | 44/44, 50.0k, 147 lines | 44/44, 53.0k, 184 lines |
+| `asset-server` | 32/32, 83.9k, 195 lines | 32/32, 77.7k, 343 lines | 32/32, 80.6k, 310 lines | 32/32, 76.1k, 349 lines |
+| `pixel-bmp` | 66/66, 65.3k, 195 lines | 66/66, 48.3k, 147 lines | 66/66, 53.2k, 161 lines | 66/66, 49.9k, 169 lines |
+| **total** | **142/142, 427k** | **142/142, 349k** | **142/142, 368k** | **142/142, 358k** |
+
+- **`Bytes` works for agents on the first try: all 24 runs passed every case**, security cases
+  included, and 5 of the 6 AIOL runs passed every case on their first build. AIOL can now do what
+  it could not before; the scores do not separate the languages.
+- **AIOL cost the most tokens: +22% against Python, +16% against TypeScript, +19% against Rust.**
+  The gap is on the two short command-line tasks (+15k to +17k a run, where Python needs 48k);
+  `asset-server` is within 8% of the others. Every AIOL run looked `Bytes` up (`aiol spec std
+  Bytes`, which the card names on demand) and most read `fs` and `http` too, a fixed cost that
+  weighs most on a small task.
+- **Every AIOL run wrote a helper that the standard library now has**: both `pixel-bmp` runs a
+  little-endian encoder (`v % 256`, `v / 256`), both `image-info` runs a two's complement
+  conversion for the BMP height, and one `image-info` run hit `Size(format: "png", width, height)`
+  being refused (DOGFOOD round 20).
+- `asset-server` in AIOL is 195 lines against 310–349: both runs confined `fs` to `public` in
+  `aiol.toml` and let the runtime refuse links and `..`, as in `file-server`.
 
 ## Fairness notes
 

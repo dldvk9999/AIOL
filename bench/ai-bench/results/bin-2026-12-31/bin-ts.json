@@ -1,0 +1,127 @@
+{
+ "name": "bin-ts",
+ "lang": "ts",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "ts",
+   "task": "asset-server",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 84442
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "asset-server",
+   "run": 1,
+   "secs": 458.2,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 2,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 76825
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "image-info",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 52875
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "image-info",
+   "run": 1,
+   "secs": null,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 47086
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "pixel-bmp",
+   "run": 0,
+   "secs": 99.7,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 25,
+   "tool_failures": 19,
+   "usage": {
+    "total_tokens": 52480
+   },
+   "failures": []
+  },
+  {
+   "lang": "ts",
+   "task": "pixel-bmp",
+   "run": 1,
+   "secs": 544.1,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 28,
+   "tool_failures": 20,
+   "usage": {
+    "total_tokens": 53840
+   },
+   "failures": []
+  }
+ ]
+}

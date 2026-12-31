@@ -93,3 +93,24 @@ test "bytes in JSON are base64" {
   let empty: Result<Blob, json.DecodeError> = json.decode(r"""{"name":"x","data":""}""")
   expect empty.map(|b| b.data.len()) == Ok(0)
 }
+
+test "signed numbers and numbers to bytes" {
+  let b = hex("fffe0080ffffff7f")
+  expect b.int_be(0, 2) == Some(-2)
+  expect b.int_le(0, 2) == Some(-257)
+  expect b.int_be(2, 2) == Some(128)
+  expect b.int_le(2, 2) == Some(-32768)
+  expect b.int_le(4, 4) == Some(2147483647)
+  expect b.int_be(4, 4) == Some(-129)
+  expect hex("000000000080").int_le(0, 6) == Some(-140737488355328)
+  expect b.int_le(6, 4) == none
+  expect Bytes.from_uint_be(500, 4).to_hex() == "000001f4"
+  expect Bytes.from_uint_le(500, 4).to_hex() == "f4010000"
+  expect Bytes.from_uint_le(281474976710655, 6).to_hex() == "ffffffffffff"
+  expect Bytes.from_uint_be(0, 1).to_hex() == "00"
+  expect panics(|| Bytes.from_uint_le(256, 1))
+  expect panics(|| Bytes.from_uint_le(-1, 4))
+  expect panics(|| Bytes.from_uint_be(1, 7))
+  let head = "BM".to_bytes() + Bytes.from_uint_le(70, 4) + Bytes.from_uint_le(0, 4)
+  expect head.uint_le(2, 4) == Some(70)
+}

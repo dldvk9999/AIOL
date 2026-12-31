@@ -1,0 +1,127 @@
+{
+ "name": "bin-rust",
+ "lang": "rust",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "rust",
+   "task": "asset-server",
+   "run": 0,
+   "secs": 223.9,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 83908
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "asset-server",
+   "run": 1,
+   "secs": 206.8,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 68378
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "image-info",
+   "run": 0,
+   "secs": 94.6,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 51875
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "image-info",
+   "run": 1,
+   "secs": 513.6,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 54094
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "pixel-bmp",
+   "run": 0,
+   "secs": 522.0,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 52496
+   },
+   "failures": []
+  },
+  {
+   "lang": "rust",
+   "task": "pixel-bmp",
+   "run": 1,
+   "secs": 103.7,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 47232
+   },
+   "failures": []
+  }
+ ]
+}

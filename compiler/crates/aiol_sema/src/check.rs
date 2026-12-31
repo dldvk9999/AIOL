@@ -2180,6 +2180,17 @@ impl Sema {
                         continue;
                     }
                 }
+            } else if let (true, ExprKind::Name(n)) = (seen_named, &a.value.kind) {
+                // After a named argument, a bare name that is also a parameter's name is that
+                // parameter, as in a record literal: `Size(format: "png", width, height)`.
+                match params.iter().position(|p| p.name == n.name) {
+                    Some(i) => i,
+                    None => {
+                        self.err("E2006", a.span, format!("positional arguments must come before named arguments (`{fname}` has no parameter named `{}`)", n.name));
+                        self.expr(&a.value, None);
+                        continue;
+                    }
+                }
             } else {
                 if seen_named {
                     self.err("E2006", a.span, "positional arguments must come before named arguments");

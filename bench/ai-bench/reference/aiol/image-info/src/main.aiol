@@ -34,12 +34,6 @@ fn gif(d: Bytes) -> Found {
   .Size(format: "gif", width: d.uint_le(6, 2) ?? 0, height: d.uint_le(8, 2) ?? 0)
 }
 
-/// A 4-byte little-endian two's complement number.
-fn int32(d: Bytes, at: Int) -> Int {
-  let u = d.uint_le(at, 4) ?? 0
-  if u >= 2147483648 { u - 4294967296 } else { u }
-}
-
 fn bmp(d: Bytes) -> Found {
   let Some(header) = d.uint_le(14, 4) else {
     return .Truncated
@@ -53,8 +47,8 @@ fn bmp(d: Bytes) -> Found {
   if d.len() < 26 {
     return .Truncated
   }
-  let width = int32(d, 18)
-  let height = int32(d, 22)
+  let width = d.int_le(18, 4) ?? 0
+  let height = d.int_le(22, 4) ?? 0
   if width < 0 {
     return .Corrupt
   }

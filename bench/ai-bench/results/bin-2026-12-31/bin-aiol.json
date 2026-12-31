@@ -1,0 +1,127 @@
+{
+ "name": "bin-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "asset-server",
+   "run": 0,
+   "secs": 250.8,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 15,
+   "first_builds": true,
+   "tool_calls": 26,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 90399
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "asset-server",
+   "run": 1,
+   "secs": 317.0,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 15,
+   "first_builds": true,
+   "tool_calls": 28,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 77369
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "image-info",
+   "run": 0,
+   "secs": 108.7,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 7,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 65319
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "image-info",
+   "run": 1,
+   "secs": 535.3,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 6,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 62996
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "pixel-bmp",
+   "run": 0,
+   "secs": 547.8,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 7,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 68119
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "pixel-bmp",
+   "run": 1,
+   "secs": 154.5,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 62571
+   },
+   "failures": []
+  }
+ ]
+}

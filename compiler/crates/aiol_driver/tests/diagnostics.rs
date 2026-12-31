@@ -348,3 +348,12 @@ fn rust_extend_points_to_plus() {
     assert!(ds[0].help.as_deref().is_some_and(|h| h.contains("xs += ys")), "{:?}", ds[0].help);
     assert!(check("pub fn main() {\n  var xs = [1]\n  xs += [2, 3]\n}\n").is_empty());
 }
+
+#[test]
+fn a_bare_name_after_named_arguments_is_that_parameter() {
+    let src = "enum Found {\n  Size(format: Str, width: Int, height: Int)\n  Gone\n}\n\nfn make(width: Int, height: Int) -> Found {\n  Found.Size(format: \"png\", height, width)\n}\n";
+    assert!(check(src).is_empty(), "{:?}", check(src).iter().map(|d| &d.message).collect::<Vec<_>>());
+    let ds = check("fn f(a: Int, b: Int) -> Int {\n  a + b\n}\n\nfn g(c: Int) -> Int {\n  f(a: 1, c)\n}\n");
+    let e = ds.iter().find(|d| d.code == "E2006").unwrap_or_else(|| panic!("{:?}", codes(&ds)));
+    assert!(e.message.contains("no parameter named `c`"), "{}", e.message);
+}

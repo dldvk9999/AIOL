@@ -562,6 +562,28 @@ static AV rt_Bytes_uint_le(AV b, AV at, AV size) {
   for (int64_t i = size.u.i - 1; i >= 0; i--) v = v * 256 + (unsigned char)STR(b)->d[at.u.i + i];
   return AV_INT(v);
 }
+/* Two's complement: the unsigned number less 256^size when its top bit is set. */
+static AV bytes_signed(AV u, int64_t size) {
+  if (u.k != K_INT) return u;
+  int64_t full = (int64_t)1 << (8 * size);
+  return AV_INT(u.u.i >= full / 2 ? u.u.i - full : u.u.i);
+}
+static AV rt_Bytes_int_be(AV b, AV at, AV size) { return bytes_signed(rt_Bytes_uint_be(b, at, size), size.u.i); }
+static AV rt_Bytes_int_le(AV b, AV at, AV size) { return bytes_signed(rt_Bytes_uint_le(b, at, size), size.u.i); }
+static AV bytes_from_uint(AV value, AV size, int big) {
+  uint_size_check(size.u.i);
+  int64_t n = size.u.i, v = value.u.i;
+  if (v < 0 || v >= ((int64_t)1 << (8 * n))) {
+    char m[96];
+    snprintf(m, sizeof m, "%lld does not fit in %lld unsigned bytes", (long long)v, (long long)n);
+    aiol_panic(m);
+  }
+  char d[6];
+  for (int64_t i = 0; i < n; i++) d[big ? n - 1 - i : i] = (char)((v >> (8 * i)) & 255);
+  return aiol_bytes_new(d, n);
+}
+static AV rt_Bytes_from_uint_be(AV value, AV size) { return bytes_from_uint(value, size, 1); }
+static AV rt_Bytes_from_uint_le(AV value, AV size) { return bytes_from_uint(value, size, 0); }
 
 /* ---------------------------------------------------------------- List */
 #define LEN(v) (LIST(v)->len)

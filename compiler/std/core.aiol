@@ -219,6 +219,18 @@ impl Bytes {
   /// The unsigned little-endian number in `size` bytes (1 to 6) at `at`, such as a BMP width
   /// (`b.uint_le(18, 4)`); `none` if they go past the end.
   pub extern "aiol" fn uint_le(self, at: Int, size: Int) -> Int?
+  /// The signed (two's complement) big-endian number in `size` bytes (1 to 6) at `at`: `ff fe` is
+  /// -2; `none` if they go past the end.
+  pub extern "aiol" fn int_be(self, at: Int, size: Int) -> Int?
+  /// The signed (two's complement) little-endian number in `size` bytes (1 to 6) at `at`, such as a
+  /// BMP height (`b.int_le(22, 4)`); `none` if they go past the end.
+  pub extern "aiol" fn int_le(self, at: Int, size: Int) -> Int?
+  /// `value` as `size` big-endian bytes (1 to 6): `Bytes.from_uint_be(500, 4)` is `00 00 01 f4`;
+  /// a panic when it is negative or does not fit. Join the parts of a header with `+`.
+  pub extern "aiol" fn from_uint_be(value: Int, size: Int) -> Bytes
+  /// `value` as `size` little-endian bytes (1 to 6): `Bytes.from_uint_le(500, 4)` is `f4 01 00 00`;
+  /// a panic when it is negative or does not fit.
+  pub extern "aiol" fn from_uint_le(value: Int, size: Int) -> Bytes
 }
 
 impl<T> List<T> {

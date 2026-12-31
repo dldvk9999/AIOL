@@ -7,17 +7,6 @@ fn fail(line: Int, message: Str) -> Never uses io, env {
   env.exit(1)
 }
 
-/// `value` as `size` little-endian bytes.
-fn le(value: Int, size: Int) -> List<Int> {
-  var out: List<Int> = []
-  var v = value
-  for _ in 0..size {
-    out.push(v % 256)
-    v = v / 256
-  }
-  out
-}
-
 /// `#rrggbb` as blue, green, red bytes.
 fn color(text: Str) -> List<Int>? {
   if text.char_count() != 7 or not text.starts_with("#") {
@@ -87,14 +76,11 @@ pub fn main() uses io, env, fs {
     pixels += List.repeat(0, pad)
   }
   let size = 54 + pixels.len()
-  var head = [66, 77]
+  var data = "BM".to_bytes()
   for (value, bytes) in [(size, 4), (0, 4), (54, 4), (40, 4), (width, 4), (height, 4), (1, 2), (24, 2), (0, 4), (pixels.len(), 4), (2835, 4), (2835, 4), (0, 4), (0, 4)] {
-    head += le(value, bytes)
+    data += Bytes.from_uint_le(value, bytes)
   }
-  let Ok(data) = Bytes.from_list(head + pixels) else {
-    io.print("error: cannot write ${out}")
-    env.exit(1)
-  }
+  data += Bytes.from_list(pixels).ok() ?? "".to_bytes()
   if fs.write_bytes(out, data).is_err() {
     io.print("error: cannot write ${out}")
     env.exit(1)

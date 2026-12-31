@@ -391,3 +391,19 @@ reports gave the rows below.
 | 126 | `[capabilities.net] hosts = ["localhost"]` let `localhost.` through (the trailing dot was dropped before comparing), and the request then failed in DNS: `error` where the spec, like a browser, calls it another name. Both `url-check` runs had to special-case it | a host must match a listed name exactly, apart from case: `localhost.` is `Denied` unless it is listed |
 | 127 | On Linux, `fs.create_dir("out/x\\y")` also made `out/x`: the C runtime split on `\` on every system | `\` separates folders only on Windows |
 | 128 | `Url.parse` refuses user info with two `@`; `fs.read_text` turns bytes that are not UTF-8 into U+FFFD, so a file server cannot send a binary file as it is; `serve` takes one connection at a time | not fixed: none was in a case. A `Bytes` type is the real fix for the second |
+
+## Round 20: `Bytes` and three binary-file tasks
+
+`Bytes` (immutable; `b[i]`, `+`, `slice`, `uint_be`/`uint_le`, `fs.read_bytes`/`write_bytes`,
+`http.Response.body_bytes`, `Reply.body_bytes`, base64 in JSON) closes row 128's second item. Then
+`image-info`, `asset-server` and `pixel-bmp`, two runs in each of AIOL, Python, TypeScript and Rust
+(`results/bin-2026-12-31`, see the README): every run passed every case, AIOL at +22% tokens
+against Python. Writing the references and reading the AIOL runs gave the rows below.
+
+| # | friction | fix |
+|---|---|---|
+| 129 | `Found.Size(format: "png", width, height)` was refused (positional after named) in one `image-info` run and in the reference, though a record literal takes `{ width }` | after a named argument, a bare name that is a parameter's name is that parameter, in function calls and variant constructors; any other bare name still gets E2006, which now says there is no such parameter |
+| 130 | Both `pixel-bmp` runs wrote a little-endian encoder (`out.push(v % 256)`, `v = v / 256`) and built the file through `List<Int>` and `Bytes.from_list` (a `Result`) | `Bytes.from_uint_le(value, size)` and `from_uint_be`: `"BM".to_bytes() + Bytes.from_uint_le(size, 4) + ...` |
+| 131 | Both `image-info` runs converted the BMP width and height to signed by hand (`if u >= 2147483648 { u - 4294967296 }`) | `int_le(at, size)` and `int_be`, the two's complement readers |
+| 132 | `xs.extend(ys)` (Rust) on a list listed every method but not the way to do it | E1010 on `extend`/`append`/`concat` of a list says `xs += ys` |
+| 133 | All 6 AIOL runs ran `aiol spec std Bytes`, since the card only names it | kept on demand: 3 of 39 tasks use it, so the lookup (about one tool call where it is needed) costs less than ~150 card tokens on every task. `aiol spec std Bytes` now prints the methods' doc comments, as a module's do |

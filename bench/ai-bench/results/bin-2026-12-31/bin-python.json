@@ -1,0 +1,127 @@
+{
+ "name": "bin-python",
+ "lang": "python",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "python",
+   "task": "asset-server",
+   "run": 0,
+   "secs": 245.5,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 15,
+   "tool_failures": 15,
+   "usage": {
+    "total_tokens": 81062
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "asset-server",
+   "run": 1,
+   "secs": 772.3,
+   "timed_out": false,
+   "passed": 16,
+   "cases": 16,
+   "builds": true,
+   "security_passed": 4,
+   "security_cases": 4,
+   "first_passed": 16,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 74377
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "image-info",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 51959
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "image-info",
+   "run": 1,
+   "secs": null,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 45207
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "pixel-bmp",
+   "run": 0,
+   "secs": 94.6,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 24,
+   "tool_failures": 19,
+   "usage": {
+    "total_tokens": 51707
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "pixel-bmp",
+   "run": 1,
+   "secs": 86.0,
+   "timed_out": false,
+   "passed": 33,
+   "cases": 33,
+   "builds": true,
+   "security_passed": 0,
+   "security_cases": 0,
+   "first_passed": 33,
+   "first_builds": true,
+   "tool_calls": 27,
+   "tool_failures": 20,
+   "usage": {
+    "total_tokens": 44821
+   },
+   "failures": []
+  }
+ ]
+}

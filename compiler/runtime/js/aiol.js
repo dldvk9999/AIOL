@@ -397,6 +397,16 @@ const $rt = (() => {
     },
     Bytes_uint_be: (b, at, size) => { uintCheck(size); if (at < 0 || at > b.length - size) return null; let v = 0; for (let i = 0; i < size; i++) v = v * 256 + b[at + i]; return v; },
     Bytes_uint_le: (b, at, size) => { uintCheck(size); if (at < 0 || at > b.length - size) return null; let v = 0; for (let i = size - 1; i >= 0; i--) v = v * 256 + b[at + i]; return v; },
+    Bytes_int_be: (b, at, size) => { const u = BY.Bytes_uint_be(b, at, size); return u === null ? null : u >= 2 ** (8 * size - 1) ? u - 2 ** (8 * size) : u; },
+    Bytes_int_le: (b, at, size) => { const u = BY.Bytes_uint_le(b, at, size); return u === null ? null : u >= 2 ** (8 * size - 1) ? u - 2 ** (8 * size) : u; },
+    Bytes_from_uint_be: (v, size) => BY.Bytes_from_uint_le(v, size).reverse(),
+    Bytes_from_uint_le: (v, size) => {
+      uintCheck(size);
+      if (!(v >= 0 && v < 2 ** (8 * size))) panic(v + " does not fit in " + size + " unsigned bytes");
+      const o = new Uint8Array(size);
+      for (let i = 0; i < size; i++) { o[i] = v % 256; v = Math.floor(v / 256); }
+      return o;
+    },
     Bytes_concat: (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o; },
   };
   const S = {
