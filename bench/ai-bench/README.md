@@ -633,6 +633,36 @@ over both runs, mean tokens per run and mean lines of code:
   `aiol check`, often before the program is whole, while the other languages' first toolchain call
   usually ran a finished program.
 
+### `unpack` and `link-check` again, with the doc fixes
+
+Compiler `21eebc6` (the `fs` and `http.get` docs from DOGFOOD round 17). Two AIOL runs of each task
+and one Python run of each as a control for the session, 6 runs in one session
+([results/sec2-2026-12-31](results/sec2-2026-12-31)). Mean tokens per run, toolchain calls and lines:
+
+| task | AIOL before | AIOL after | Python before | Python after (1 run) |
+|---|---|---|---|---|
+| `unpack` | 88.2k, 27 calls, 199 lines | 82.8k, 20.5 calls, 221 lines | 64.7k | 62.7k |
+| `link-check` | 110.8k, 25 calls, 232 lines | 107.9k, 20 calls, 129 lines | 89.6k | 104.5k |
+
+- **Every run passed every case again**, security cases included, and all four AIOL runs confined
+  themselves in `aiol.toml`.
+- **The docs helped a little: 6% and 3% fewer tokens, a fifth fewer toolchain calls, and the
+  `link-check` programs are 129 lines instead of 232.** Against the Python control of the same
+  session, `unpack` went from +36% to +32%; `link-check` from +24% to +3%, but the one Python run
+  cost 17% more than before, so most of that is the session, not AIOL.
+- **Both `unpack` runs still checked each path before writing, for a reason the docs could not
+  fix:** `fs.create_dir("out/l")`, where `l` is a link to a folder outside `out`, answered `Ok`
+  (the folder exists, and the limit judged the link itself). Nothing was written outside, but the
+  program would have printed `made l`. `create_dir` now judges a link by where it points
+  (DOGFOOD round 18).
+- **Both `link-check` runs still read the host themselves before calling `http.get`** (109 and 149
+  lines, against 127 and 337), to guard against two URL parsers disagreeing. Their tests found a
+  real disagreement: the runtime read a redirect to `mailto:a@b` as host `b` (libcurl's scheme
+  guessing) and answered `blocked` where a browser says the URL cannot be fetched. Nothing was
+  sent either way; the scheme is now read first. The `http.get` doc now says the check and the
+  request read the URL alike.
+- These two fixes are not measured yet.
+
 ## Fairness notes
 
 - Every language gets the same task text and prompt. The prompt points to `AGENTS.md`, which

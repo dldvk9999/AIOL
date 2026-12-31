@@ -365,3 +365,15 @@ see the README). Rows 116–119 came from designing the tasks and writing the re
 Every one of the 24 runs passed every case, security cases included: with each attack named in the
 spec, no language's agent missed one. The difference the limits make is what stands behind the
 program's own checks, not today's scores.
+
+## Round 18: the security tasks again
+
+Two AIOL runs each of `unpack` and `link-check` with the round 17 docs, and one Python run of each
+as a control (`results/sec2-2026-12-31`, see the README). All 6 runs passed every case. AIOL tokens
+fell 6% and 3%; the runs' own tests found the two gaps below.
+
+| # | friction | fix |
+|---|---|---|
+| 122 | `fs.create_dir("out/l")` answered `Ok` when `l` was a link to a folder outside `out`: the limit judged the link itself, and the folder it named already existed. Both `unpack` runs had to check each path with `fs.info`/`fs.exists`/`fs.list_dir` before writing to print `skipped` (88k and 78k tokens against 63k) | `create_dir` judges a link at the end of the path by where it points, on both backends, and its doc says so; the conformance test covers it |
+| 123 | The C runtime read a redirect `Location: mailto:a@b` with libcurl's scheme guessing, as host `b`, and answered `Denied(host: "b")` where a browser says the URL cannot be fetched; `localhost:8000/x` was fetched as `http` | the scheme is read first, as a browser does: anything but `http` or `https` is `Network("only http and https URLs can be fetched")`, like the JS backend |
+| 124 | Both `link-check` runs still parsed the host themselves before `http.get` (109 and 149 lines), unsure whether the check and the request read the URL the same way | the `http.get` doc says they do, so the program needs no host parsing of its own |
