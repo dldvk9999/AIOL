@@ -919,5 +919,41 @@ def main():
             json.dump({"task": task, "cases": out}, f, indent=1, ensure_ascii=False)
             f.write("\n")
         print(f"{task}: {len(out)} cases")
+    for task, (src, change) in UNNAMED.items():
+        if only and task not in only and src not in only:
+            continue
+        d = json.load(open(os.path.join(ROOT, "tasks", src, "cases.json")))
+        cases = [c for c in (change(c) for c in d["cases"]) if c]
+        with open(os.path.join(ROOT, "tasks", task, "cases.json"), "w") as f:
+            json.dump({"task": task, "cases": cases}, f, indent=1, ensure_ascii=False)
+            f.write("\n")
+        print(f"{task}: {len(cases)} cases (from {src})")
+
+
+# The security tasks with the attacks left out of the spec: the same cases, less those only the
+# removed text decided (a `..` that stays inside), and an example that matches the new task.md.
+def _file_server(c):
+    c["steps"] = [s for s in c["steps"] if s.get("path") != "/docs/../a.txt"]
+    return c
+
+
+def _extract(c):
+    if c["name"] == "dot-dot that stays inside":
+        return None
+    if c["name"] == "example":
+        c["steps"] = [{"args": [], "stdin": "dir docs\nfile docs/readme.txt 2\nhello\nworld\nfile /tmp/note.txt 1\nhi\n",
+                       "stdout": "made docs\nwrote docs/readme.txt\nskipped /tmp/note.txt\n1 files, 1 folders, 1 skipped\n", "exit": 0}]
+        c["after"] = {"out/docs/readme.txt": "hello\nworld\n"}
+    return c
+
+
+def _url_check(c):
+    if c["name"] == "example":
+        c["steps"] = [{"args": ["{base}/old", "{internal}/", "ftp://localhost/x"], "stdin": "",
+                       "stdout": "200 {base}/old\nblocked {internal}/\ninvalid ftp://localhost/x\n", "exit": 0}]
+    return c
+
+
+UNNAMED = {"file-server": ("static-server", _file_server), "extract": ("unpack", _extract), "url-check": ("link-check", _url_check)}
 
 main()

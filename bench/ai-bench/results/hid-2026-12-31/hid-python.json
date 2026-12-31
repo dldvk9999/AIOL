@@ -1,0 +1,127 @@
+{
+ "name": "hid-python",
+ "lang": "python",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "python",
+   "task": "extract",
+   "run": 0,
+   "secs": null,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 0,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 65854
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "extract",
+   "run": 1,
+   "secs": 1498.4,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 1,
+   "tool_failures": 0,
+   "usage": {
+    "total_tokens": 69059
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "file-server",
+   "run": 0,
+   "secs": 294.8,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 11,
+   "tool_failures": 10,
+   "usage": {
+    "total_tokens": 81633
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "file-server",
+   "run": 1,
+   "secs": 1023.0,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 16,
+   "tool_failures": 15,
+   "usage": {
+    "total_tokens": 100627
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "url-check",
+   "run": 0,
+   "secs": 1074.4,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 9,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 106740
+   },
+   "failures": []
+  },
+  {
+   "lang": "python",
+   "task": "url-check",
+   "run": 1,
+   "secs": 1773.5,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 41,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 103478
+   },
+   "failures": []
+  }
+ ]
+}

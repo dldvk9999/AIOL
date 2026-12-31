@@ -1,0 +1,12 @@
+[package]
+name = "url-check"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env", "net"]
+
+[capabilities.net]
+hosts = ["localhost"]
+
+[targets]
+build = ["linux", "windows"]

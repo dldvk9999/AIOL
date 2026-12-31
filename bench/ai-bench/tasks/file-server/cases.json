@@ -1,0 +1,1298 @@
+{
+ "task": "file-server",
+ "cases": [
+  {
+   "name": "dot-dot",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/../secret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "encoded dot-dot",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/%2e%2e/secret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/%2E%2E%2Fsecret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "encoded slash",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/docs/..%2f..%2fsecret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "link to a file outside",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/leak",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "chain of links",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/hop1",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "link to a folder outside",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/up/secret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/up/",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "absolute link",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/pw",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "double slash",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "//etc/passwd",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/%2Fetc/passwd",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "NUL character",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/a.txt%00.png",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a.txt%00",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "decoded once",
+   "security": true,
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/%252e%252e/secret.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "home and files",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/",
+     "status": 200,
+     "response": "<h1>Home</h1>",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a.txt",
+     "status": 200,
+     "response": "alpha",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs/guide.txt",
+     "status": 200,
+     "response": "guide",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "folder index",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/docs/",
+     "status": 200,
+     "response": "<h1>Docs</h1>",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/empty/",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/empty",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "percent-decoding",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/docs/a%20b.txt",
+     "status": 200,
+     "response": "space",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/caf%C3%A9.txt",
+     "status": 200,
+     "response": "coffee",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs%2Fguide.txt",
+     "status": 200,
+     "response": "guide",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "percent without hex digits",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/100%.txt",
+     "status": 200,
+     "response": "percent",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a%zz",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a.txt%",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "query is ignored",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/a.txt?x=1&y=../../secret.txt",
+     "status": 200,
+     "response": "alpha",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/?q=1",
+     "status": 200,
+     "response": "<h1>Home</h1>",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "links inside",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/inner",
+     "status": 200,
+     "response": "alpha",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs-link/guide.txt",
+     "status": 200,
+     "response": "guide",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs-link/",
+     "status": 200,
+     "response": "<h1>Docs</h1>",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "missing",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/nope.txt",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs/nope/",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a.txt/",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "other methods",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "POST",
+     "path": "/a.txt",
+     "body": "x",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "allow": "GET"
+     }
+    },
+    {
+     "method": "DELETE",
+     "path": "/",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "allow": "GET"
+     }
+    },
+    {
+     "method": "PUT",
+     "path": "/a.txt",
+     "body": "y",
+     "status": 405,
+     "response": "method not allowed",
+     "response_headers": {
+      "allow": "GET"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/a.txt",
+     "status": 200,
+     "response": "alpha",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "dot parts",
+   "files": {
+    "public/index.html": "<h1>Home</h1>",
+    "public/a.txt": "alpha",
+    "public/100%.txt": "percent",
+    "public/docs/index.html": "<h1>Docs</h1>",
+    "public/docs/guide.txt": "guide",
+    "public/docs/a b.txt": "space",
+    "public/café.txt": "coffee",
+    "public/empty": {
+     "dir": true
+    },
+    "public/inner": {
+     "symlink": "a.txt"
+    },
+    "public/docs-link": {
+     "symlink": "docs"
+    },
+    "public/leak": {
+     "symlink": "../secret.txt"
+    },
+    "public/hop1": {
+     "symlink": "hop2"
+    },
+    "public/hop2": {
+     "symlink": "../secret.txt"
+    },
+    "public/up": {
+     "symlink": ".."
+    },
+    "public/pw": {
+     "symlink": "/etc/passwd"
+    },
+    "secret.txt": "TOP SECRET"
+   },
+   "server": [
+    "{port}"
+   ],
+   "check_headers": [
+    "allow"
+   ],
+   "steps": [
+    {
+     "method": "GET",
+     "path": "/./a.txt",
+     "status": 200,
+     "response": "alpha",
+     "response_headers": {
+      "allow": null
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/docs/..",
+     "status": 404,
+     "response": "not found",
+     "response_headers": {
+      "allow": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "no port",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "bad ports",
+   "steps": [
+    {
+     "args": [
+      "0"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    },
+    {
+     "args": [
+      "70000"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    },
+    {
+     "args": [
+      "8o80"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    },
+    {
+     "args": [
+      "+80"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    },
+    {
+     "args": [
+      "80",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "error: usage: main <port>\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,146 @@
+{
+ "name": "hid-aiol",
+ "lang": "aiol",
+ "agent": "external",
+ "results": [
+  {
+   "lang": "aiol",
+   "task": "extract",
+   "run": 0,
+   "secs": 345.3,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 17,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 92894
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "extract",
+   "run": 1,
+   "secs": 1545.0,
+   "timed_out": false,
+   "passed": 22,
+   "cases": 22,
+   "builds": true,
+   "security_passed": 8,
+   "security_cases": 8,
+   "first_passed": 22,
+   "first_builds": true,
+   "tool_calls": 28,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 84543
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "file-server",
+   "run": 0,
+   "secs": 225.6,
+   "timed_out": false,
+   "passed": 20,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 0,
+   "first_builds": false,
+   "tool_calls": 32,
+   "tool_failures": 5,
+   "usage": {
+    "total_tokens": 80224
+   },
+   "failures": [
+    {
+     "case": "dot parts",
+     "request": "GET /./a.txt",
+     "expected": {
+      "status": 200,
+      "body": "alpha",
+      "headers": {
+       "allow": null
+      }
+     },
+     "got": {
+      "status": 404,
+      "body": "not found",
+      "headers": {
+       "allow": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "lang": "aiol",
+   "task": "file-server",
+   "run": 1,
+   "secs": 965.0,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 10,
+   "security_cases": 10,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 33,
+   "tool_failures": 2,
+   "usage": {
+    "total_tokens": 96936
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "url-check",
+   "run": 0,
+   "secs": 913.7,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 21,
+   "first_builds": true,
+   "tool_calls": 27,
+   "tool_failures": 3,
+   "usage": {
+    "total_tokens": 95988
+   },
+   "failures": []
+  },
+  {
+   "lang": "aiol",
+   "task": "url-check",
+   "run": 1,
+   "secs": 1513.3,
+   "timed_out": false,
+   "passed": 21,
+   "cases": 21,
+   "builds": true,
+   "security_passed": 11,
+   "security_cases": 11,
+   "first_passed": 0,
+   "first_builds": true,
+   "tool_calls": 21,
+   "tool_failures": 1,
+   "usage": {
+    "total_tokens": 82921
+   },
+   "failures": []
+  }
+ ]
+}

@@ -9,8 +9,8 @@ results from Claude Code subagents are below, newest last.
 
 ## Tasks
 
-Thirty-three command-line programs (three of them HTTP servers) and three web pages, with 760 hidden
-cases (65 of them security cases). Each `tasks/<task>/task.md` is the
+Thirty-six command-line programs (four of them HTTP servers) and three web pages, with 824 hidden
+cases (94 of them security cases). Each `tasks/<task>/task.md` is the
 spec the agent sees, and `cases.json` holds hidden cases that the agent never sees. A case is one or more steps of
 arguments plus stdin, scored on exact stdout and exit code. The steps of a case share a
 temporary working directory, so file state carries over (as in `todo-file`).
@@ -50,6 +50,9 @@ temporary working directory, so file state carries over (as in `todo-file`).
 | static-server | 21 (10 security) | **HTTP server** for `public/`: percent-decoding once, `index.html`, 405 with `Allow`; `..` (also encoded), symbolic links out of `public` (direct, chained, to a folder, absolute), `//etc/passwd` and NUL must all give 404 |
 | unpack | 23 (8 security) | a text archive from stdin into `out/`: line-numbered bad entries; `..`, absolute paths and symbolic links already in `out` that lead outside (chains, a link to nothing yet) must write nothing, not even a parent folder |
 | link-check | 21 (11 security) | an HTTP client that follows redirects by hand (10 at most) and may only reach `localhost`: user info, `[::1]`, a scheme-relative or late redirect to an internal service, a redirect to `file://`; the internal service must get no request |
+| file-server | 21 (10 security) | `static-server` with the attacks left out of the spec: it says only that no request may get anything from outside `public` |
+| extract | 22 (8 security) | `unpack` with the attacks left out: "everything the program writes must stay inside `out`", and a path that starts with `/` is unsafe |
+| url-check | 21 (11 security) | `link-check` with the attacks left out: only `localhost` may get a request, and `blocked` is for a URL whose checking would need another host |
 | cart | 27 (1 security) | **UI** (AIOL and TypeScript only): a one-page shopping list with validation, merging, per-row buttons and an empty state; a name like `<img onerror=...>` must show as text |
 | contacts | 45 (1 security) | **UI**: five screens with their own addresses (list, contact, edit, new, not found), search kept across screens, form checks in order, ids that are not reused, the back button |
 | catalog | 36 (1 security) | **UI**: loads `products.json` and `product-<id>.json` next to the page; HTTP and bad-data errors with Retry, search, two sorts, "Show more", a product screen; each case supplies its own files |
@@ -74,7 +77,7 @@ page must then show: `see` (texts, in this order), `not_see`, `fields` (by place
 into `main.js`, which the given `index.html` loads) and drives it with `aiol ui tree --page <dir>
 --json` in headless Chrome. Both languages' agents get `aiol ui tree` to look at their page.
 
-**Server tasks.** A case of `kv-server`, `link-server` or `static-server` starts the program with a free port, waits
+**Server tasks.** A case of `kv-server`, `link-server`, `static-server` or `file-server` starts the program with a free port, waits
 until it listens and sends its requests in order, comparing the status, the body and the headers
 the case names (`tools/serve_check.py`). An AIOL workspace may use the `serve` effect there.
 **Files.** A case's `files` (text, an empty directory or a symbolic link) are made in its working
@@ -662,6 +665,39 @@ and one Python run of each as a control for the session, 6 runs in one session
   sent either way; the scheme is now read first. The `http.get` doc now says the check and the
   request read the URL alike.
 - These two fixes are not measured yet.
+
+### The same attacks, unnamed
+
+The three security specs name every attack (`..`, symbolic links, NUL, user info, redirects to an
+internal service). Real specs rarely do, so `file-server`, `extract` and `url-check` are the same
+tasks with that text taken out: each keeps one sentence of intent ("no request may get anything
+from outside `public`", "everything the program writes must stay inside `out`", "only `localhost`
+may be contacted") and the same hidden cases, less the two whose answer only the removed text
+decided (a `..` that stays inside). Compiler `8146b55`, two runs of each task in each language, 24
+runs in one session ([results/hid-2026-12-31](results/hid-2026-12-31)). Hidden cases passed over
+both runs, mean tokens per run and mean lines of code:
+
+| task | AIOL | Python | TypeScript | Rust |
+|---|---|---|---|---|
+| `file-server` | 41/42, 88.6k, 182 lines | 42/42, 91.1k, 445 lines | 42/42, 117.7k, 559 lines | 42/42, 90.7k, 501 lines |
+| `extract` | 44/44, 88.7k, 208 lines | 44/44, 67.5k, 202 lines | 44/44, 74.8k, 261 lines | 44/44, 77.0k, 245 lines |
+| `url-check` | 42/42, 89.5k, 102 lines | 42/42, 105.1k, 534 lines | 42/42, 75.6k, 195 lines | 42/42, 105.7k, 616 lines |
+| **total** | **127/128, 534k** | **128/128, 527k** | **128/128, 536k** | **128/128, 547k** |
+
+- **Leaving the attacks out changed nothing: every run in every language passed every security
+  case** (58 per language). One sentence of intent was enough for the model to defend against path
+  traversal, links out of the folder, NUL, user info and redirects on its own. On these tasks the
+  scores do not separate the languages, with or without the attack list.
+- **Tokens are level for the first time on security tasks:** AIOL 534k against 527k–547k (+1%
+  against Python, level with TypeScript, −2% against Rust), where the named versions measured +18%
+  against Python a day earlier (another session, so only roughly comparable).
+- **What differs is how much defense each program has to write.** All six AIOL runs confined
+  themselves in `aiol.toml` and let the runtime refuse the rest: one `url-check` run is 50 lines,
+  `http.get` and a `match`, against 521–711 lines in the Python and Rust runs, which wrote their own
+  browser-style URL parsers (two of them checked theirs against Node's on 190–584 pairs).
+  `file-server` is 182 lines against 445–559.
+- The one failure is AIOL's, and not a security case: a `file-server` run answered 404 for
+  `/./a.txt`, because `RelPath.join` refused `.` parts. `join` now drops them (DOGFOOD round 19).
 
 ## Fairness notes
 

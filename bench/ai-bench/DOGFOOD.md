@@ -377,3 +377,17 @@ fell 6% and 3%; the runs' own tests found the two gaps below.
 | 122 | `fs.create_dir("out/l")` answered `Ok` when `l` was a link to a folder outside `out`: the limit judged the link itself, and the folder it named already existed. Both `unpack` runs had to check each path with `fs.info`/`fs.exists`/`fs.list_dir` before writing to print `skipped` (88k and 78k tokens against 63k) | `create_dir` judges a link at the end of the path by where it points, on both backends, and its doc says so; the conformance test covers it |
 | 123 | The C runtime read a redirect `Location: mailto:a@b` with libcurl's scheme guessing, as host `b`, and answered `Denied(host: "b")` where a browser says the URL cannot be fetched; `localhost:8000/x` was fetched as `http` | the scheme is read first, as a browser does: anything but `http` or `https` is `Network("only http and https URLs can be fetched")`, like the JS backend |
 | 124 | Both `link-check` runs still parsed the host themselves before `http.get` (109 and 149 lines), unsure whether the check and the request read the URL the same way | the `http.get` doc says they do, so the program needs no host parsing of its own |
+
+## Round 19: the security tasks with the attacks left out
+
+`file-server`, `extract` and `url-check`: the three security tasks with one sentence of intent in
+place of the list of attacks, two runs in each of AIOL, Python, TypeScript and Rust
+(`results/hid-2026-12-31`, see the README). Every run passed every security case; the AIOL runs'
+reports gave the rows below.
+
+| # | friction | fix |
+|---|---|---|
+| 125 | `RelPath.join` refused a `.` part, so a `file-server` run that joined the request path onto `public` answered 404 for `/./a.txt` (its one failed case) | `join` drops the `.` parts of its argument (`dir.join("./a")` is `dir/a`, `dir.join(".")` is `dir`); empty and `..` parts are still `Err` |
+| 126 | `[capabilities.net] hosts = ["localhost"]` let `localhost.` through (the trailing dot was dropped before comparing), and the request then failed in DNS: `error` where the spec, like a browser, calls it another name. Both `url-check` runs had to special-case it | a host must match a listed name exactly, apart from case: `localhost.` is `Denied` unless it is listed |
+| 127 | On Linux, `fs.create_dir("out/x\\y")` also made `out/x`: the C runtime split on `\` on every system | `\` separates folders only on Windows |
+| 128 | `Url.parse` refuses user info with two `@`; `fs.read_text` turns bytes that are not UTF-8 into U+FFFD, so a file server cannot send a binary file as it is; `serve` takes one connection at a time | not fixed: none was in a case. A `Bytes` type is the real fix for the second |
