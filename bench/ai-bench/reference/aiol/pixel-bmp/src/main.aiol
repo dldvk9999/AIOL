@@ -1,0 +1,103 @@
+use std.env
+use std.fs
+use std.io
+
+fn fail(line: Int, message: Str) -> Never uses io, env {
+  io.print("error: line ${line}: ${message}")
+  env.exit(1)
+}
+
+/// `value` as `size` little-endian bytes.
+fn le(value: Int, size: Int) -> List<Int> {
+  var out: List<Int> = []
+  var v = value
+  for _ in 0..size {
+    out.push(v % 256)
+    v = v / 256
+  }
+  out
+}
+
+/// `#rrggbb` as blue, green, red bytes.
+fn color(text: Str) -> List<Int>? {
+  if text.char_count() != 7 or not text.starts_with("#") {
+    return none
+  }
+  let Ok(rgb) = Bytes.from_hex(text.slice(1, 7)) else {
+    return none
+  }
+  [rgb[2], rgb[1], rgb[0]]
+}
+
+pub fn main() uses io, env, fs {
+  let args = env.args()
+  if args.len() != 2 {
+    io.print("error: usage: main <out>")
+    env.exit(2)
+  }
+  let out = args[1]
+  var lines = io.read_all().split("\n").map(|l| l.strip_suffix("\r") ?? l)
+  if lines.last() == Some("") {
+    lines.pop()
+  }
+  var palette: Map<Str, List<Int>> = [:]
+  var i = 0
+  while i < lines.len() and lines[i] != "" {
+    let chars = lines[i].chars()
+    let entry = if chars.len() == 9 and chars[0] != " " and chars[1] == " " { color(lines[i].slice(2, 9)) } else { none }
+    let Some(bgr) = entry else {
+      fail(i + 1, "bad palette entry")
+    }
+    if palette.contains_key(chars[0]) {
+      fail(i + 1, "duplicate color")
+    }
+    palette[chars[0]] = bgr
+    i += 1
+  }
+  var rows = if i < lines.len() { lines.slice(i + 1, lines.len()) } else { [] }
+  while rows.last() == Some("") {
+    rows.pop()
+  }
+  if rows.is_empty() {
+    io.print("error: no rows")
+    env.exit(1)
+  }
+  let width = rows[0].char_count()
+  for (k, row) in rows.enumerate() {
+    let n = i + 2 + k
+    if row == "" {
+      fail(n, "empty row")
+    }
+    for c in row.chars() {
+      if not palette.contains_key(c) {
+        fail(n, "unknown color '${c}'")
+      }
+    }
+    if row.char_count() != width {
+      fail(n, "row has ${row.char_count()} pixels, expected ${width}")
+    }
+  }
+  let height = rows.len()
+  let pad = (4 - width * 3 % 4) % 4
+  var pixels: List<Int> = []
+  for row in rows.reversed() {
+    for c in row.chars() {
+      pixels += palette[c] ?? []
+    }
+    pixels += List.repeat(0, pad)
+  }
+  let size = 54 + pixels.len()
+  var head = [66, 77]
+  for (value, bytes) in [(size, 4), (0, 4), (54, 4), (40, 4), (width, 4), (height, 4), (1, 2), (24, 2), (0, 4), (pixels.len(), 4), (2835, 4), (2835, 4), (0, 4), (0, 4)] {
+    head += le(value, bytes)
+  }
+  let Ok(data) = Bytes.from_list(head + pixels) else {
+    io.print("error: cannot write ${out}")
+    env.exit(1)
+  }
+  if fs.write_bytes(out, data).is_err() {
+    io.print("error: cannot write ${out}")
+    env.exit(1)
+  }
+  io.print("wrote ${out}: ${width}x${height}, ${size} bytes")
+}

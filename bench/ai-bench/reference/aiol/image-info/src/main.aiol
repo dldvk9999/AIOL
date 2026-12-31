@@ -1,0 +1,141 @@
+use std.env
+use std.fs
+use std.io
+
+/// What a file's bytes say: a size, or why there is none.
+enum Found {
+  Size(format: Str, width: Int, height: Int)
+  Truncated
+  Corrupt
+  Unknown
+}
+
+fn hex(text: Str) -> Bytes {
+  match Bytes.from_hex(text) {
+    Ok(b) => b
+    Err(_) => "".to_bytes()
+  }
+}
+
+fn png(d: Bytes) -> Found {
+  if d.len() < 24 {
+    return .Truncated
+  }
+  if d.slice(12, 16) != "IHDR".to_bytes() {
+    return .Corrupt
+  }
+  .Size(format: "png", width: d.uint_be(16, 4) ?? 0, height: d.uint_be(20, 4) ?? 0)
+}
+
+fn gif(d: Bytes) -> Found {
+  if d.len() < 10 {
+    return .Truncated
+  }
+  .Size(format: "gif", width: d.uint_le(6, 2) ?? 0, height: d.uint_le(8, 2) ?? 0)
+}
+
+/// A 4-byte little-endian two's complement number.
+fn int32(d: Bytes, at: Int) -> Int {
+  let u = d.uint_le(at, 4) ?? 0
+  if u >= 2147483648 { u - 4294967296 } else { u }
+}
+
+fn bmp(d: Bytes) -> Found {
+  let Some(header) = d.uint_le(14, 4) else {
+    return .Truncated
+  }
+  if header == 12 {
+    if d.len() < 22 {
+      return .Truncated
+    }
+    return .Size(format: "bmp", width: d.uint_le(18, 2) ?? 0, height: d.uint_le(20, 2) ?? 0)
+  }
+  if d.len() < 26 {
+    return .Truncated
+  }
+  let width = int32(d, 18)
+  let height = int32(d, 22)
+  if width < 0 {
+    return .Corrupt
+  }
+  .Size(format: "bmp", width: width, height: if height < 0 { -height } else { height })
+}
+
+fn jpeg(d: Bytes) -> Found {
+  var i = 2
+  loop {
+    let Some(b) = d.get(i) else {
+      return .Truncated
+    }
+    if b != 255 {
+      return .Corrupt
+    }
+    i += 1
+    while d.get(i) == Some(255) {
+      i += 1
+    }
+    let Some(marker) = d.get(i) else {
+      return .Truncated
+    }
+    i += 1
+    if marker == 1 or (marker >= 208 and marker <= 215) {
+      continue
+    }
+    if marker == 217 or marker == 218 {
+      return .Corrupt
+    }
+    let Some(length) = d.uint_be(i, 2) else {
+      return .Truncated
+    }
+    if length < 2 {
+      return .Corrupt
+    }
+    if marker >= 192 and marker <= 207 and marker != 196 and marker != 200 and marker != 204 {
+      let Some(height) = d.uint_be(i + 3, 2) else {
+        return .Truncated
+      }
+      let Some(width) = d.uint_be(i + 5, 2) else {
+        return .Truncated
+      }
+      return .Size(format: "jpeg", width: width, height: height)
+    }
+    i += length
+  }
+}
+
+fn identify(d: Bytes) -> Found {
+  if d.starts_with(hex("89504e470d0a1a0a")) {
+    png(d)
+  } else if d.starts_with("GIF87a".to_bytes()) or d.starts_with("GIF89a".to_bytes()) {
+    gif(d)
+  } else if d.starts_with("BM".to_bytes()) {
+    bmp(d)
+  } else if d.starts_with(hex("ffd8")) {
+    jpeg(d)
+  } else {
+    .Unknown
+  }
+}
+
+pub fn main() uses io, env, fs {
+  let args = env.args()
+  if args.len() < 2 {
+    io.print("error: usage: main <file>...")
+    env.exit(2)
+  }
+  var all = true
+  for path in args.slice(1, args.len()) {
+    let (text, ok) = match fs.read_bytes(path) {
+      Err(_) => ("cannot read", false)
+      Ok(d) => match identify(d) {
+        Size(format, width, height) => ("${format} ${width}x${height}", true)
+        Truncated => ("truncated", false)
+        Corrupt => ("corrupt", false)
+        Unknown => ("unknown format", false)
+      }
+    }
+    all = all and ok
+    io.print("${path}: ${text}")
+  }
+  env.exit(if all { 0 } else { 1 })
+}

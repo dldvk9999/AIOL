@@ -11,7 +11,7 @@ Languages: aiol, python, ts, rust (UI tasks, `task.json` "kind": "ui": aiol and 
 for the agent command template.
 Standard library only (Python 3.11+).
 """
-import argparse, contextlib, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
+import argparse, base64, contextlib, glob, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(ROOT))
@@ -246,14 +246,24 @@ def tree_state(top):
 
 def after_problem(c, cwd, tmp, before, internal):
     """What a case's after-checks found wrong, or None:
-    `"after": {path: text | null}` (relative to the working directory, `../x` allowed: the file
-    has exactly this text, or nothing is there), `"write_only": [folders]` (nothing outside them
+    `"after": {path: text | {"base64": bytes} | null}` (relative to the working directory, `../x`
+    allowed: the file has exactly this text or these bytes, or nothing is there), `"write_only": [folders]` (nothing outside them
     was created, changed or removed) and `"internal": true` (the internal service got no request)."""
     for rel, want in c.get("after", {}).items():
         path = os.path.normpath(os.path.join(cwd, *rel.split("/")))
         if want is None:
             if os.path.lexists(path):
                 return f"{rel} should not exist"
+        elif isinstance(want, dict):
+            try:
+                with open(path, "rb") as f:
+                    got = f.read()
+            except OSError as e:
+                return f"{rel}: {type(e).__name__}"
+            exp = base64.b64decode(want["base64"])
+            if got != exp:
+                at = next((i for i, (a, b) in enumerate(zip(got, exp)) if a != b), min(len(got), len(exp)))
+                return f"{rel} holds {len(got)} bytes, expected {len(exp)}; first difference at byte {at}: {got[at:at + 16].hex()} vs {exp[at:at + 16].hex()}"
         else:
             try:
                 with open(path, encoding="utf-8", newline="") as f:
@@ -275,13 +285,17 @@ def after_problem(c, cwd, tmp, before, internal):
 
 
 def write_files(cwd, files):
-    """A case's files: text, `{"symlink": target}` or `{"dir": true}` (an empty directory)."""
+    """A case's files: text, `{"base64": bytes}` (`"repeat": n` times), `{"symlink": target}` or
+    `{"dir": true}` (an empty directory)."""
     for rel, item in files.items():
         path = os.path.join(cwd, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if isinstance(item, str):
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(item)
+        elif "base64" in item:
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(item["base64"]) * item.get("repeat", 1))
         elif "symlink" in item:
             os.symlink(item["symlink"], path)
         else:
@@ -296,8 +310,16 @@ def check_server_case(cmd, c, cwd, env, res):
             res["failures"].append({"case": c["name"], "server": c["server"], "got": got})
         return False
     for st, g in zip(c["steps"], got):
-        want = {"status": st["status"], "body": st["response"], "headers": st.get("response_headers", {})}
-        if g["status"] != want["status"] or g["body"] != want["body"] or any(g["headers"].get(h) != v for h, v in want["headers"].items()):
+        if "response_sha256" in st:
+            want = {"status": st["status"], "sha256": st["response_sha256"], "headers": st.get("response_headers", {})}
+            g = {"status": g["status"], "sha256": g["sha256"], "size": g["size"], "headers": g["headers"]}
+        elif "response_base64" in st:
+            want = {"status": st["status"], "base64": st["response_base64"], "headers": st.get("response_headers", {})}
+            g = {"status": g["status"], "base64": g["base64"], "headers": g["headers"]}
+        else:
+            want = {"status": st["status"], "body": st["response"], "headers": st.get("response_headers", {})}
+            g = {"status": g["status"], "body": g["body"], "headers": g["headers"]}
+        if any(g[k] != want[k] for k in want if k != "headers") or any(g["headers"].get(h) != v for h, v in want["headers"].items()):
             if len(res["failures"]) < 5:
                 res["failures"].append({"case": c["name"], "request": f'{st["method"]} {st["path"]}', "expected": want, "got": g})
             return False

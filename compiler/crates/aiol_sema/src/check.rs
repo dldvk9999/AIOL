@@ -2512,7 +2512,9 @@ impl Sema {
         let ts = self.ty_str(&recv);
         let cands = self.methods_of(&owner);
         let mut d = Diagnostic::error("E1010", name.span, format!("`{ts}` has no method `{}`", name.name));
-        if let Some(s) = did_you_mean(&name.name, cands.iter().map(|s| s.as_str())) {
+        if matches!(owner, Owner::List | Owner::Bytes) && matches!(name.name.as_str(), "extend" | "append" | "extend_from_slice" | "concat") {
+            d = d.help("join with `+`: `xs += ys` appends every element of `ys`");
+        } else if let Some(s) = did_you_mean(&name.name, cands.iter().map(|s| s.as_str())) {
             d = d.fix(Fix::new(format!("Use `{s}`"), vec![Edit { span: name.span, replacement: s }]));
         } else if !cands.is_empty() {
             let mut c = cands.clone();

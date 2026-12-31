@@ -340,3 +340,11 @@ fn a_second_function_of_the_same_name_is_an_error_not_a_crash() {
     let ds = check(src);
     assert_eq!(codes(&ds), vec!["E1007"], "{ds:?}");
 }
+
+#[test]
+fn rust_extend_points_to_plus() {
+    let ds = check("pub fn main() {\n  var xs = [1]\n  xs.extend([2, 3])\n}\n");
+    assert_eq!(codes(&ds), ["E1010"], "{:?}", ds);
+    assert!(ds[0].help.as_deref().is_some_and(|h| h.contains("xs += ys")), "{:?}", ds[0].help);
+    assert!(check("pub fn main() {\n  var xs = [1]\n  xs += [2, 3]\n}\n").is_empty());
+}

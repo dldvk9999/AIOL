@@ -1,0 +1,566 @@
+{
+ "task": "image-info",
+ "cases": [
+  {
+   "name": "example",
+   "files": {
+    "logo.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "anim.gif": {
+     "base64": "R0lGODlhEAAQAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    },
+    "notes.txt": "hello\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "logo.png",
+      "anim.gif",
+      "notes.txt",
+      "missing.jpg"
+     ],
+     "stdin": "",
+     "stdout": "logo.png: png 640x480\nanim.gif: gif 16x16\nnotes.txt: unknown format\nmissing.jpg: cannot read\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "one good file",
+   "files": {
+    "a.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.png"
+     ],
+     "stdin": "",
+     "stdout": "a.png: png 1x1\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "large png",
+   "files": {
+    "wide.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgABEXAAAAADCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "max.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUv////+AAAAACAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "zero.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAAAAAAACAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "wide.png",
+      "max.png",
+      "zero.png"
+     ],
+     "stdin": "",
+     "stdout": "wide.png: png 70000x3\nmax.png: png 4294967295x2147483648\nzero.png: png 0x0\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "png broken",
+   "files": {
+    "short.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAU="
+    },
+    "sig.png": {
+     "base64": "iVBORw0KGgo="
+    },
+    "idat.png": {
+     "base64": "iVBORw0KGgoAAAANSURBVAAAAAUAAAAFCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "prefix.png": {
+     "base64": "iVBO"
+    },
+    "lower.png": {
+     "base64": "iVBORw0KGgoAAAANaWhkcgAAAAUAAAAFCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "short.png",
+      "sig.png",
+      "idat.png",
+      "prefix.png",
+      "lower.png"
+     ],
+     "stdin": "",
+     "stdout": "short.png: truncated\nsig.png: truncated\nidat.png: corrupt\nprefix.png: unknown format\nlower.png: corrupt\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "png exactly 24 bytes",
+   "files": {
+    "a.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAASwAAADI"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.png"
+     ],
+     "stdin": "",
+     "stdout": "a.png: png 300x200\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "gif versions",
+   "files": {
+    "a.gif": {
+     "base64": "R0lGODdhLAECAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    },
+    "b.gif": {
+     "base64": "R0lGODlh//8AAfcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    },
+    "c.gif": {
+     "base64": "R0lGODhhAQABAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    },
+    "d.gif": {
+     "base64": "R0lGODlhAQAB"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.gif",
+      "b.gif",
+      "c.gif",
+      "d.gif"
+     ],
+     "stdin": "",
+     "stdout": "a.gif: gif 300x2\nb.gif: gif 65535x256\nc.gif: unknown format\nd.gif: truncated\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bmp",
+   "files": {
+    "a.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAwAAAAIAAAABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    },
+    "top-down.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAIAMAAKj9//8BABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    },
+    "v5.bmp": {
+     "base64": "Qk2OAAAAAAAAAIoAAAB8AAAAgAcAADgEAAABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAA=="
+    },
+    "core.bmp": {
+     "base64": "Qk0gAAAAAAAAABoAAAAMAAAAAgEBAgEAGAAAAP8AAAA="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.bmp",
+      "top-down.bmp",
+      "v5.bmp",
+      "core.bmp"
+     ],
+     "stdin": "",
+     "stdout": "a.bmp: bmp 3x2\ntop-down.bmp: bmp 800x600\nv5.bmp: bmp 1920x1080\ncore.bmp: bmp 258x513\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "bmp signed numbers",
+   "files": {
+    "neg-width.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAA/P///wQAAAABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    },
+    "max.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAA////fwEAAAABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    },
+    "min-height.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAAAAIABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "neg-width.bmp",
+      "max.bmp",
+      "min-height.bmp"
+     ],
+     "stdin": "",
+     "stdout": "neg-width.bmp: corrupt\nmax.bmp: bmp 2147483647x1\nmin-height.bmp: bmp 1x2147483648\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bmp truncated",
+   "files": {
+    "two.bmp": {
+     "base64": "Qk0="
+    },
+    "header.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAA="
+    },
+    "info.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAwAAAAIAAA=="
+    },
+    "core.bmp": {
+     "base64": "Qk0gAAAAAAAAABoAAAAMAAAAAwAC"
+    },
+    "text.bmp": "BMX report\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "two.bmp",
+      "header.bmp",
+      "info.bmp",
+      "core.bmp",
+      "text.bmp"
+     ],
+     "stdin": "",
+     "stdout": "two.bmp: truncated\nheader.bmp: truncated\ninfo.bmp: truncated\ncore.bmp: truncated\ntext.bmp: truncated\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "jpeg",
+   "files": {
+    "photo.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/2wBDAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0D/wAARCAHgAoADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/9oADAMBAAIRAxEAPwDSzyD/AIr/2Q=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "photo.jpg"
+     ],
+     "stdin": "",
+     "stdout": "photo.jpg: jpeg 640x480\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "jpeg segments before the frame",
+   "files": {
+    "exif.jpg": {
+     "base64": "/9j/4QS4RXhpZgAA/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/9n/wP/Z/8D/2f/A/8AAEQgL0A/AAwEiAAIRAQMRAf/aAAwDAQACEQMRAD8A0s8g/wCK/9k="
+    },
+    "dht.jpg": {
+     "base64": "/9j/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/zAAEAAH/yAAG/8AAEf/bAEMAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4/QP/AABEIAAkAEQMBIgACEQEDEQH/2gAMAwEAAhEDEQA/ANLPIP8Aiv/Z"
+    },
+    "fill.jpg": {
+     "base64": "/9j/////4AAQSkZJRgABAQAASABIAAD////AABEI//8AAQMBIgACEQEDEQE="
+    },
+    "alone.jpg": {
+     "base64": "/9j/0P8B/9f/4AAQSkZJRgABAQAASABIAAD/wAARCAADAAIDASIAAhEBAxEB"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "exif.jpg",
+      "dht.jpg",
+      "fill.jpg",
+      "alone.jpg"
+     ],
+     "stdin": "",
+     "stdout": "exif.jpg: jpeg 4032x3024\ndht.jpg: jpeg 17x9\nfill.jpg: jpeg 1x65535\nalone.jpg: jpeg 2x3\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "jpeg frame kinds",
+   "files": {
+    "progressive.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/wgARCAMgBLADASIAAhEBAxEB/9oADAMBAAIRAxEAPwDSzyD/AIr/2Q=="
+    },
+    "lossless.jpg": {
+     "base64": "/9j/wwARCAAGAAUDASIAAhEBAxEB"
+    },
+    "arith.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/zwARCABQAEYDASIAAhEBAxEB"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "progressive.jpg",
+      "lossless.jpg",
+      "arith.jpg"
+     ],
+     "stdin": "",
+     "stdout": "progressive.jpg: jpeg 1200x800\nlossless.jpg: jpeg 5x6\narith.jpg: jpeg 70x80\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "jpeg corrupt",
+   "files": {
+    "scan.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/2gAMAwEAAhEDEQA/ANLPIP8Aiv/Z/8AAEQgAAQABAwEiAAIRAQMRAQ=="
+    },
+    "end.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/2Q=="
+    },
+    "garbage.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAAA/8AAEQgAAQABAwEiAAIRAQMRAQ=="
+    },
+    "len1.jpg": {
+     "base64": "/9j/4AABAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    "len0.jpg": {
+     "base64": "/9j/2wAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    "after.jpg": {
+     "base64": "/9j/4AAHeHh4/8AAEQgAAQABAwEiAAIRAQMRAQ=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "scan.jpg",
+      "end.jpg",
+      "garbage.jpg",
+      "len1.jpg",
+      "len0.jpg",
+      "after.jpg"
+     ],
+     "stdin": "",
+     "stdout": "scan.jpg: corrupt\nend.jpg: corrupt\ngarbage.jpg: corrupt\nlen1.jpg: corrupt\nlen0.jpg: corrupt\nafter.jpg: corrupt\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "jpeg truncated",
+   "files": {
+    "sig.jpg": {
+     "base64": "/9g="
+    },
+    "ff.jpg": {
+     "base64": "/9j/"
+    },
+    "fill.jpg": {
+     "base64": "/9j///8="
+    },
+    "segment.jpg": {
+     "base64": "/9j/4AAQSkZJRgAB"
+    },
+    "frame.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/wAARCAHgAg=="
+    },
+    "length.jpg": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/wAA="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "sig.jpg",
+      "ff.jpg",
+      "fill.jpg",
+      "segment.jpg",
+      "frame.jpg",
+      "length.jpg"
+     ],
+     "stdin": "",
+     "stdout": "sig.jpg: truncated\nff.jpg: truncated\nfill.jpg: truncated\nsegment.jpg: truncated\nframe.jpg: truncated\nlength.jpg: truncated\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "jpeg frame ends at the width",
+   "files": {
+    "a.jpg": {
+     "base64": "/9j/wAARCAB7AUE="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.jpg"
+     ],
+     "stdin": "",
+     "stdout": "a.jpg: jpeg 321x123\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "content decides, not the name",
+   "files": {
+    "photo.png": {
+     "base64": "/9j/4AAQSkZJRgABAQAASABIAAD/2wBDAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0D/wAARCAHgAoADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/9oADAMBAAIRAxEAPwDSzyD/AIr/2Q=="
+    },
+    "image.gif": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAkAAAAJCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "doc.bmp": {
+     "base64": "R0lGODlhAgACAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    },
+    "x": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAABQAAAAUAAAABABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "photo.png",
+      "image.gif",
+      "doc.bmp",
+      "x"
+     ],
+     "stdin": "",
+     "stdout": "photo.png: jpeg 640x480\nimage.gif: png 9x9\ndoc.bmp: gif 2x2\nx: bmp 5x5\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "unknown",
+   "files": {
+    "empty.png": "",
+    "text.jpg": "ÿØ is not JPEG",
+    "nearly.gif": {
+     "base64": "R0lGOA=="
+    },
+    "ff.jpg": {
+     "base64": "/w=="
+    },
+    "zip.png": {
+     "base64": "UEsDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "empty.png",
+      "text.jpg",
+      "nearly.gif",
+      "ff.jpg",
+      "zip.png"
+     ],
+     "stdin": "",
+     "stdout": "empty.png: unknown format\ntext.jpg: unknown format\nnearly.gif: unknown format\nff.jpg: unknown format\nzip.png: unknown format\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "cannot read",
+   "files": {
+    "folder": {
+     "dir": true
+    },
+    "ok.gif": {
+     "base64": "R0lGODlhBwAHAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "nope.png",
+      "folder",
+      "ok.gif"
+     ],
+     "stdin": "",
+     "stdout": "nope.png: cannot read\nfolder: cannot read\nok.gif: gif 7x7\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "names with spaces and Korean",
+   "files": {
+    "my photo.png": {
+     "base64": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAiCAYAAAAfFcSJAAAAAElFTkSuQmCC"
+    },
+    "사진.gif": {
+     "base64": "R0lGODlhOABOAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "my photo.png",
+      "사진.gif"
+     ],
+     "stdin": "",
+     "stdout": "my photo.png: png 12x34\n사진.gif: gif 56x78\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "same file twice",
+   "files": {
+    "a.gif": {
+     "base64": "R0lGODlhAwAEAPcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAOw=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "a.gif",
+      "a.gif"
+     ],
+     "stdin": "",
+     "stdout": "a.gif: gif 3x4\na.gif: gif 3x4\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "in a folder",
+   "files": {
+    "pics/a.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAACQAAAPf///8BABgAAAAAAAAAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "pics/a.bmp",
+      "./pics/a.bmp"
+     ],
+     "stdin": "",
+     "stdout": "pics/a.bmp: bmp 9x9\n./pics/a.bmp: bmp 9x9\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no arguments",
+   "steps": [
+    {
+     "args": [],
+     "stdin": "",
+     "stdout": "error: usage: main <file>...\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

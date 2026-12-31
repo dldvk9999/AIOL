@@ -1,0 +1,73 @@
+use std.env
+use std.fs
+use std.http
+use std.http.{Reply, Request}
+use std.io
+
+fn port(args: List<Str>) -> Int? {
+  if args.len() != 2 or not args[1].is_ascii_digit() {
+    return none
+  }
+  let Ok(p) = Int.parse(args[1]) else {
+    return none
+  }
+  if p >= 1 and p <= 65535 { p } else { none }
+}
+
+fn not_found() -> Reply {
+  Reply { status: 404, body: "not found" }
+}
+
+/// The `Content-Type` for a file name, from its extension in any case.
+fn content_type(file: Str) -> Str {
+  let name = file.split("/").last() ?? ""
+  let parts = name.split(".")
+  let ext = if parts.len() > 1 { (parts.last() ?? "").to_lower() } else { "" }
+  match ext {
+    "html" | "htm" => "text/html; charset=utf-8"
+    "txt" => "text/plain; charset=utf-8"
+    "css" => "text/css; charset=utf-8"
+    "js" => "text/javascript; charset=utf-8"
+    "json" => "application/json"
+    "png" => "image/png"
+    "jpg" | "jpeg" => "image/jpeg"
+    "gif" => "image/gif"
+    "svg" => "image/svg+xml"
+    "wasm" => "application/wasm"
+    _ => "application/octet-stream"
+  }
+}
+
+/// `aiol.toml` lets `fs` read only `public`: a link or path that leads outside is `Denied`.
+fn answer(req: Request) -> Reply uses fs {
+  if req.method != "GET" {
+    return Reply { status: 405, body: "method not allowed", headers: ["Allow": "GET"] }
+  }
+  let path = Url.decode(req.path)
+  if path.split("/").contains("..") {
+    return not_found()
+  }
+  let file = if path.ends_with("/") { "public${path}index.html" } else { "public${path}" }
+  match fs.read_bytes(file) {
+    Ok(data) => Reply { status: 200, body_bytes: data, headers: ["Content-Type": content_type(file)] }
+    Err(_) => not_found()
+  }
+}
+
+pub fn main() uses io, env, fs, serve {
+  let Some(p) = port(env.args()) else {
+    io.print("error: usage: main <port>")
+    env.exit(2)
+  }
+  let server = match http.listen(p) {
+    Ok(s) => s
+    Err(e) => {
+      io.print("error: ${e}")
+      env.exit(1)
+    }
+  }
+  loop {
+    let req = server.next()
+    server.reply(answer(req))
+  }
+}

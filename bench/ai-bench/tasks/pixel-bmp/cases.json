@@ -1,0 +1,591 @@
+{
+ "task": "pixel-bmp",
+ "cases": [
+  {
+   "name": "example",
+   "files": {},
+   "after": {
+    "flag.bmp": {
+     "base64": "Qk1GAAAAAAAAADYAAAAoAAAAAgAAAAIAAAABABgAAAAAABAAAAATCwAAEwsAAAAAAAAAAAAA////AAD/AAAAAP////8AAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "flag.bmp"
+     ],
+     "stdin": ". #ffffff\nX #ff0000\n\nX.\n.X\n",
+     "stdout": "wrote flag.bmp: 2x2, 70 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "padding of 3",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1CAAAAAAAAADYAAAAoAAAAAwAAAAEAAAABABgAAAAAAAwAAAATCwAAEwsAAAAAAAAAAAAAAAD/AP8A/wAAAAAA"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRGB\n",
+     "stdout": "wrote out.bmp: 3x1, 66 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "padding of 1",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1mAAAAAAAAADYAAAAoAAAABQAAAAMAAAABABgAAAAAADAAAAATCwAAEwsAAAAAAAAAAAAA////////////////////AP8AAP8AAP8AAP8AAP8AAAAAAP8A/wD/AAD///8AAP8A"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRGBwR\nBBBBB\nwwwww\n",
+     "stdout": "wrote out.bmp: 5x3, 102 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "no padding",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1OAAAAAAAAADYAAAAoAAAABAAAAAIAAAABABgAAAAAABgAAAATCwAAEwsAAAAAAAAAAAAA/////wAAAP8AAAD/AAD/AP8A/wAA////"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRGBw\nwBGR\n",
+     "stdout": "wrote out.bmp: 4x2, 78 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "one pixel",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAATCwAAEwsAAAAAAAAAAAAAVjQSAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "k #123456\n\nk",
+     "stdout": "wrote out.bmp: 1x1, 58 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "wide image",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk3CCgAAAAAAADYAAAAoAAAALAEAAAMAAAABABgAAAAAAIwKAAATCwAAEwsAAAAAAAAAAAAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAA/wAAAAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////AAD/AP8A/wAA////"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBw\nRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBwRGBw\nBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\n",
+     "stdout": "wrote out.bmp: 300x3, 2754 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "tall image",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1GBAAAAAAAADYAAAAoAAAAAgAAAIIAAAABABgAAAAAABAEAAATCwAAEwsAAAAAAAAAAAAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAAAAP8A/wAAAP8AAP///wAAAAD/AP8AAAD/AAD///8AAAAA/wD/AAAA/wAA////AAA="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\nBw\nRG\n",
+     "stdout": "wrote out.bmp: 2x130, 1094 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "CRLF lines",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1GAAAAAAAAADYAAAAoAAAAAgAAAAIAAAABABgAAAAAABAAAAATCwAAEwsAAAAAAAAAAAAAwLCgDAsKAAAMCwrAsKAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "a #0a0b0c\r\nb #A0B0C0\r\n\r\nab\r\nba\r\n",
+     "stdout": "wrote out.bmp: 2x2, 70 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "non-ASCII characters",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1OAAAAAAAAADYAAAAoAAAAAwAAAAIAAAABABgAAAAAABgAAAATCwAAEwsAAAAAAAAAAAAAAP8AwMDAAAAAAAAAAAAAwMDAAP8AAAAA"
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "█ #000000\n░ #c0c0c0\n# #00ff00\n\n█░#\n#░█\n",
+     "stdout": "wrote out.bmp: 3x2, 78 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty lines at the end",
+   "files": {},
+   "after": {
+    "out.bmp": {
+     "base64": "Qk1GAAAAAAAAADYAAAAoAAAAAgAAAAIAAAABABgAAAAAABAAAAATCwAAEwsAAAAAAAAAAAAAAP8AAAD/AAAAAP8A/wAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRG\nGR\n\n\n",
+     "stdout": "wrote out.bmp: 2x2, 70 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "replaces a file",
+   "files": {
+    "out.bmp": "old content"
+   },
+   "after": {
+    "out.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAATCwAAEwsAAAAAAAAAAAAA/wAAAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nB\n",
+     "stdout": "wrote out.bmp: 1x1, 58 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "in a folder",
+   "files": {
+    "img": {
+     "dir": true
+    }
+   },
+   "after": {
+    "img/x.bmp": {
+     "base64": "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAATCwAAEwsAAAAAAAAAAAAAAP8AAA=="
+    }
+   },
+   "steps": [
+    {
+     "args": [
+      "img/x.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nG\n",
+     "stdout": "wrote img/x.bmp: 1x1, 58 bytes\n",
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "name": "empty row",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRG\n\nGR\n",
+     "stdout": "error: line 7: empty row\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty row first",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\n\nRG\n",
+     "stdout": "error: line 6: empty row\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown color",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRG\nRx\n",
+     "stdout": "error: line 7: unknown color 'x'\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "row length",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRGB\nRG\nRGBw\n",
+     "stdout": "error: line 7: row has 2 pixels, expected 3\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "unknown before length",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nRG\nRGx\n",
+     "stdout": "error: line 7: unknown color 'x'\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "bad palette entries",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X ff0000\n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "palette with two characters",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "XY #ff0000\n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "palette with two spaces",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X  #ff0000\n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "short color",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff00\n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "not hex",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #gg0000\n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "space as a color",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "  #ffffff\n\n \n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "trailing space in palette",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000 \n\nX\n",
+     "stdout": "error: line 1: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "duplicate color",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000\nY #00ff00\nX #0000ff\n\nXY\n",
+     "stdout": "error: line 3: duplicate color\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no empty line",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000\nX\n",
+     "stdout": "error: line 2: bad palette entry\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "palette only",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000\n",
+     "stdout": "error: no rows\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no rows after the empty line",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000\n\n\n\n",
+     "stdout": "error: no rows\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "empty input",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "",
+     "stdout": "error: no rows\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "first error only",
+   "files": {},
+   "after": {
+    "out.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "out.bmp"
+     ],
+     "stdin": "X #ff0000\nX #00ff00\nbad\n\nX\n",
+     "stdout": "error: line 2: duplicate color\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "cannot write",
+   "files": {},
+   "after": {
+    "nodir/x.bmp": null
+   },
+   "steps": [
+    {
+     "args": [
+      "nodir/x.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nR\n",
+     "stdout": "error: cannot write nodir/x.bmp\n",
+     "exit": 1
+    }
+   ]
+  },
+  {
+   "name": "no arguments",
+   "files": {},
+   "after": {},
+   "steps": [
+    {
+     "args": [],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nR\n",
+     "stdout": "error: usage: main <out>\n",
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "name": "two arguments",
+   "files": {},
+   "after": {},
+   "steps": [
+    {
+     "args": [
+      "a.bmp",
+      "b.bmp"
+     ],
+     "stdin": "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n\nR\n",
+     "stdout": "error: usage: main <out>\n",
+     "exit": 2
+    }
+   ]
+  }
+ ]
+}

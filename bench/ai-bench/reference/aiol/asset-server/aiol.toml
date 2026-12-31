@@ -1,0 +1,12 @@
+[package]
+name = "asset-server"
+version = "0.1.0"
+
+[capabilities]
+allow = ["io", "env", "fs", "serve"]
+
+[capabilities.fs]
+read = ["public"]
+
+[targets]
+build = ["linux", "windows"]

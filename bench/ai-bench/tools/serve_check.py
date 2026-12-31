@@ -3,8 +3,10 @@
 A case has `"server": [args...]` (where `{port}` becomes the port) and steps that are requests:
 `{"method", "path", "body", "headers"}`, with the expected `status`, `body` and `headers`
 (the header names a case checks, lower case, or a step's own `check` list; `null` = must be absent).
+A body that is not UTF-8 is compared as bytes: `response_base64` in place of `response`, or for a
+body over 4 KiB `response_sha256`, the hex SHA-256 of its bytes.
 """
-import http.client, os, signal, socket, subprocess, time
+import base64, hashlib, http.client, os, signal, socket, subprocess, time
 
 START_TIMEOUT = 15
 REQUEST_TIMEOUT = 10
@@ -43,6 +45,14 @@ def stop(proc):
             proc.wait()
 
 
+def is_utf8(raw):
+    try:
+        raw.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
 def run(cmd, case, cwd, env, check_headers):
     """The answers to the case's requests: a list of `{"status", "body", "headers"}`, or a string
     that says why the server could not be reached."""
@@ -64,9 +74,9 @@ def run(cmd, case, cwd, env, check_headers):
                 body = st.get("body")
                 conn.request(st["method"], st["path"], body=None if body is None else body.encode("utf-8"), headers=st.get("headers", {}))
                 r = conn.getresponse()
-                text = r.read().decode("utf-8", "replace")
+                raw = r.read()
                 headers = {h: r.getheader(h) for h in st.get("check", check_headers)}
-                out.append({"status": r.status, "body": text, "headers": headers})
+                out.append({"status": r.status, "body": raw.decode("utf-8", "replace"), "base64": base64.b64encode(raw).decode(), "sha256": hashlib.sha256(raw).hexdigest(), "size": len(raw), "utf8": is_utf8(raw), "headers": headers})
             except (OSError, http.client.HTTPException) as e:
                 out.append({"status": None, "body": f"<no answer: {type(e).__name__}: {e}>", "headers": {}})
             finally:

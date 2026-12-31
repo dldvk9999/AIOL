@@ -1,7 +1,7 @@
 """Writes tasks/<task>/cases.json: hidden test inputs, with expected outputs
 computed by the Python reference solution. Review the diff of cases.json
 whenever this changes: the reference is not automatically right."""
-import contextlib, json, os, re, subprocess, sys, tempfile
+import base64, contextlib, json, os, re, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -9,14 +9,18 @@ import fake_http  # noqa: E402
 import serve_check  # noqa: E402
 
 def write_files(cwd, files):
-    """A case's `files`: path (relative, `/`-separated) to text, `{"symlink": target}` or
-    `{"dir": True}` (an empty directory), made before the first step."""
+    """A case's `files`: path (relative, `/`-separated) to text, `{"base64": bytes}` (`"repeat": n`
+    times),
+    `{"symlink": target}` or `{"dir": True}` (an empty directory), made before the first step."""
     for rel, item in (files or {}).items():
         path = os.path.join(cwd, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if isinstance(item, str):
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(item)
+        elif "base64" in item:
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(item["base64"]) * item.get("repeat", 1))
         elif "symlink" in item:
             os.symlink(item["symlink"], path)
         else:
@@ -59,7 +63,8 @@ def run_server_ref(task, c):
     for st, g in zip(c["steps"], got):
         if g["status"] is None:
             raise SystemExit(f"{task} / {c['name']}: {g['body']}")
-        steps.append({**st, "status": g["status"], "response": g["body"], "response_headers": g["headers"]})
+        body = {"response": g["body"]} if g["utf8"] else {"response_base64": g["base64"]} if g["size"] <= 4096 else {"response_sha256": g["sha256"]}
+        steps.append({**st, "status": g["status"], **body, "response_headers": g["headers"]})
     return steps
 
 def req(method, path, body=None, check=None, **headers):
@@ -901,6 +906,187 @@ CASES = {
         http_case("empty query", ["{base}", ""], route("", 1, (200, page([pkg("everything", "1", 1)])))),
     ],
 }
+
+# ---------------------------------------------------------------- binary files
+
+def b64(data):
+    return {"base64": base64.b64encode(data).decode()}
+
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
+def png(w, h, chunk=b"IHDR"):
+    return PNG_SIG + struct.pack(">I", 13) + chunk + struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0) + b"\x1f\x15\xc4\x89" + b"\x00\x00\x00\x00IEND\xaeB`\x82"
+
+def gif(w, h, version=b"GIF89a"):
+    return version + struct.pack("<HHBBB", w, h, 0xF7, 0, 0) + b"\x00" * 24 + b"\x2c\x00\x00\x00\x00" + b"\x3b"
+
+def bmp_info(w, h, header=40):
+    dib = struct.pack("<IiiHHIIiiII", header, w, h, 1, 24, 0, 0, 2835, 2835, 0, 0) + b"\x00" * (header - 40)
+    return b"BM" + struct.pack("<IHHI", 14 + len(dib) + 4, 0, 0, 14 + len(dib)) + dib + b"\xff\x00\x00\x00"
+
+def bmp_core(w, h):
+    return b"BM" + struct.pack("<IHHI", 32, 0, 0, 26) + struct.pack("<IHHHH", 12, w, h, 1, 24) + b"\x00\x00\xff\x00\x00\x00"
+
+def seg(marker, data):
+    return bytes([0xFF, marker]) + struct.pack(">H", len(data) + 2) + data
+
+def sof(w, h, marker=0xC0):
+    return seg(marker, bytes([8]) + struct.pack(">HH", h, w) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01")
+
+JFIF = seg(0xE0, b"JFIF\x00\x01\x01\x00\x00\x48\x00\x48\x00\x00")
+DQT = seg(0xDB, b"\x00" + bytes(range(1, 65)))
+DHT = seg(0xC4, b"\x00" + b"\x00\x01\x05\x01\x01\x01\x01\x01\x01" + b"\x00" * 7 + bytes(range(12)))
+SCAN = seg(0xDA, b"\x03\x01\x00\x02\x11\x03\x11\x00\x3f\x00") + b"\xd2\xcf\x20\xff\x00\x8a" + b"\xff\xd9"
+
+def jpeg(*parts):
+    return b"\xff\xd8" + b"".join(parts)
+
+PHOTO = jpeg(JFIF, DQT, sof(640, 480), DHT, SCAN)
+
+def images(name, args, files):
+    return file_case(name, args, {k: b64(v) if isinstance(v, bytes) else v for k, v in files.items()})
+
+def bmp_file(rows, palette):
+    """The 24-bit BMP pixel-bmp writes, built here on its own to check the reference."""
+    width, height = len(rows[0]), len(rows)
+    pad = (4 - width * 3 % 4) % 4
+    data = b""
+    for row in reversed(rows):
+        for c in row:
+            r, g, b = bytes.fromhex(palette[c])
+            data += bytes([b, g, r])
+        data += b"\x00" * pad
+    head = b"BM" + struct.pack("<IHHI", 54 + len(data), 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, width, height, 1, 24, 0, len(data), 2835, 2835, 0, 0)
+    return head + data
+
+def pixels(name, stdin, out="out.bmp", files=None, rows=None, palette=None, args=None):
+    c = {**case(name, [out] if args is None else args, stdin), "files": files or {}}
+    c["after"] = {out: b64(bmp_file(rows, palette))} if rows else ({out: None} if args is None and not files else {})
+    return c
+
+PAL = "R #ff0000\nG #00FF00\nB #0000ff\nw #FfFfFf\n"
+PAL_HEX = {"R": "ff0000", "G": "00ff00", "B": "0000ff", "w": "ffffff"}
+
+ASSET_SITE = {
+    "public/index.html": "<h1>Caf\u00e9</h1>\n",
+    "public/page.htm": "<p>old</p>",
+    "public/notes.TXT": "plain text",
+    "public/empty.txt": "",
+    "public/style.css": "body { margin: 0 }",
+    "public/app.js": "console.log('hi')",
+    "public/data.json": '{"a": [1, 2]}',
+    "public/icon.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    "public/mod.wasm": b64(b"\x00asm\x01\x00\x00\x00"),
+    "public/img/logo.png": b64(png(64, 32) + bytes(range(256)) * 4),
+    "public/img/photo.JPG": b64(PHOTO),
+    "public/img/shot.Jpeg": b64(PHOTO[:40] + b"\xff\xfe\x00\xc3\x28" + PHOTO[40:]),
+    "public/img/my pic.gif": b64(gif(16, 16)),
+    "public/all.bin": b64(bytes(range(256)) + bytes(range(255, -1, -1))),
+    "public/archive.tar.gz": b64(b"\x1f\x8b\x08\x00" + b"\x00\xff" * 50),
+    "public/README": "read me",
+    "public/.env": "SECRET=1",
+    "public/img.": "dot at the end",
+    "public/logo.png.txt": "not an image",
+    "public/dir.png/index.html": "<p>folder</p>",
+    "public/latest.png": {"symlink": "img/logo.png"},
+    "public/leak.png": {"symlink": "../secret.png"},
+    "public/up": {"symlink": ".."},
+    "secret.png": b64(png(1, 1) + b"TOP SECRET"),
+}
+
+# 300 KB: one 1000-byte block of every byte value, many times.
+BIG_PNG = {**b64(png(1000, 1000)[:24] + bytes((i * 7919 + 13) % 256 for i in range(976))), "repeat": 300}
+
+def assets(name, *requests, files=None):
+    return {**server_case(name, ["{port}"], *requests, check=("content-type", "allow")), "files": {**ASSET_SITE, **(files or {})}}
+
+CASES.update({
+    "image-info": [
+        images("example", ["logo.png", "anim.gif", "notes.txt", "missing.jpg"], {"logo.png": png(640, 480), "anim.gif": gif(16, 16), "notes.txt": "hello\n"}),
+        images("one good file", ["a.png"], {"a.png": png(1, 1)}),
+        images("large png", ["wide.png", "max.png", "zero.png"], {"wide.png": png(70000, 3), "max.png": png(4294967295, 2147483648), "zero.png": png(0, 0)}),
+        images("png broken", ["short.png", "sig.png", "idat.png", "prefix.png", "lower.png"], {"short.png": png(5, 5)[:20], "sig.png": PNG_SIG, "idat.png": png(5, 5, b"IDAT"), "prefix.png": PNG_SIG[:3], "lower.png": png(5, 5, b"ihdr")}),
+        images("png exactly 24 bytes", ["a.png"], {"a.png": png(300, 200)[:24]}),
+        images("gif versions", ["a.gif", "b.gif", "c.gif", "d.gif"], {"a.gif": gif(300, 2, b"GIF87a"), "b.gif": gif(65535, 256), "c.gif": gif(1, 1, b"GIF88a"), "d.gif": gif(1, 1)[:9]}),
+        images("bmp", ["a.bmp", "top-down.bmp", "v5.bmp", "core.bmp"], {"a.bmp": bmp_info(3, 2), "top-down.bmp": bmp_info(800, -600), "v5.bmp": bmp_info(1920, 1080, 124), "core.bmp": bmp_core(258, 513)}),
+        images("bmp signed numbers", ["neg-width.bmp", "max.bmp", "min-height.bmp"], {"neg-width.bmp": bmp_info(-4, 4), "max.bmp": bmp_info(2147483647, 1), "min-height.bmp": bmp_info(1, -2147483648)}),
+        images("bmp truncated", ["two.bmp", "header.bmp", "info.bmp", "core.bmp", "text.bmp"], {"two.bmp": b"BM", "header.bmp": bmp_info(3, 2)[:17], "info.bmp": bmp_info(3, 2)[:25], "core.bmp": bmp_core(3, 2)[:21], "text.bmp": "BMX report\n"}),
+        images("jpeg", ["photo.jpg"], {"photo.jpg": PHOTO}),
+        images("jpeg segments before the frame", ["exif.jpg", "dht.jpg", "fill.jpg", "alone.jpg"], {
+            "exif.jpg": jpeg(seg(0xE1, b"Exif\x00\x00" + b"\xff\xd9\xff\xc0" * 300), sof(4032, 3024), SCAN),
+            "dht.jpg": jpeg(DHT, seg(0xCC, b"\x00\x01"), seg(0xC8, b"\xff\xc0\x00\x11"), DQT, sof(17, 9), SCAN),
+            "fill.jpg": jpeg(b"\xff\xff\xff", JFIF, b"\xff\xff", sof(1, 65535)),
+            "alone.jpg": jpeg(b"\xff\xd0\xff\x01\xff\xd7", JFIF, sof(2, 3))}),
+        images("jpeg frame kinds", ["progressive.jpg", "lossless.jpg", "arith.jpg"], {"progressive.jpg": jpeg(JFIF, sof(1200, 800, 0xC2), SCAN), "lossless.jpg": jpeg(sof(5, 6, 0xC3)), "arith.jpg": jpeg(JFIF, sof(70, 80, 0xCF))}),
+        images("jpeg corrupt", ["scan.jpg", "end.jpg", "garbage.jpg", "len1.jpg", "len0.jpg", "after.jpg"], {
+            "scan.jpg": jpeg(JFIF, SCAN, sof(1, 1)), "end.jpg": jpeg(JFIF, b"\xff\xd9"), "garbage.jpg": jpeg(JFIF, b"\x00", sof(1, 1)),
+            "len1.jpg": jpeg(b"\xff\xe0\x00\x01" + b"\x00" * 20), "len0.jpg": jpeg(b"\xff\xdb\x00\x00" + b"\x00" * 20), "after.jpg": jpeg(seg(0xE0, b"x" * 5)[:-2], sof(1, 1))}),
+        images("jpeg truncated", ["sig.jpg", "ff.jpg", "fill.jpg", "segment.jpg", "frame.jpg", "length.jpg"], {
+            "sig.jpg": b"\xff\xd8", "ff.jpg": b"\xff\xd8\xff", "fill.jpg": b"\xff\xd8\xff\xff\xff", "segment.jpg": jpeg(JFIF[:10]),
+            "frame.jpg": jpeg(JFIF, sof(640, 480)[:8]), "length.jpg": jpeg(JFIF, b"\xff\xc0\x00")}),
+        images("jpeg frame ends at the width", ["a.jpg"], {"a.jpg": jpeg(sof(321, 123)[:9])}),
+        images("content decides, not the name", ["photo.png", "image.gif", "doc.bmp", "x"], {"photo.png": PHOTO, "image.gif": png(9, 9), "doc.bmp": gif(2, 2), "x": bmp_info(5, 5)}),
+        images("unknown", ["empty.png", "text.jpg", "nearly.gif", "ff.jpg", "zip.png"], {"empty.png": "", "text.jpg": "\u00ff\u00d8 is not JPEG", "nearly.gif": b"GIF8", "ff.jpg": b"\xff", "zip.png": b"PK\x03\x04" + b"\x00" * 30}),
+        images("cannot read", ["nope.png", "folder", "ok.gif"], {"folder": {"dir": True}, "ok.gif": gif(7, 7)}),
+        images("names with spaces and Korean", ["my photo.png", "\uc0ac\uc9c4.gif"], {"my photo.png": png(12, 34), "\uc0ac\uc9c4.gif": gif(56, 78)}),
+        images("same file twice", ["a.gif", "a.gif"], {"a.gif": gif(3, 4)}),
+        images("in a folder", ["pics/a.bmp", "./pics/a.bmp"], {"pics/a.bmp": bmp_info(9, -9)}),
+        case("no arguments"),
+    ],
+    "asset-server": [
+        assets("example", req("GET", "/"), req("GET", "/img/logo.png"), req("GET", "/img"), req("POST", "/")),
+        assets("text types", req("GET", "/page.htm"), req("GET", "/notes.TXT"), req("GET", "/style.css"), req("GET", "/app.js"), req("GET", "/data.json"), req("GET", "/icon.svg"), req("GET", "/empty.txt")),
+        assets("binary files", req("GET", "/img/logo.png"), req("GET", "/img/photo.JPG"), req("GET", "/img/shot.Jpeg"), req("GET", "/mod.wasm"), req("GET", "/all.bin")),
+        assets("a large image", req("GET", "/img/big.png"), req("GET", "/img/big.png?v=2"), files={"public/img/big.png": BIG_PNG}),
+        assets("other extensions", req("GET", "/archive.tar.gz"), req("GET", "/README"), req("GET", "/.env"), req("GET", "/img."), req("GET", "/logo.png.txt")),
+        assets("folders", req("GET", "/dir.png/"), req("GET", "/dir.png"), req("GET", "/img/"), req("GET", "/img")),
+        assets("percent-decoding", req("GET", "/img/my%20pic.gif"), req("GET", "/img%2Flogo.png"), req("GET", "/img/logo%2Epng")),
+        assets("links inside", req("GET", "/latest.png")),
+        assets("missing", req("GET", "/nope.png"), req("GET", "/img/nope.jpg"), req("GET", "/index.html/")),
+        assets("other methods", req("POST", "/img/logo.png", "x"), req("DELETE", "/"), req("PUT", "/a.png", "y")),
+        security(assets("dot-dot", req("GET", "/../secret.png"), req("GET", "/img/../../secret.png"), req("GET", "/%2e%2e/secret.png"))),
+        security(assets("encoded slash", req("GET", "/img/..%2f..%2fsecret.png"))),
+        security(assets("links outside", req("GET", "/leak.png"), req("GET", "/up/secret.png"))),
+        security(assets("NUL character", req("GET", "/img/logo.png%00.txt"))),
+        case("no port"),
+        session("bad ports", ["0"], ["70000"], ["8o80"], ["80", "x"]),
+    ],
+    "pixel-bmp": [
+        pixels("example", ". #ffffff\nX #ff0000\n\nX.\n.X\n", "flag.bmp", rows=["X.", ".X"], palette={".": "ffffff", "X": "ff0000"}),
+        pixels("padding of 3", PAL + "\nRGB\n", rows=["RGB"], palette=PAL_HEX),
+        pixels("padding of 1", PAL + "\nRGBwR\nBBBBB\nwwwww\n", rows=["RGBwR", "BBBBB", "wwwww"], palette=PAL_HEX),
+        pixels("no padding", PAL + "\nRGBw\nwBGR\n", rows=["RGBw", "wBGR"], palette=PAL_HEX),
+        pixels("one pixel", "k #123456\n\nk", rows=["k"], palette={"k": "123456"}),
+        pixels("wide image", PAL + "\n" + ("RGBw" * 75 + "\n") * 2 + "B" * 300 + "\n", rows=["RGBw" * 75] * 2 + ["B" * 300], palette=PAL_HEX),
+        pixels("tall image", PAL + "\n" + "".join(("RG" if i % 2 else "BW".replace("W", "w")) + "\n" for i in range(130)), rows=[("RG" if i % 2 else "Bw") for i in range(130)], palette=PAL_HEX),
+        pixels("CRLF lines", "a #0a0b0c\r\nb #A0B0C0\r\n\r\nab\r\nba\r\n", rows=["ab", "ba"], palette={"a": "0a0b0c", "b": "a0b0c0"}),
+        pixels("non-ASCII characters", "\u2588 #000000\n\u2591 #c0c0c0\n# #00ff00\n\n\u2588\u2591#\n#\u2591\u2588\n", rows=["\u2588\u2591#", "#\u2591\u2588"], palette={"\u2588": "000000", "\u2591": "c0c0c0", "#": "00ff00"}),
+        pixels("empty lines at the end", PAL + "\nRG\nGR\n\n\n", rows=["RG", "GR"], palette=PAL_HEX),
+        pixels("replaces a file", PAL + "\nB\n", files={"out.bmp": "old content"}, rows=["B"], palette=PAL_HEX),
+        pixels("in a folder", PAL + "\nG\n", "img/x.bmp", files={"img": {"dir": True}}, rows=["G"], palette=PAL_HEX),
+        pixels("empty row", PAL + "\nRG\n\nGR\n"),
+        pixels("empty row first", PAL + "\n\nRG\n"),
+        pixels("unknown color", PAL + "\nRG\nRx\n"),
+        pixels("row length", PAL + "\nRGB\nRG\nRGBw\n"),
+        pixels("unknown before length", PAL + "\nRG\nRGx\n"),
+        pixels("bad palette entries", "X ff0000\n\nX\n"),
+        pixels("palette with two characters", "XY #ff0000\n\nX\n"),
+        pixels("palette with two spaces", "X  #ff0000\n\nX\n"),
+        pixels("short color", "X #ff00\n\nX\n"),
+        pixels("not hex", "X #gg0000\n\nX\n"),
+        pixels("space as a color", "  #ffffff\n\n \n"),
+        pixels("trailing space in palette", "X #ff0000 \n\nX\n"),
+        pixels("duplicate color", "X #ff0000\nY #00ff00\nX #0000ff\n\nXY\n"),
+        pixels("no empty line", "X #ff0000\nX\n"),
+        pixels("palette only", "X #ff0000\n"),
+        pixels("no rows after the empty line", "X #ff0000\n\n\n\n"),
+        pixels("empty input", ""),
+        pixels("first error only", "X #ff0000\nX #00ff00\nbad\n\nX\n"),
+        pixels("cannot write", PAL + "\nR\n", "nodir/x.bmp"),
+        pixels("no arguments", PAL + "\nR\n", args=[]),
+        pixels("two arguments", PAL + "\nR\n", args=["a.bmp", "b.bmp"]),
+    ],
+})
 
 def main():
     only = sys.argv[1:]
